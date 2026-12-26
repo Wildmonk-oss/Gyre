@@ -14,7 +14,6 @@ Everything outside this project that Gyre leans on, and what each one was used f
 
 ## Hobbyist measurements
 
-- owenisas, [BX Bench](https://github.com/owenisas/bx-bench). Speeds, ring times and blade tones from real battles, used as a rough check.
 - Kamen A, [article on string and winder launchers](https://note.com/kamen_a/n/n1eb17c73db87), 2026. Launch speeds.
 - Beyblade Wiki, [Xtreme Stadium](https://beyblade.fandom.com/wiki/Xtreme_Stadium). Dimensions behind the Tournament arena.
 - World Beyblade Organization forum: [ridge heights of several stadiums](https://worldbeyblade.org/Thread-The-Tornado-Ridge-height-in-select-stadiums), [stamina and solo spin times](https://worldbeyblade.org/Thread-Track-Testing-Stamina-Solo-Spin-Time) and [more solo spin times](https://worldbeyblade.org/Thread-MFB-Solo-Spin-Time-Thread?page=9).
@@ -32,11 +31,21 @@ The Classic and Compact arena sizes also came from fan wikis, but the exact page
 - Paris: fatigue crack growth
 - Timoshenko: blade vibration
 
-## Software and fonts
+## Repositories
 
-- [three.js](https://threejs.org) 0.180 (MIT)
-- [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) by Garrett Johnson (MIT), for path-traced photos
-- Barlow and Barlow Condensed, via Google Fonts. The video also uses Anton and JetBrains Mono.
+Thank you to the people behind these.
+
+| Repository | By | License | Used for |
+| --- | --- | --- | --- |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js) 0.180 | mrdoob and the three.js authors | MIT | All 3D drawing, loaded as published |
+| [gkjohnson/three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.23 | Garrett Johnson | MIT | Path-traced photos, loaded as published |
+| [gkjohnson/three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.7.8 | Garrett Johnson | MIT | Needed by the path tracer, loaded as published |
+| [owenisas/bx-bench](https://github.com/owenisas/bx-bench) | owenisas | MIT (code) | Published figures from real battles, as a rough check. None of its code or assets are used. Its comparisons draw on footage by THIAGO BEYGEEK |
+| [jpt/barlow](https://github.com/jpt/barlow) | Jeremy Tribby | SIL OFL 1.1 | Interface font, through Google Fonts |
+| [googlefonts/AntonFont](https://github.com/googlefonts/AntonFont) | Vernon Adams | SIL OFL 1.1 | Lettering in the video |
+| [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | JetBrains | SIL OFL 1.1 | Small text in the video |
+
+Tests and the video were made with [Node.js](https://github.com/nodejs/node), [Playwright](https://github.com/microsoft/playwright), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [OpenCV](https://github.com/opencv/opencv), [cairocffi](https://github.com/Kozea/cairocffi) and [fontTools](https://github.com/fonttools/fonttools). The license text is [PolyForm Noncommercial](https://github.com/polyformproject/polyform-licenses).
 
 ## Video
 
