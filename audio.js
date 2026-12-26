@@ -6,14 +6,14 @@
 //   stadium  clamped-plate modes of the 2 mm plastic dish, plus cantilever modes of the wall panels
 //   air      lobe chopping and turbulence at the rim
 // A blade is heard while it spins, so each bending mode splits into a pair, f +- n * spin rate, which beat together.
-import { METALS } from './parts.js';
+import { METALS, bore } from './parts.js';
 export const ROOMS = { room: { name: 'Small room', s: 1, t: .16, wet: .55 }, dead: { name: 'Carpeted bedroom', s: .8, t: .06, wet: .3 }, garage: { name: 'Garage', s: 2.2, t: .5, wet: .7 }, hall: { name: 'Tournament hall', s: 5, t: 1.3, wet: .5 }, out: { name: 'Outdoors', s: 1, t: 0, wet: 0 } };      // size, 1/e decay time in s, level
 const LOSS = { abs: .05, magnesium: .008, aluminium: .003, titanium: .003, zinc: .004, steel: .0022, brass: .003, copper: .007, lead: .06, carbide: .0015, tungsten: .004, uranium: .008, gold: .012, osmium: .003, zirconium: .003, ferro: .009, rust: .012, glass: .0022, ceramic: .0012, flint: .006, diamond: .0006, ice: .03, chocolate: .14, acrylic: .045, oak: .03, silver: .0035, platinum: .005, nickel: .004, castiron: .012, tin: .02, bell: .0005, bismuth: .006, magnet: .004, gallium: .08, nitinol: .03, glassy: .0008, tempered: .0022, porcelain: .0016, marble: .004, concrete: .02, emery: .009, graphite: .012, sugar: .02, amber: .05, bone: .03, wax: .16, aerogel: .12, cork: .2, carbonf: .012, superball: .1, sorbo: .5 };
 // Broken pieces: lowest useful tone (Hz) of a 5 mm chunk and how long it rings (Q). Thick chunks of glass clink like marbles; only thin splinters tinkle.
 const BITS = { glass: [4300, 150], tempered: [5200, 90], diamond: [6800, 260], ceramic: [3500, 170], porcelain: [3300, 150], flint: [2500, 45], marble: [1900, 40], concrete: [850, 9], emery: [1400, 16], ice: [2300, 20], sugar: [2900, 26], amber: [1700, 13], acrylic: [1900, 12], bone: [1350, 14], graphite: [1650, 24], bismuth: [2100, 70], magnet: [3000, 55], chocolate: [420, 5], wax: [330, 4], aerogel: [2700, 3], aluminium: [2600, 90] }, RATIO = [1, 1.43, 2.11, 2.83, 3.92, 5.2];
 const TAU = 2 * Math.PI, PLATE = [[1, 1], [2.08, .8], [3.41, .9], [3.89, .6], [5, .8], [5.95, .55], [6.82, .7], [8.26, .5], [8.72, .6], [10.4, .5], [12.8, .45], [15.1, .4], [18.6, .33], [23.5, .26]];
 export function ringModes(b) {                                // [frequency Hz, circumferential order, weight]
-  const m = METALS[b.metal], ro = b.R * 1e-3, ri = b.inner * 1e-3, R = (ro + ri) / 2, w = ro - ri - b.depth * .3e-3, t = b.thick * 1e-3, c = Math.sqrt(m.E * 1e9 / m.rho) * .82, o = [];      // .82: windows cost more stiffness than mass
+  const m = METALS[b.metal], ro = b.R * 1e-3, ri = bore(b) * 1e-3, R = (ro + ri) / 2, w = ro - ri - b.depth * .3e-3, t = b.thick * 1e-3, c = Math.sqrt(m.E * 1e9 / m.rho) * .82, o = [];      // .82: windows cost more stiffness than mass
   for (const n of [2, 3, 4]) for (const [h, ip] of [[w, 1], [t, 0]]) { const k = n * (n * n - 1) / Math.sqrt(n * n + (ip ? 1 : 1 + m.nu)), f = k * h / (Math.sqrt(12) * R * R) * c / TAU / Math.sqrt(1 + 1.1 * (n * n - 1) * (h / R) ** 2); o.push([f, n, (ip ? 1 : .55) / (n - 1)]); }      // last factor: shear and rotary inertia of a thick ring
   return o.sort((a, c) => a[0] - c[0]);
 }
@@ -65,7 +65,7 @@ export class Sound {
   setup(specs, arena) {
     this.specs = specs; this.arena = arena; if (!this.fs) return; const fs = this.fs, rnd = i => { const x = Math.sin(i * 91.7) * 4375.5; return x - Math.floor(x); };
     this.tops = specs.map((s, i) => {
-      const b = s.blade, m = METALS[b.metal], eta = (LOSS[b.metal] || .01) + .0014 + (b.rim === 'rubber' ? .10 : b.rim === 'nylon' ? .03 : 0), mass = (b.R ** 2 - b.inner ** 2) * Math.PI * b.thick * m.rho * (b.fill ?? .78) * 1e-9, g = .05 / mass * .62, free = LOSS[b.metal] + .0015, ring = [];
+      const b = s.blade, m = METALS[b.metal], eta = (LOSS[b.metal] || .01) + .0014 + (b.rim === 'rubber' ? .10 : b.rim === 'nylon' ? .03 : 0), mass = (b.R ** 2 - bore(b) ** 2) * Math.PI * b.thick * m.rho * (b.fill ?? .78) * 1e-9, g = .05 / mass * .62, free = LOSS[b.metal] + .0015, ring = [];
       const sv = this.solved && this.solved[i], add = (f, n, w, sg, sh) => { const o = new Mode(f, 1 / eta, w * g * f / (f + 1800) * .00032, fs, sg * n); o.f0 = f; o.free = 1 / free; o.held = 1 / eta; o.sh = sh; o.k = 1; ring.push(o); };
       if (sv) for (const m of sv) { if (m.f > 17000) continue; const a = m.plane ? m.rad : m.ax; let s2 = 0; for (const v of a) s2 += v * v; const rm = Math.sqrt(s2 / a.length) || 1, sh = Float32Array.from(a, v => Math.min(2, Math.abs(v) / rm)); for (const sg of [-1, 1]) add(m.f, m.n, (m.plane ? 1 : .55) / Math.max(1, m.n - 1) * .6, sg, sh); }
       else ringModes(b).forEach(([f, n, w]) => { for (const sg of [-1, 1]) add(f * (1 + sg * .0035), n, w, sg, null); });

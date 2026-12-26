@@ -1,12 +1,12 @@
 // Vibration of the actual blade shape. The blade is cut into NE curved-beam slices whose width follows the outline (lobes, notches,
 // chips, missing teeth) and whose thickness is the blade's. Each slice is a 3D Timoshenko beam: bending both ways, shear, twist, stretch.
 // Gives every ringing frequency and its shape round the rim, so where a hit lands decides which tones it excites.
-import { METALS, contour } from './parts.js';
+import { METALS, contour, bore } from './parts.js';
 import * as dm from './dmath.js';                         // same bits on every browser: the battle itself uses these modes
 const TAU = Math.PI * 2, memo = new Map(), p2 = x => x * x, p3 = x => x * x * x, p4 = x => x * x * x * x;
 export function solveModes(blade, spin = 1, R = null, count = 12, NE = 48) {
   const ND = NE * 6, key = R ? null : JSON.stringify([blade, spin, count, NE]); if (key && memo.has(key)) return memo.get(key);
-  const m = METALS[blade.metal], C = R || contour(blade, spin), Nc = C.length, ri = blade.inner * 1e-3, t = blade.thick * 1e-3, fill = blade.fill ?? 0.78, E = m.E * 1e9 * 0.67, G = E / (2 * (1 + m.nu)), rho = m.rho * fill;      // 0.78 of the metal is there; the windows cost more stiffness (0.67) than mass
+  const m = METALS[blade.metal], C = R || contour(blade, spin), Nc = C.length, ri = bore(blade) * 1e-3, t = blade.thick * 1e-3, fill = blade.fill ?? 0.78, E = m.E * 1e9 * 0.67, G = E / (2 * (1 + m.nu)), rho = m.rho * fill;      // 0.78 of the metal is there; the windows cost more stiffness (0.67) than mass
   const X = [], w = []; for (let i = 0; i < NE; i++) { let a = 0; const c = i / NE * Nc, h = Nc / NE / 2; let n = 0; for (let k = Math.ceil(c - h); k < c + h; k++) { a += C[(k + Nc) % Nc]; n++; } const ro = a / n; w.push(ro - ri); const r = (ro + ri) / 2, th = i / NE * TAU; X.push([r * dm.cos(th), r * dm.sin(th), 0]); }
   const K = new Float64Array(ND * ND), M = new Float64Array(ND * ND);
   for (let e = 0; e < NE; e++) {

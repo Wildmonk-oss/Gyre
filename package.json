@@ -1,1 +1,9 @@
-{ "type": "module", "private": true, "scripts": { "check": "node tools/validate.mjs", "start": "python3 -m http.server 8000" } }
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check": "node tools/validate.mjs",
+    "start": "python3 -m http.server 8000"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

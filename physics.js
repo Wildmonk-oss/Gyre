@@ -717,6 +717,7 @@ export class Sim {
   // spacing, more of them in a material that stores more energy than its cracks can use. Every piece leaves at the speed that part of the ring was moving,
   // plus a small shove from the energy let go, and is then a body like any other: it hits walls, floor and tops, and can break again.
   shatter(b, t, where) {
+    if (b.broke) return;                                      // one blade breaks once, even if two of its touches end in the same instant
     const s = b.s, d = b.def, sp = d.spec.spin, w = [s[W], s[W + 1], s[W + 2]], n = Math.max(2, (d.met.pcs || 4) + (t.peak > 900 ? 1 : 0) + (this.rand() < 0.4 ? 1 : 0)), a0 = where * TAU; b.broke = true;
     const cut = [0]; for (let i = 0; i < n - 1; i++) cut.push(cut[i] + 0.45 + this.rand()); const all = cut[n - 1] + 0.45 + this.rand(), C = cut.map(v => a0 + v / all * TAU);
     this.events.push({ type: 'shatter', t: this.t, a: b.id, p: [s[X], s[X + 1], s[X + 2]], v: [s[V], s[V + 1], s[V + 2]], w, ax: [s[A], s[A + 1], s[A + 2]], e1: [s[E1], s[E1 + 1], s[E1 + 2]], at: t.p, ia: where, cuts: C.map(v => v / TAU), peak: t.peak, lme: b.lme || 0 });

@@ -23,6 +23,8 @@ export class Baker {
         // a powered floor never lets them stop: end once every top has been down for 12 s
         if (s.spinFloor && s.bodies.every(b => !b.alive) && s.t > Math.max(...s.bodies.slice(0, s.tops).map(b => b.finT)) + 12) { this.done = true; this.why = 'driven'; }
       }
+      // safety net: if the numbers ever break down, go back to the last good moment and stop there
+      if ((s.n & 127) === 0) { if (s.bodies.every(b => isFinite(b.s[0] + b.s[2] + b.s[3] + b.s[9] + b.spin))) this.good = s.bodies.map(b => Float64Array.from(b.s)); else { s.bodies.forEach((b, i) => this.good?.[i] && b.s.set(this.good[i])); this.done = true; this.why = 'cap'; } }
       if (s.t >= this.limit) { this.done = true; this.why = 'cap'; }
     }
     this.rec(F, nb); n++;

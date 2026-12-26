@@ -204,9 +204,11 @@ export function fragment(d, R, a0, a1, rnd) {
   const c = finish(C), h = m * t * t / 12, e = Math.sqrt(dm.ip((xx - yy) / 2, 2) + xy * xy), zc = (d.zlo + d.zhi) / 2;
   return { m, Ia: xx + yy, It: (xx + yy) / 2 + h, dI: e, psi: 0.5 * dm.atan2(2 * xy, xx - yy), zc, cx: 0, cy: 0, c, zlo: d.zlo, zhi: d.zhi, bevel: 0, mu: d.mu, mat: d.met, tipRings: [], hull: [{ rim: true, z: d.zlo, mu: d.mu }, { rim: true, z: d.zhi, mu: d.mu }], gear: 0, lock: 1e9, Il: 1, Iu: 1, dragK: 0.03, Rm: c.max, part: 'frag', spec: d.spec, at: [cx, cy], a0, a1, pts: Q, thick: t };
 }
+// the hub can't be wider than the metal round it: leave at least 1.5 mm of blade at the deepest notch
+export const bore = b => Math.max(4, Math.min(b.inner, b.R - b.depth - 1.5));
 export function build(spec) {
   const b = spec.blade, core = CORES[spec.core], tip = TIPS[spec.tip], metal = METALS[b.metal], rim = RIMS[b.rim];
-  const R = contour(b, spec.spin), t = b.thick * MM, ri = b.inner * MM;
+  const R = contour(b, spec.spin), t = b.thick * MM, ri = bore(b) * MM;
   const zR = core.h * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
   // 22% windows and pockets. A mixed blade is an inner ring of one metal with the outer `split` mm in another.
   const fill = b.fill ?? 0.78, inM = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; let ring = sector(R, ri, t, (inM || metal).rho * fill);

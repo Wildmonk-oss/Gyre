@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
-import { build, N, METALS, RIMS } from './parts.js';
+import { build, N, METALS, RIMS, bore } from './parts.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -96,7 +96,7 @@ function skin(spec, c) {                                        // planar textur
   // turned finish: fine concentric tool marks
   for (let r = 1.2; r < 2.7; r += 0.011) { const v = Math.random(); M.strokeStyle = `rgba(0,${(metal.rough * 255 + (v - .5) * 60) | 0},${metal.plastic || metal.solid ? 0 : 255},.55)`; M.lineWidth = .012; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.stroke(); C.strokeStyle = v > .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; C.lineWidth = .012; C.beginPath(); C.arc(0, 0, r, 0, TAU); C.stroke(); }
   const path = (x, f) => { x.beginPath(); for (let i = 0; i <= N; i += 2) { const [r, a] = f(i % N, i / N * TAU); i ? x.lineTo(r * Math.cos(a), r * Math.sin(a)) : x.moveTo(r * Math.cos(a), r * Math.sin(a)); } x.closePath(); };
-  const [c0, c1, c2] = spec.colors, ri = b.inner / 10, Rm = b.R / 10;
+  const [c0, c1, c2] = spec.colors, ri = bore(b) / 10, Rm = b.R / 10;
   // painted panels, one per lobe, swept with the spin
   for (let k = 0; k < (trimOn(spec.trim) ? 0 : n); k++) {
     const w = TAU / n, a0 = dir * (k + .16) * w, a1 = dir * (k + .80) * w, ac = !dir || dir < 0; const seg = (x, r0, r1, sk) => { x.beginPath(); x.arc(0, 0, r1, a0 + dir * sk, a1 + dir * sk * .4, ac); x.arc(0, 0, r0, a1, a0, !ac); x.closePath(); };
@@ -154,7 +154,7 @@ export function makeTopMesh(spec) {
   const mt = METALS[b.metal], metal = surface(mt.irid ? new THREE.MeshPhysicalMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.7, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessRange: [180, 620] }) : mt.solid ? new THREE.MeshPhysicalMaterial({ map, roughnessMap: orm, metalness: 0, roughness: 1, envMapIntensity: mt.clear ? 1.9 : 1, specularIntensity: 1, ...(mt.clear ? { transparent: true, opacity: mt.clear, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: mt.rough } : {}) }) : new THREE.MeshStandardMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.55 }), OF[b.metal] || 'cast', age, seed, b.metal === 'lead' ? 1.6 : 1, rim);
   metal.rimMap = rim; g.userData.mat = metal;
   const plas = (c, r = .52, o = {}) => { const { kind = 'plastic', ...k } = o; return surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c).lerp(new THREE.Color('#8b8780'), .02), roughness: Math.max(r, .46), specularIntensity: .8, envMapIntensity: .8, ...k }), kind, age, seed); };
-  const z0 = d.zlo * S, z1 = d.zhi * S, bv = -Math.sin(b.bevel * Math.PI / 180) * (z1 - z0), ri = b.inner / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
+  const z0 = d.zlo * S, z1 = d.zhi * S, bv = -Math.sin(b.bevel * Math.PI / 180) * (z1 - z0), ri = bore(b) / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
   const blade = new THREE.Group(), tr = trimOn(spec.trim);
   blade.add(ringMesh([{ r: ri, z: z0 + .05 }, { d: .26 + lo, z: z0 }, { d: .05 + lo, z: z0 + .09 }, { d: .0 + lo * .8, z: z0 + .16 }, { d: 0 + hi * .8, z: z1 - .14 }, { d: .07 + hi, z: z1 - .05 }, { d: .22 + hi, z: z1 }, { d: .5 + hi, z: z1 - .015 }, { r: ri + .42, z: z1 - .07 }, { r: ri + .1, z: z1 + .03 }, { r: ri + .02, z: z1 - .1 }], d.c.R, seg, metal));
   const cap = new THREE.Mesh(new THREE.LatheGeometry([...(tr ? [[ri + .03, z1 - .12], [ri + .01, z1 + .005], [ri - .16, z1 + .015], [0, z1 + .015]] : [[ri + .03, z1 - .12], [ri + .01, z1 + .02], [ri - .16, z1 + .1], [ri - .42, z1 + .09], [.62, z1 + .16], [0, z1 + .16]])].map(p => new THREE.Vector2(...p)), 96), surface(new THREE.MeshPhysicalMaterial({ map, roughness: .5, envMapIntensity: .8 }), 'plastic', age, seed));
@@ -315,7 +315,9 @@ export class Stage {
   // Shaders are compiled before a battle starts, in the background where the browser can, and then kept for good. three.js drops a program as soon as
   // the last material using it goes, so every rematch used to compile them all again in the middle of the fight.
   hold() { const H = this.held ||= new Set(); for (const p of this.r.info.programs) if (!H.has(p)) { H.add(p); p.usedTimes++; } }
-  async compile(obj) { const { r } = this, t = r.getRenderTarget(); if (!this.K) return; this.sip(this.dot ||= new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial())); r.setRenderTarget(this.K); const p = r.compileAsync(obj, this.cam, this.scene); r.setRenderTarget(t); this.hold(); await p; }
+  async compile(obj) { const { r } = this, t = r.getRenderTarget(); if (!this.K) return; this.sip(this.dot ||= new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial())); r.setRenderTarget(this.K); const ms = [...r.compile(obj, this.cam, this.scene)]; r.setRenderTarget(t); this.hold();
+    // wait for the driver. A top can be swapped out meanwhile, and then its materials have no program any more: skip those.
+    while (ms.some(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); })) await new Promise(q => setTimeout(q, 10)); }
   sip(q) { const { r, scene } = this, t = r.getRenderTarget(), V = scene.children.filter(o => !o.isLight && o.visible && !o.target), m = this.cam.layers.mask; for (const o of V) o.visible = false; scene.add(q); this.cam.layers.set(0); r.setRenderTarget(this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); r.render(scene, this.cam); scene.remove(q); for (const o of V) o.visible = true; this.cam.layers.mask = m; r.setRenderTarget(t); }
   async prime() { await this.compile(this.scene); }
   // one of every kind of surface a battle could bring up later, so the first shatter or a new rival costs nothing
@@ -484,7 +486,7 @@ class Debris {
   shatter(e, spec, d) {
     const m = METALS[spec.blade.metal], k = this.m.material; k.metalness = 0; k.roughness = Math.max(.05, m.rough * .6); k.transparent = !!m.clear; k.opacity = m.clear ? Math.min(.8, m.clear + .28) : 1; k.needsUpdate = true;
 const A = e.ax, u = e.e1, v = [A[1] * u[2] - A[2] * u[1], A[2] * u[0] - A[0] * u[2], A[0] * u[1] - A[1] * u[0]];
-    const ri = spec.blade.inner * 1e-3, base = new THREE.Color(m.color), dice = m.dice, n = dice ? 560 : 150; for (let i = 0; i < n; i++) { const trim = false, cu = e.cuts, a = dice || Math.random() < .15 ? Math.random() * 6.2832 : (cu[Math.random() * cu.length | 0] + (Math.random() + Math.random() - 1) * .018) * 6.2832, r = trim ? Math.random() * ri : Math.sqrt(ri * ri + Math.random() * (d.Rm * d.Rm - ri * ri)), z = d.zlo - d.zc + Math.random() * d.thick, x = [0, 1, 2].map(j => (u[j] * Math.cos(a) + v[j] * Math.sin(a)) * r + A[j] * z), w = e.w, y = [w[1] * x[2] - w[2] * x[1], w[2] * x[0] - w[0] * x[2], w[0] * x[1] - w[1] * x[0]], f = .35 + Math.random() * .6;
+    const ri = bore(spec.blade) * 1e-3, base = new THREE.Color(m.color), dice = m.dice, n = dice ? 560 : 150; for (let i = 0; i < n; i++) { const trim = false, cu = e.cuts, a = dice || Math.random() < .15 ? Math.random() * 6.2832 : (cu[Math.random() * cu.length | 0] + (Math.random() + Math.random() - 1) * .018) * 6.2832, r = trim ? Math.random() * ri : Math.sqrt(ri * ri + Math.random() * (d.Rm * d.Rm - ri * ri)), z = d.zlo - d.zc + Math.random() * d.thick, x = [0, 1, 2].map(j => (u[j] * Math.cos(a) + v[j] * Math.sin(a)) * r + A[j] * z), w = e.w, y = [w[1] * x[2] - w[2] * x[1], w[2] * x[0] - w[0] * x[2], w[0] * x[1] - w[1] * x[0]], f = .35 + Math.random() * .6;
       this.p[this.i++ % this.max] = { x: x.map((c, j) => c + e.p[j]), v: y.map((c, j) => e.v[j] + c * f + (Math.random() - .5) * 2.5), r: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: 80 + Math.random() * 200, s: dice ? .13 + Math.random() * .12 : i < 14 ? .14 + Math.random() * .14 : i < 60 ? .05 + Math.random() * .08 : .015 + Math.random() * .035, c: trim ? spec.colors[i % 2] : base.clone().multiplyScalar(.75 + Math.random() * .5) }; } this.live = true; this.m.count = Math.min(this.max, this.p.length);
   }
   splinters(p, v, n, color) { const b = new THREE.Color(color); for (let q = 0; q < n; q++) this.p[this.i++ % this.max] = { x: [...p], v: [v[0] * .3 + (Math.random() - .5) * 3, v[1] * .3 + (Math.random() - .5) * 3, Math.random() * 1.6], r: [Math.random() * 6, Math.random() * 6, 0], w: 90 + Math.random() * 160, s: .02 + Math.random() ** 2 * .12, c: b.clone().multiplyScalar(.75 + Math.random() * .5) }; this.live = true; this.m.count = Math.min(this.max, this.p.length); }
