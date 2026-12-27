@@ -3,6 +3,7 @@ import { Baker } from '../baker.js';
 import { openers, rng } from '../physics.js';
 import { launcherRpm } from '../parts.js';
 import { Gimmicks } from './gimmicks.js';
+import './stadiums.js';
 export const STANCES = { center: { name: 'Hold centre', note: 'Drops in upright and slow. Best for stamina.', v: .35, tilt: .5, rpm: 1 }, strike: { name: 'Straight at them', note: 'Fast and direct. First hit lands early and hard.', v: 1.6, tilt: 1.2, rpm: .985 }, sweep: { name: 'Sweep the wall', note: 'Rides the edge first. Feeds rail and coil gimmicks.', v: 1.4, tilt: 1.4, rpm: .99, turn: 1.1 } };
 export class RogueBaker extends Baker {
   constructor(cfg) {

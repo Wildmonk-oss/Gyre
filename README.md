@@ -32,21 +32,29 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 1. Pick one of six tops. Each has its own avatar and moving gimmick.
 2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss. Three acts, three lives.
-3. Choose a launch and time your pull. The top fights on its own, in real physics.
-4. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
-5. The result goes back into the physics as lost spin, knockback and lock clicks.
-6. Win parts: 28 metals, 14 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques.
+3. Launch with a minigame: timing, mash or rhythm, depending on your launcher (common, rare or prize).
+4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
+5. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
+6. The result goes back into the physics as lost spin, knockback and lock clicks.
+7. Win parts, fighting moves, launchers and abilities on the way.
 
-| Key | Move |
+Every stadium has a toothed rail that flings fast tops into each other, and art drawn from the rival you are facing.
+
+| Spin phase | |
+| --- | --- |
+| 1 2 | Fire ability |
+
+| Clash | Move |
 | --- | --- |
 | A D or arrows | Move |
-| J | Light, three in a string. Beats heavy |
+| J | Light string. Beats heavy |
 | K | Heavy. Cracks guards |
 | S | Guard. Tap just before a hit to parry |
 | Space | Dash, cannot be hit |
+| I | Skill, once you have found one |
 | L | Special, when the yellow bar is full |
 
-On a touch screen the buttons appear by themselves.
+On a touch screen, tap the on-screen buttons.
 
 ## Files
 
@@ -56,6 +64,8 @@ On a touch screen the buttons appear by themselves.
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |
 | `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches and a pause for clashes |
+| `rogue/moves.js`, `rogue/abilities.js`, `rogue/launch.js` | fighting moves, spin abilities, launchers. `rogue/launchui.js` is the minigames |
+| `rogue/stadiums.js`, `rogue/art.js` | rail stadiums and their art |
 | `rogue/fight.js` | fighting rules, frame data and the rival's brain |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
 | `rogue/game.js`, `rogue/game.css`, `rogue/icons.js`, `rogue/sfx.js` | screens, input, pictures, sound |
