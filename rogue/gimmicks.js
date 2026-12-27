@@ -17,6 +17,9 @@ export function upright(b, k) {
   const C = Math.cos(an), S = Math.sin(an), [lx, ly, lz] = [s[L], s[L + 1], s[L + 2]], d = (ux * lx + uy * ly) * (1 - C); s[L] = lx * C + uy * lz * S + ux * d; s[L + 1] = ly * C - ux * lz * S + uy * d; s[L + 2] = lz * C + (ux * ly - uy * lx) * S; frame(s); omega(b);
 }
 
+// How much longer the tops spin in the arena before the avatars may come out, in seconds: before the first clash, and between later ones.
+// keep: the share of the spin lost in that extra time that is handed back, so the longer show does not cost the battle its later clashes.
+const SPIN = { first: 4.8, next: 1.4, keep: 0.7 };
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
@@ -26,7 +29,9 @@ export class Gimmicks {
     // no battle ends before the avatars have met once: a top that would drop early is caught and set back on its tip
     const kill = sim.kill.bind(sim); sim.kill = (b, how) => { if (how === 'Spin out' && this.early() && b.active) { b.downT = 0; upright(b, 0.9); calm(b, 0.3); const k = Math.abs(b.spin) / b.spin0; if (k < 0.45) { if (Math.abs(b.spin) < 1) return kill(b, how); scaleSpin(b, 0.45 / k); } b.s[V + 2] = 0.25; return; } kill(b, how); };
   }
-  early() { return this.max > 0 && this.clashes === 0 && this.sim.t < 9; }
+  early() { return this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first; }
+  // seconds since the last clash, less the extra arena time: a clash is not on the cards while this is low
+  since() { return this.sim.t - Math.max(0, this.lastClash) - (this.lastClash < 0 ? SPIN.first : SPIN.next); }
   say(b, k, extra) { this.sim.events.push({ type: 'gim', k, t: this.sim.t, a: b.id, p: [b.s[X], b.s[X + 1], b.s[X + 2]], ...extra }); }
   chunkEnd() { this.ei = 0; }
   // fire an ability now. Returns false if it cannot be used.
@@ -68,15 +73,16 @@ export class Gimmicks {
     for (; this.ei < s.events.length; this.ei++) { const e = s.events[this.ei]; if (e.type === 'hit') this.hit(s, e); }
   }
   slow(s, dt) {
-    if (s.t > 15) s.airK = 1 + (s.t - 15) * 0.4;            // overtime: the air thickens so nobody waits it out
+    if (s.t > 24) s.airK = 1 + (s.t - 24) * 0.4;            // overtime: the air thickens so nobody waits it out
     // two tops that keep missing each other are drawn together, harder the longer it has been
-    { const [a, b] = s.bodies, w = s.t - Math.max(0, this.lastClash) - 2.6; if (w > 0 && this.clashes < this.max && a.active && b.active && a.alive && b.alive) { const dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, dv = Math.min(2.4, 0.5 + 0.5 * w) * dt; if (l > 0.052) for (const [q, g] of [[a, 1], [b, -1]]) { q.s[V] += g * dx / l * dv; q.s[V + 1] += g * dy / l * dv; } } }
+    { const [a, b] = s.bodies, w = this.since() - 2.6; if (w > 0 && this.clashes < this.max && a.active && b.active && a.alive && b.alive) { const dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, dv = Math.min(2.4, 0.5 + 0.5 * w) * dt; if (l > 0.052) for (const [q, g] of [[a, 1], [b, -1]]) { q.s[V] += g * dx / l * dv; q.s[V + 1] += g * dy / l * dv; } } }
+    { const on = this.clashes < this.max && !s.over && this.since() < 0.7; for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = this.g[i], now = Math.abs(b.spin); if (on && q.was > now && now > 1 && b.active && b.alive && !q.split) scaleSpin(b, 1 + SPIN.keep * (q.was - now) / now); q.was = on ? Math.abs(b.spin) : 0; } }
     for (let i = 0; i < s.tops; i++) {
       const b = s.bodies[i], q = this.g[i], k = b.spin0 ? Math.abs(b.spin) / b.spin0 : 0;
       if (q.split) { const c = q.core; if (c.active) { b.s.set(c.s); b.spin = c.spin; } continue; } if (!b.active || !b.alive) continue;
       // while there is real spin left the avatar keeps its top on its feet and inside the ring for the opening exchange; after that, physics wins
       if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
-      if (s.t < 3 || this.early()) { const x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y), R = s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.05, o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6); if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= 1.5 * o * b.s[X + i] / r; }
+      if (s.t < 3 || this.early()) { const x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y), R = s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.05, o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6); if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= 1.5 * o * b.s[X + i] / r; if (this.early() && r > R * 0.75 && b.s[V + 2] > 0.35) b.s[V + 2] = 0.35; /* nor over the wall */ }
       // the rail: a fast top that catches the teeth is flung off the line at its rival
       if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > 3.2) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.75 + 0.55 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; this.say(b, 'dash'); } }
       if (q.has.has('barrier')) { if (!q.out && k > 0.55 && (b.railT > 0.02 || s.t > 1.2)) this.barrier(b, q, true); else if (q.out && k < 0.38) this.barrier(b, q, false); }
@@ -115,8 +121,8 @@ export class Gimmicks {
   }
   // Big hits call the avatars out. The bar starts high after each clash and sinks, so a quiet battle still gets its fights.
   clash(s, e) {
-    if (this.clashes >= this.max || this.held || s.over || s.t < 0.7 || e.a >= s.tops || e.b >= s.tops || e.part) return; const a = s.bodies[e.a], b = s.bodies[e.b]; if (!a.alive || !b.alive || this.g[0].split || this.g[1].split) return; for (const q of [a, b]) if (Math.abs(q.spin) < 0.12 * q.spin0 || q.s[A + 2] < 0.8) return;
-    const since = s.t - Math.max(0, this.lastClash); if (this.lastClash >= 0 && since < 1.6) return; const bar = Math.max(60, (this.clashes ? 330 : 270) - 62 * since); if (e.peak < bar) return;
+    if (this.clashes >= this.max || this.held || s.over || this.since() < 0.7 || e.a >= s.tops || e.b >= s.tops || e.part) return; const a = s.bodies[e.a], b = s.bodies[e.b]; if (!a.alive || !b.alive || this.g[0].split || this.g[1].split) return; for (const q of [a, b]) if (Math.abs(q.spin) < 0.12 * q.spin0 || q.s[A + 2] < 0.8) return;
+    const since = this.since(); if (this.lastClash >= 0 && since < 1.6) return; const bar = Math.max(60, (this.clashes ? 330 : 270) - 62 * since); if (e.peak < bar) return;
     this.clashes++; this.lastClash = s.t; this.held = { t: s.t, peak: e.peak, p: e.p, n: this.clashes, spin: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) / q.spin0), rpm: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) * 9.5493), gim: this.g.map(q => ({ out: !!q.out, twisted: !!q.twisted, charge: q.charge })) };
   }
   // What the avatars did to each other, handed back to the metal. took = damage each side took, as a share of a full spirit bar.
@@ -129,7 +135,7 @@ export class Gimmicks {
       if (r.broke === i && q.clicks < 2) { q.clicks++; q.lockPhi = q.clicks / 3; s.events.push({ type: 'click', t: s.t, a: q.id, n: q.clicks }); } else if (g > 0.25 && t < 0.05 && q.clicks) { q.clicks--; q.lockPhi = q.clicks / 3; }
       calm(q, 0.5); out.push((Math.abs(q.spin) - was) * 9.5493);
     });
-    this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
+    for (const q of this.g) q.was = 0; this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
   }
   finish() { for (let i = 0; i < this.sim.tops; i++) { const q = this.g[i], b = this.sim.bodies[i]; if (q.out && q.add && b.c) this.barrier(b, q, false); } }
 }

@@ -36,7 +36,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
 5. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
 6. The result goes back into the physics as lost spin, knockback and lock clicks.
-7. Win parts (28 metals, 24 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques), fighting moves, launchers and abilities on the way.
+7. Win parts (28 metals, 25 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques), fighting moves, launchers and abilities on the way.
 
 Every stadium has a toothed rail that flings fast tops into each other, and art drawn from the rival you are facing.
 

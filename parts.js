@@ -113,7 +113,7 @@ export const PRESETS = [
 export const STYLES = {
   classic: { name: 'Classic', steps: 2 }, saw: { name: 'Saw', steps: 0 }, hook: { name: 'Hooks', steps: 1 }, spike: { name: 'Spikes', steps: 0 }, cusp: { name: 'Crescents', steps: 0 },
   gear: { name: 'Gear', steps: 0 }, shard: { name: 'Shards', steps: 0 }, flame: { name: 'Flames', steps: 1 }, twin: { name: 'Twin fang', steps: 0 }, petal: { name: 'Petals', steps: 0 },
-  wing: { name: 'Wings', steps: 0 }, duo: { name: 'Big and small', steps: 0 }, wave: { name: 'Waves', steps: 0 }, bump: { name: 'Bumps', steps: 0 }, arrow: { name: 'Points', steps: 0 }, scythe: { name: 'Scythes', steps: 0 },
+  wing: { name: 'Wings', steps: 0 }, duo: { name: 'Big and small', steps: 0 }, wave: { name: 'Waves', steps: 0 }, bump: { name: 'Bumps', steps: 0 }, arrow: { name: 'Points', steps: 0 }, scythe: { name: 'Scythes', steps: 0 }, drake: { name: 'Dragon fangs', steps: 0 },
 };
 const clip = (v, a, b) => v < a ? a : v > b ? b : v, saw3 = (u, P) => { for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const [x, y] = P[i - 1], [X, Y] = P[i]; return X - x < 1e-9 ? Y : y + (Y - y) * (u - x) / (X - x); } return P[P.length - 1][1]; };
 export const edgeOf = b => { const n = Math.max(1, Math.round(b.lobes)), S = STYLES[b.style] || STYLES.classic; return { crisp: b.crisp ?? 0.85, steps: Math.round(b.steps ?? (n > 8 ? Math.min(1, S.steps) : S.steps)), cut: b.cut ?? clip(0.16 + 0.1 * b.depth, 0.2, 0.45) }; };
@@ -144,6 +144,7 @@ export function contour(b, spin) {
     else if (st === 'bump') f = 0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - dm.ip((u - 0.5) / 0.3, 2)));
     else if (st === 'arrow') { const v = Math.abs(u - 0.5); f = v < 0.09 ? 1 - v / 0.09 * 0.3 : v > 0.46 ? 0.7 - (v - 0.46) / 0.04 * 0.6 : 0.7 - 0.08 * dm.sin(Math.PI * (v - 0.09) / 0.37); }
     else if (st === 'scythe') f = u < 1 - steep ? 0.12 + 0.88 * dm.pow(u / (1 - steep), 2.6) : 0.12 + 0.88 * (1 - u) / steep;
+    else if (st === 'drake') { const t = 1 - steep; f = u < 0.4 ? 0.1 + 0.52 * dm.pow(u / 0.4, 1.7) : u < 0.4 + steep ? 0.62 - 0.34 * (u - 0.4) / steep : u < t ? 0.28 + 0.72 * dm.pow((u - 0.4 - steep) / (t - 0.4 - steep), 1.9) : (1 - u) / steep; }       // a barb, then a long fang
     else if (st === 'petal') f = Math.sqrt(dm.sin(Math.PI * u));
     r = b.R - b.depth * (1 - f * tall(k));
     // small secondary teeth along the crown: each rises gently, then drops off a sharp corner on its leading side
