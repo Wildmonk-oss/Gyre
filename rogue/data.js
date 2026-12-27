@@ -112,9 +112,9 @@ export const STARTERS = [
 ];
 
 export const ACTS = [
-  { name: 'The Back Lot', pal: { floor: '#d9d6cd', body: '#1b1d22', line: '#e8402a', glass: '#e8f1ff', rail: '#e8402a', mat: '#1c3bd1', sky: '#122a9c' }, arenas: ['basin', 'ring', 'court'], boss: 'basin', ai: .16, rpm: .93 },
-  { name: 'Rail Yard', pal: { floor: '#34383f', body: '#15171a', line: '#f6f1e6', glass: '#ffeae2', rail: '#f2b92f', mat: '#d93a22', sky: '#a82613' }, arenas: ['overdrive', 'velodrome', 'delta', 'classic'], boss: 'overdrive', ai: .42, rpm: .97 },
-  { name: 'The Crown', pal: { floor: '#1f6a69', body: '#101f22', line: '#ffb35c', glass: '#fff6dc', rail: '#ffb35c', mat: '#6a1fa8', sky: '#3f0f73' }, arenas: ['hex', 'crater', 'turntable', 'court'], boss: 'hex', ai: .66, rpm: 1.0 },
+  { name: 'The Back Lot', pal: { floor: '#5a5096', body: '#0d0a1c', line: '#3ff5ff', glass: '#e8f1ff', rail: '#ff3fb4', mat: '#2a1670', sky: '#180b40' }, arenas: ['basin', 'ring', 'court'], boss: 'basin', ai: .16, rpm: .93 },
+  { name: 'Rail Yard', pal: { floor: '#4a2c58', body: '#12091a', line: '#ff3fb4', glass: '#ffe8f4', rail: '#ffc857', mat: '#5a1450', sky: '#2c0a38' }, arenas: ['overdrive', 'velodrome', 'delta', 'classic'], boss: 'overdrive', ai: .42, rpm: .97 },
+  { name: 'The Crown', pal: { floor: '#1f5a68', body: '#08181c', line: '#ffc857', glass: '#e8fdff', rail: '#3ff5ff', mat: '#3a1268', sky: '#10124a' }, arenas: ['hex', 'crater', 'turntable', 'court'], boss: 'hex', ai: .66, rpm: 1.0 },
 ];
 export const BOSSES = [
   { rival: 'Marrow', title: 'keeper of the lot', name: 'Gravedigger', avatar: 'cinderhorn', gm: ['mail'], blade: 'twinhorn', metal: 'castiron', core: 'quad', tip: 'flat', colors: ['#3c4a3a', '#e8dfc8', '#ff5a1f'], trim: ['crown', 2, 4.5] },
