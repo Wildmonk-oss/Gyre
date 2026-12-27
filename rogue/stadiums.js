@@ -15,5 +15,10 @@ export const THEMES = {
   tidecoil: T('Drowned Court', '#1f5a62', '#0c2029', '#57e0c8', '#57e0c8', '#0a3340', '#07303f', '#8ff5e0'),
   stingshade: T('Sting Dunes', '#c9a06a', '#2a1420', '#b4123c', '#e0204c', '#7a3a1c', '#5c1430', '#8f1030'),
   duskmoth: T('Moth Conservatory', '#4b3560', '#221430', '#f2b8d0', '#ff8fc0', '#2e1a48', '#27124a', '#ffd9ea'),
+  longwei: T('Dragon Gate', '#7a1c1c', '#1b120c', '#ffcf2e', '#ffcf2e', '#14503a', '#4a0a12', '#ffd75e'),
+  riverjaw: T('Stone River', '#2c5f78', '#0b2233', '#6ff2ff', '#3fd8ff', '#0b3f66', '#062a4a', '#aef8ff'),
+  emberskink: T('Ember Hollow', '#2e1c20', '#140a0c', '#ff5a1f', '#ffd23a', '#6a1a08', '#4a1204', '#ff8a2a'),
+  orchid: T('Orchid Garden', '#f4dce6', '#3d5c2c', '#ff4f97', '#8be04a', '#8f2a5c', '#a0305f', '#e8377f'),
+  kabuto: T('Elder Stump', '#8a6a3e', '#20160e', '#3b4bd8', '#ffb02e', '#1c2766', '#1b2348', '#ffcf6a'),
   hollowking: T('Hollow Throne', '#2b2730', '#0d0b10', '#d8b24a', '#d8b24a', '#3a0a26', '#22061c', '#f0cc66'),
 };

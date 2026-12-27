@@ -4,7 +4,7 @@ import { moveTable } from './moves.js';
 export const FPS = 60, HALF = 15, GAP = 6;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const MOVES = moveTable();
-const SP = { cinderhorn: { s: 18, a: 26, r: 22 }, galewing: { s: 16, a: 20, r: 18 }, palisade: { s: 24, a: 6, r: 26 }, tidecoil: { s: 16, a: 30, r: 18 }, stingshade: { s: 11, a: 5, r: 24 }, duskmoth: { s: 18, a: 10, r: 18 }, hollowking: { s: 26, a: 70, r: 20 } };
+const SP = { cinderhorn: { s: 18, a: 26, r: 22 }, galewing: { s: 16, a: 20, r: 18 }, palisade: { s: 24, a: 6, r: 26 }, tidecoil: { s: 16, a: 30, r: 18 }, stingshade: { s: 11, a: 5, r: 24 }, duskmoth: { s: 18, a: 10, r: 18 }, hollowking: { s: 26, a: 70, r: 20 }, longwei: { s: 20, a: 40, r: 18 }, riverjaw: { s: 22, a: 6, r: 28 }, emberskink: { s: 14, a: 36, r: 20 }, orchid: { s: 10, a: 30, r: 20 }, kabuto: { s: 16, a: 24, r: 24 } };
 export const NONE = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0, u: 0 };
 class F {
   constructor(o, i) { Object.assign(this, { o, i, x: i ? 6.5 : -6.5, dir: i ? -1 : 1, v: 0, st: 'idle', f: 0, hp: o.hp ?? o.max, meter: o.meter ?? 0, guard: 100, combo: 0, comboT: 0, slow: 0, burn: 0, poison: 0, buf: null, bufT: 0, inv: 0, took: 0, dealt: 0, hits: 0, struck: 0, broke: false, parryT: 0, gOn: 99, lights: 0, sway: 0 }); const T = this.T = new Set(o.tech), C = this.C = new Set(o.charm), G = this.G = new Set(o.gm); this.M = moveTable(o.moves); this.spk = o.moves?.special?.slice(3) || o.avatar; this.cd = 0; this.sp = SP[this.spk] || SP.cinderhorn; this.parry = C.has('mirror') ? 16 : 8; if (C.has('fuse')) this.meter = Math.max(this.meter, 50); }
@@ -67,11 +67,18 @@ export class Fight {
     if (k === 'stingshade' && on && !q.done && d < 15.5) { q.done = true; if (H(16, { hs: 30 })) o.poison = 180; }
     if (k === 'duskmoth' && f === S.s + 1) { this.shots.push({ i: q.i, x: q.x + q.dir * 4, y: 6, vx: q.dir * .14, vy: 0, life: 150, dmg: 3.6, kind: 'dust', every: 24, c: 0 }); }
     if (k === 'hollowking' && on && (f - S.s) % 11 === 1 && q.n < 6) { this.shots.push({ i: q.i, x: clamp(q.x + q.dir * (3.8 + q.n * 3.3), -HALF, HALF), y: 24, vx: 0, vy: -1.15, life: 21, dmg: 8, n: q.n++, kind: 'blade' }); }
+    if (k === 'longwei' && on && (f - S.s) % 14 === 1 && q.n < 3) { this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 7.6 + (q.n - 1) * .8, vx: q.dir * .46, vy: 0, life: 70, dmg: 8, n: q.n++, kind: 'pearl' }); }
+    if (k === 'riverjaw' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 0, vx: q.dir * .36, vy: 0, life: 90, dmg: 18, kind: 'wave' }); }
+    if (k === 'emberskink' && on) { if (f % 3 === 0) this.emit('flame', { i: q.i, x: q.x }); if ((f - S.s) % 6 === 1 && d < 12.5) { if (H(3.4, { hs: 14, kb: .12, gd: 8 }) && f > S.s + 18) o.burn = 140; } }
+    if (k === 'orchid' && on) { q.inv = 2; if (d > 7) q.x += q.dir * .8; if (f % 4 === 0) this.emit('petal', { i: q.i, x: q.x }); if ((f - S.s) % 7 === 1 && d <= 8.6 && q.n < 4) { q.n++; H(5.6, { hs: 18, kb: .08, gd: 11 }); } }
+    if (k === 'kabuto' && on && !q.done) { q.x += q.dir * .55; if (d < 7.4) { q.done = true; H(19, { unblock: 1, hs: 50, kb: 1.15 }); } }
     if (f >= S.s + S.a + S.r) this.go(q, 'idle');
   }
   shotsStep() {
     for (const s of this.shots) { s.x += s.vx; s.y += s.vy; s.life--; const o = this.p[1 - s.i], q = this.p[s.i]; if (s.life <= 0) { if (s.kind === 'blade') { this.emit('quake', { i: s.i, x: s.x, small: 1 }); if (Math.abs(o.x - s.x) < 2.3) this.hit(q, o, { dmg: s.dmg, hs: 20, bs: 12, kb: .2, gd: 16, m: 0, sp: 1, big: 1 }, 'sp'); } continue; }
       if (s.kind === 'feather' && Math.abs(o.x - s.x) < 1.7 && !o.inv) { s.life = 0; this.hit(q, o, { dmg: s.dmg, hs: 16, bs: 9, kb: .2, gd: 9, m: 0, sp: 1 }, 'sp'); }
+      if (s.kind === 'pearl' && Math.abs(o.x - s.x) < 2 && !o.inv) { s.life = 0; this.hit(q, o, { dmg: s.dmg, hs: 20, bs: 12, kb: .3, gd: 14, m: 0, sp: 1, big: 1 }, 'sp'); }
+      if (s.kind === 'wave' && !s.done && Math.abs(o.x - s.x) < 2.2 && !o.inv) { s.done = true; if (this.hit(q, o, { dmg: s.dmg, hs: 32, bs: 18, kb: .55, gd: 36, m: 0, sp: 1, big: 2 }, 'sp')) o.slow = 150; }
       if (s.kind === 'dust' && Math.abs(o.x - s.x) < 3.8) { o.slow = 180; if (s.c++ % s.every === 0) this.hit(q, o, { dmg: s.dmg, hs: 8, bs: 6, kb: .05, gd: 6, m: 0, sp: 1 }, 'sp'); } }
     this.shots = this.shots.filter(s => s.life > 0);
   }
@@ -106,7 +113,7 @@ export class Brain {
     const q = f.p[i], o = f.p[1 - i], L = this.l, I = this.I; I.l = I.h = I.s = I.d = I.u = 0; if (this.hold > 0) { this.hold--; return I; } if (--this.wait > 0) return I; const r = this.r, d = Math.abs(o.x - q.x), to = Math.sign(o.x - q.x); I.g = 0; I.mv = 0; this.wait = Math.round(4 + (1 - L) * 15 * (.6 + .8 * r()));
     const M = o.M[o.st], threat = (M && o.f <= M.s + 1 && d < (M.reach || 10) + 1.5) || (o.st === 'sp' && d < 14);
     if (threat && r() < .1 + .62 * L) { if ((o.st === 'h' && r() < .3 + .4 * L) || (o.st === 'sp' && r() < .6)) { I.d = 1; I.mv = -to; } else { I.g = 1; this.hold = o.st === 'sp' ? 30 : 12 + r() * 8; } return I; }
-    if (q.meter >= 100 && r() < .3 + .5 * L && d < { cinderhorn: 15, galewing: 22, palisade: 12, tidecoil: 10.5, stingshade: 14.5, duskmoth: 14, hollowking: 20 }[q.spk]) { I.s = 1; return I; }
+    if (q.meter >= 100 && r() < .3 + .5 * L && d < { cinderhorn: 15, galewing: 22, palisade: 12, tidecoil: 10.5, stingshade: 14.5, duskmoth: 14, hollowking: 20, longwei: 22, riverjaw: 19, emberskink: 11.5, orchid: 15, kabuto: 14 }[q.spk]) { I.s = 1; return I; }
     if (q.M.sk && q.cd <= 0 && r() < .06 + .3 * L) { const id = q.M.sk.id; if (id === 'mend' ? q.hp < q.o.max * .6 && d > 11 : id === 'bolt' ? d > 9 : id === 'grab' ? d < 8 : id === 'shock' ? d < 10.5 : d < 18) { I.u = 1; return I; } }
     if (q.st[0] === 'l' && q.M[q.st]?.next && q.done) { if (r() < .35 + .6 * L) { I.l = 1; this.wait = 3; } return I; }
     const open = ['stun', 'crush'].includes(o.st) || (M && o.f > M.s + M.a);

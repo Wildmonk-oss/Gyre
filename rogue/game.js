@@ -39,7 +39,7 @@ const bar = (extra = '') => `<div id="bar"><span title="Lives" aria-label="${run
 
 // ---------- title and choosing a top ----------
 let demo = 0; function title() {
-  mode = 'menu'; hud.innerHTML = ''; run = null; tint(ACTS[0].pal); const S = STARTERS, a = S[demo % 6], b = S[(demo * 5 + 3) % 6 === demo % 6 ? (demo + 1) % 6 : (demo * 5 + 3) % 6], L = [a, b].map(s => ({ spec: Run.start(s.id, 7).spec, avatar: s.avatar })); show(L, { x: [-6.6, 6.6], d: 37, z: wide() ? 4.6 : 3, fit: 1.35, yaw: -.6, yaw2: .6 });
+  mode = 'menu'; hud.innerHTML = ''; run = null; tint(ACTS[0].pal); const S = STARTERS, n = S.length, a = S[(demo * 7 + 6) % n], b = S[(demo * 7 + 10) % n], L = [a, b].map(s => ({ spec: Run.start(s.id, 7).spec, avatar: s.avatar })); show(L, { x: [-6.6, 6.6], d: 37, z: wide() ? 4.6 : 3, fit: 1.35, yaw: -.6, yaw2: .6 });
   const sv = store.get('run'); ui.innerHTML = `<div id="title"><h1>Gyrebound</h1><p>Launch a top. Hit something hard enough and what lives inside gets up to fight.</p><div class="row">${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="how">How to play</button><a class="btn" href="sandbox.html">Gyre sandbox</a><button data-a="mute" id="mute">${muted ? 'Sound off' : 'Sound on'}</button></div></div>`;
 }
 acts.title = () => { demo++; title(); }; acts.mute = () => { muted = !muted; store.set('mute', muted); if (muted) sound.on = false; else sound.start(); document.querySelectorAll('#mute').forEach(b => b.textContent = muted ? 'Sound off' : 'Sound on'); };
@@ -190,7 +190,7 @@ function clashIn() {
 const startFight = () => { if (!bt?.brief) return; bt.brief = false; $('.dialog')?.remove(); hit = {}; bt.ph = 'in'; bt.pt = 0; }; acts.fight = startFight;
 function clashTick(dt) {
   const f = bt.f; bt.pt += dt; let k = 1; if (bt.brief) { view.frame(dt, f, { k: 1 }); hudClash(); return; }
-  if (bt.ph === 'in') { if (bt.pt > .85) { bt.ph = 'go'; bt.pt = 0; hit = {}; call('Fight', '', 450); sfx.beat(true); } } else if (bt.ph === 'go') {
+  if (bt.ph === 'in') { if (bt.pt > .85) { bt.ph = 'go'; bt.pt = 0; hit = {}; call('Fight', '', 450); sfx.beat(true); view.smack(1.5); } } else if (bt.ph === 'go') {
     bt.acc = Math.min(.1, bt.acc + dt); while (bt.acc >= 1 / 60 && !f.over) { bt.acc -= 1 / 60; const l0 = Math.ceil(f.left); f.step(input(), { ...bt.brain.think(f, 1) }); if (Math.ceil(f.left) !== l0 && f.left <= 3 && f.left > 0) sfx.play('tick'); for (const e of f.ev.splice(0)) fightEvent(e, f); } if (f.stop > 0) k = .08; if (f.over) { bt.ph = 'out'; bt.pt = 0; clashOut(); }
   } else { k = f.over.how === 'break' ? .35 : .8; if (bt.pt > 1.75) return backToBattle(); }
   view.frame(dt, f, { k }); hudClash();

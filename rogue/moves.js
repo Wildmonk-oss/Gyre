@@ -27,6 +27,11 @@ export const MOVE_LIST = {
   sp_tidecoil: { slot: 'special', name: 'Riptide', rarity: 3, note: 'Drag them in and drink their spirit.', sp: 'tidecoil' },
   sp_stingshade: { slot: 'special', name: 'Tail lance', rarity: 3, note: 'Instant long stab, then poison.', sp: 'stingshade' },
   sp_duskmoth: { slot: 'special', name: 'Eclipse dust', rarity: 3, note: 'A cloud that halves their speed.', sp: 'duskmoth' },
+  sp_longwei: { slot: 'special', name: 'Dragon pearls', rarity: 3, note: 'Three burning pearls down the ring.', sp: 'longwei' },
+  sp_riverjaw: { slot: 'special', name: 'Undertow wave', rarity: 3, note: 'A floor wave that slows.', sp: 'riverjaw' },
+  sp_emberskink: { slot: 'special', name: 'Flame breath', rarity: 3, note: 'Close-range fire that keeps burning.', sp: 'emberskink' },
+  sp_orchid: { slot: 'special', name: 'Petal storm', rarity: 3, note: 'Dart in and cut four times.', sp: 'orchid' },
+  sp_kabuto: { slot: 'special', name: 'Horn toss', rarity: 3, note: 'A charge that flips them through a guard.', sp: 'kabuto' },
 };
 export const SLOTS = [['light', 'Light (J)'], ['heavy', 'Heavy (K)'], ['skill', 'Skill (I)'], ['special', 'Special (L)']];
 export const DEFAULT_MOVES = { light: 'jab', heavy: 'smash', skill: null, special: null };

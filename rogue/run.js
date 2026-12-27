@@ -37,7 +37,7 @@ export function makeMap(act, r) {
   for (const row of rows) for (const n of row) if (['fight', 'elite'].includes(n.type)) n.arena = RAIL_ARENAS[act][Math.floor(r() * RAIL_ARENAS[act].length)]; rows[ROWS - 1][0].arena = BOSS_ARENAS[act]; return rows;
 }
 // each style's common launcher, handed out two to a starter so every run can try all three
-const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank' };
+const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank', jadecrown: 'ripcord', deepwater: 'clicker', wildfire: 'crank', blossom: 'clicker', hornbreaker: 'ripcord' };
 const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
 export class Run {
   static start(id, seed) {
@@ -60,7 +60,7 @@ export class Run {
     else for (let k = 0; k < 60; k++) {
       const cap = act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
       o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? 'zinc' : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act || el || r() < .35 ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
-      const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = pick(r, P);
+      const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = AVATARS[o.avatar].colors || pick(r, P);
       o.name = pick(r, 'Cinder Salt Hollow Crooked Static Velvet Midnight Copper Bitter Sunken Lucky Rusted Feral Polar Wicked Tidal Dusty Molten'.split(' ')) + ' ' + pick(r, 'Anvil Jackal Comet Lantern Thistle Magpie Kiln Piston Gimlet Tusk Badger Cyclone Mantis Hornet Rook Heron Vandal'.split(' ')); o.rival = pick(r, RIVALS); if (assemble(o).ok) break;
     }
     for (const [k, n] of [['blade', 7], ['core', 2], ['tip', 2]]) met[k] = [...met[k], o[k]].slice(-n);

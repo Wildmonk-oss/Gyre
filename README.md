@@ -30,7 +30,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
-1. Pick one of six tops. Each has its own avatar and moving gimmick.
+1. Pick one of eleven tops, including a dragon, a river hellbender, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick.
 2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss. Three acts, three lives.
 3. Launch with a minigame: timing, mash or rhythm, depending on your launcher (common, rare or prize).
 4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
