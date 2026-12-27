@@ -2,6 +2,7 @@
 // nothing here decides a battle by itself. The same class spots the hits that are big enough to call the avatars out.
 import { omega, frame, slope, RATE } from '../physics.js';
 import { N } from '../parts.js';
+import { ABILITIES, synergy } from './abilities.js';
 const X = 0, V = 3, L = 6, A = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // scale the spin about the top's own axis
@@ -19,6 +20,7 @@ export function upright(b, k) {
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
+    this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, left: ABILITIES[id].uses }))); this.ready = [0, 0]; this.think = 2.5;
     this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0 })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
     // no battle ends before the avatars have met once: a top that would drop early is caught and set back on its tip
@@ -27,10 +29,42 @@ export class Gimmicks {
   early() { return this.max > 0 && this.clashes === 0 && this.sim.t < 9; }
   say(b, k, extra) { this.sim.events.push({ type: 'gim', k, t: this.sim.t, a: b.id, p: [b.s[X], b.s[X + 1], b.s[X + 2]], ...extra }); }
   chunkEnd() { this.ei = 0; }
+  // fire an ability now. Returns false if it cannot be used.
+  use(i, id) {
+    const s = this.sim, b = s.bodies[i], o = s.bodies[i ? 0 : 1], a = this.ab[i]?.find(q => q.id === id);
+    if (!a || a.left < 1 || s.over || this.held || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
+    a.left--; this.ready[i] = s.t + 1.5; const tip = this.cfg.specs[i].tip, syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
+    if (id === 'jump') { const t = 0.13, v = Math.min(1.3, l / t * 0.85); b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; b.s[V + 2] = 0.62; F.until = s.t + 1; }
+    if (id === 'tilt') { const v = syn && tip === 'flat' ? 1.75 : 1.2; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; upright(b, -0.6); F.until = s.t + 1.2; if (tip === 'dash' && !a.back) { a.back = true; a.left++; } }
+    if (id === 'slime') { F.x = b.s[X]; F.y = b.s[X + 1]; F.r = syn ? 0.05 : 0.036; F.until = s.t + (syn ? 9 : 6); }
+    if (id === 'anchor') { F.until = s.t + 2.5; if (syn) { const k = Math.abs(b.spin) / b.spin0; if (k > 0.05) scaleSpin(b, Math.min(1.25, (k + 0.07) / k)); } }
+    if (id === 'antigrav') { F.until = s.t + (syn ? 4 : 3); b.s[V + 2] = 0.22; F.spin = Math.abs(b.spin) * (syn ? 1.06 : 1); }
+    if (id === 'magnet') F.until = s.t + 1.8;
+    if (id === 'boost') { const k = Math.abs(b.spin) / b.spin0; if (k > 0.02) scaleSpin(b, Math.min(1.05, k + (syn ? 0.2 : 0.12)) / k); }
+    this.fx.push(F); this.say(b, 'ab', { id, syn, r: F.r, dur: F.until - s.t }); return true;
+  }
+  effects(s, dt) {
+    for (const F of this.fx) {
+      const b = s.bodies[F.i], o = s.bodies[F.i ? 0 : 1], age = s.t - F.t0; if (s.t > F.until || !o.alive) continue;
+      const live = b.alive && b.active, dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6;
+      if (F.id === 'slime') { if (o.active && Math.hypot(o.s[X] - F.x, o.s[X + 1] - F.y) < F.r && o.s[X + 2] < 0.04) { const k = Math.max(0, 1 - 5 * dt); o.s[V] *= k; o.s[V + 1] *= k; scaleSpin(o, 1 - 0.05 * dt); } continue; }
+      if (!live) continue;
+      if (F.id === 'jump' && age > 0.1 && !F.done && b.s[V + 2] <= 0 && b.s[X + 2] < 0.03) { F.done = true; if (o.active && l < 0.075) { const J = F.syn ? 1.5 : 0.8; o.s[V] += dx / l * J; o.s[V + 1] += dy / l * J; o.s[V + 2] += 0.15; scaleSpin(o, F.syn ? 0.86 : 0.93); } this.say(b, 'slam'); }
+      if (F.id === 'anchor') { const k = Math.max(0, 1 - 7 * dt); b.s[V] *= k; b.s[V + 1] *= k; upright(b, Math.min(0.5, 8 * dt)); calm(b, 0.9); b.slip = 0; }
+      if (F.id === 'antigrav') { if (b.s[V + 2] < 0.12) b.s[V + 2] += 9.81 * (b.s[X + 2] < 0.035 ? 1.6 : 0.92) * dt; upright(b, Math.min(0.5, 10 * dt)); const w = Math.abs(b.spin); if (w > 1 && w < F.spin) scaleSpin(b, F.spin / w); }
+      if (F.id === 'magnet' && o.active && l > 0.045) { for (const [q, g] of [[b, 1], [o, -1]]) { q.s[V] += g * dx / l * 3.2 * dt; q.s[V + 1] += g * dy / l * 3.2 * dt; } if (F.syn) scaleSpin(o, 1 - 0.035 * dt); }
+    }
+  }
+  // the rival uses its own, more eagerly the better it is
+  rival(s) {
+    if (s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => a.left > 0); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
+    const want = L.find(q => q.id === 'boost' ? k < 0.6 : q.id === 'anchor' || q.id === 'antigrav' ? b.s[A + 2] < 0.95 || k < 0.45 : q.id === 'jump' || q.id === 'tilt' ? d > 0.05 && d < 0.14 : d < 0.12);
+    if (want && this.use(1, want.id)) this.think = s.t + 6 - 3 * (this.cfg.ai || 0);
+  }
   after(s) {
     if (s.hitF > 0) this.contact = s.n;
     if ((s.n & 7) === 0 && s.n - this.contact > 12) for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = b.s; this.pre[i] = [b.spin, q[V], q[V + 1], q[V + 2]]; }
-    if ((s.n & 31) === 0) this.slow(s, 32 / RATE);
+    if ((s.n & 31) === 0) { this.slow(s, 32 / RATE); this.effects(s, 32 / RATE); this.rival(s); }
     for (; this.ei < s.events.length; this.ei++) { const e = s.events[this.ei]; if (e.type === 'hit') this.hit(s, e); }
   }
   slow(s, dt) {
@@ -43,6 +77,8 @@ export class Gimmicks {
       // while there is real spin left the avatar keeps its top on its feet and inside the ring for the opening exchange; after that, physics wins
       if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (s.t < 3 || this.early()) { const x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y), R = s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.05, o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6); if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= 1.5 * o * b.s[X + i] / r; }
+      // the rail: a fast top that catches the teeth is flung off the line at its rival
+      if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > 3.2) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.75 + 0.55 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; this.say(b, 'dash'); } }
       if (q.has.has('barrier')) { if (!q.out && k > 0.55 && (b.railT > 0.02 || s.t > 1.2)) this.barrier(b, q, true); else if (q.out && k < 0.38) this.barrier(b, q, false); }
       if (q.has.has('coil')) { const sp = Math.hypot(b.s[V], b.s[V + 1]); q.charge = Math.min(1, q.charge + dt * (b.onRail > 0.5 ? 2.6 : sp * 0.55)); }
     }
@@ -64,6 +100,7 @@ export class Gimmicks {
     if (e.b < 0) return; const own = i => s.bodies[i]?.owner, ia = own(e.a), ib = own(e.b); if (ia === ib) return;
     for (const i of [ia, ib]) {
       const b = s.bodies[i], q = this.g[i], p = this.pre[i], o = s.bodies[i ? 0 : 1]; if (!q || !b.active || !b.alive || q.split) continue; if (e.peak > 180) q.hits++;
+      for (const F of this.fx) if (F.id === 'tilt' && F.i === i && !F.done && s.t <= F.until && e.peak > 80 && o.active) { F.done = true; const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; o.s[V] += dx / l * 0.9; o.s[V + 1] += dy / l * 0.9; scaleSpin(o, 0.92); this.say(b, 'slam'); }
       if (q.has.has('coil') && q.charge > 0.35 && e.peak > 90 && o.active) {
         const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, J = 0.040 * q.charge; o.s[V] += dx / l * J / o.def.m; o.s[V + 1] += dy / l * J / o.def.m; o.s[V + 2] += 0.12 * q.charge; b.s[V] -= dx / l * J / b.def.m * 0.35; b.s[V + 1] -= dy / l * J / b.def.m * 0.35; this.say(b, 'coil', { c: q.charge }); q.charge = 0;
       }
