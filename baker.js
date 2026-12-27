@@ -13,10 +13,10 @@ export class Baker {
   }
   chunk(dur = 0.1) {
     const s = this.sim, T0 = s.t, F = [], St = [], nb = s.bodies.length, nc = s.av.length, A = Array.from({ length: nc }, () => new Float32Array(Math.round(dur * RATE))); let n = 0, na = 0;
-    while (s.t < T0 + dur - 1e-9 && s.bodies.length === nb && !this.done) {
+    while (s.t < T0 + dur - 1e-9 && s.bodies.length === nb && !this.done && !this.hold) {
       if (s.n >= this.next) { this.rec(F, nb); n++; this.next = s.n + (s.near2 ? 8 : 48); }
       if (s.n >= this.snext) { for (let i = 0; i < s.tops; i++) { const b = s.bodies[i]; St.push(s.t, b.spin, dm.acos(Math.max(-1, Math.min(1, b.s[21]))), ...b.loss, b.lockPhi, b.hits, b.alive ? 1 : 0); } this.snext = s.n + 480; }
-      s.step(); s.near2 = s.hitF > 0 || s.wallF > 0 ? 40 : Math.max(0, (s.near2 || 0) - 1);
+      s.step(); this.hook?.after(s); s.near2 = s.hitF > 0 || s.wallF > 0 ? 40 : Math.max(0, (s.near2 || 0) - 1);
       if (na < A[0].length) { for (let q = 0; q < nc; q++) A[q][na] = s.av[q]; na++; }
       if ((s.n & 255) === 0 && s.over) {                      // play on until nothing moves
         this.still = this.rest() ? this.still + 1 : 0; if (this.still > 94) { this.done = true; this.why = 'rest'; }       // one full second at rest
@@ -28,7 +28,7 @@ export class Baker {
       if (s.t >= this.limit) { this.done = true; this.why = 'cap'; }
     }
     this.rec(F, nb); n++;
-    const c = { t0: T0, t1: s.t, nb, n, F: new Float32Array(F), S: new Float32Array(St), A: this.sound(A, na), na, ev: s.events.splice(0), done: this.done, end: this.why, over: s.over, meta: s.bodies.slice(0, nb).map(b => ({ owner: b.owner, piece: b.piece ?? null, ...(b.hub ? { hub: 1 } : null), ...(b.ring ? { frag: { pts: b.def.pts, zlo: b.def.zlo, zhi: b.def.zhi, zc: b.def.zc, cx: 0, cy: 0, Rm: b.def.Rm } } : null) })) };
+    const c = { t0: T0, t1: s.t, nb, n, F: new Float32Array(F), S: new Float32Array(St), A: this.sound(A, na), na, ev: s.events.splice(0), done: this.done, end: this.why, over: s.over, hold: this.hold || null, meta: s.bodies.slice(0, nb).map(b => ({ owner: b.owner, piece: b.piece ?? null, ...(b.hub ? { hub: 1 } : null), ...(b.ring ? { frag: { pts: b.def.pts, zlo: b.def.zlo, zhi: b.def.zhi, zc: b.def.zc, cx: 0, cy: 0, Rm: b.def.Rm } } : null) })) };
     // blade outlines as they get battered, twice a second at most
     if (s.t - this.wt > 0.4 || c.done) { this.wt = s.t; c.W = []; for (let i = 0; i < s.tops; i++) { const b = s.bodies[i]; if (b.dent - this.wear[i] > 3e-8) { this.wear[i] = b.dent; c.W.push({ i, t: T0 ? s.t : 0, R: Float32Array.from(b.c.R), mean: b.dent, max: b.dentMax, burr: b.burr, chips: b.chips, chipM: b.chipM, warm: b.warm, snaps: b.snaps, cr: b.cr ? Math.max(...b.cr) : 0, off: Math.hypot(b.def.cx, b.def.cy), tr: b.trM, tip: b.tipV }); } } }
     if (c.done) c.state = s.bodies.slice(0, s.tops).map(b => s.wornState(b)); if (c.done && !s.over) c.over = { winner: -1, how: 'Time', t: s.t }; return c;

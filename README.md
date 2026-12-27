@@ -1,75 +1,64 @@
-# Gyre
+# Gyrebound
 
-Battling spinning tops in the browser, built on a serious physics simulator.
+A roguelike spinning-top battler with a ten second fighting game inside it. A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose physics engine, renderer and sound do the heavy lifting. The original README is in [GYRE.md](GYRE.md), and the original game still runs at `sandbox.html`.
 
-**Play:** https://huntergcook.github.io/Gyre/
-
-[![Watch the video](video/thumbnail.jpg)](https://huntergcook.github.io/Gyre/video/)
-
-Pick a metal, hit Randomize, and battle. Or build a top from scratch: 51 materials, 16 blade outlines, moulded plastic trim, core and tip. Battles are computed ahead of the picture, so you can scrub, replay and slow them to 1/100 speed.
-
-## Run it locally
-
-No build step. Serve the folder and open it:
+## Run it
 
 ```
 python3 -m http.server 8000
 ```
 
-Three.js loads from jsDelivr, so the first visit needs an internet connection. Path-traced photos need a real GPU.
+Open http://localhost:8000. There is no build step. Three.js comes from jsDelivr.
 
-## What is simulated
+## How it plays
 
-- **Motion:** six degrees of freedom per top at 24 kHz, 144 kHz in contact. Free spinning is solved exactly.
-- **Loose parts:** blade, core, tip and plastic have real clearance, so they clatter against each other after a hit.
-- **Contact:** sharp stepped edges, elastic flattening, blades that bend and ring, permanent dents, work hardening, burrs, flash heating and metal transfer. Metals rarely crack or chip, as in real life.
-- **Materials:** 51, from magnesium to osmium, plus magnets, gallium, memory metal, metallic glass, stone, ice, chocolate, cork and rubber. Magnets pull and brake, gallium embrittles aluminium, sparks depend on the pair.
-- **Breaking:** brittle blades crack from the point of impact into solid pieces that tumble, hit the other top and can break again.
-- **Whole-top contact:** blade, trim, core, gear and tip can all strike each other.
-- **Unbalance:** parts sit slightly off centre and crooked, tips run out of true, floors ripple.
-- **Damage:** tops stay worn between battles, with an inspector that goes to each mark.
-- **Real stadiums:** three arenas built to published measurements (square with toothed rail and three exits, classic three-wall, compact).
-- **Arena:** bowls in five outlines, a rail that meshes tooth by tooth, flexible walls, a loose domed lid that can be knocked off, and a stadium that slides on the table.
-- **Lock:** a three-click ratchet between blade and core.
-- **Wear:** tops keep their dents, scratches, cracks and lost balance from battle to battle.
-- **Launch:** a hand pulling a rack or cord, with human scatter.
-- **Sound:** no samples. Pitches come from a vibration solve of each blade's outline.
+1. Pick one of six tops. Each has its own avatar and moving gimmick.
+2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss. Three acts, three lives.
+3. Choose a launch and time your pull. The top fights on its own, in real physics.
+4. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
+5. The result goes back into the physics as lost spin, knockback and lock clicks.
+6. Win parts: 28 metals, 14 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques.
 
-For a laugh, Settings has a crazy mode that stages the same battle in much stranger places. It never touches the physics, and it has flashing lights.
+| Key | Move |
+| --- | --- |
+| A D or arrows | Move |
+| J | Light, three in a string. Beats heavy |
+| K | Heavy. Cracks guards |
+| S | Guard. Tap just before a hit to parry |
+| Space | Dash, cannot be hit |
+| L | Special, when the yellow bar is full |
 
-## Check it
-
-```
-npm run check                                   # 16 cases against theory
-node tools/lid.mjs                              # throws 360 tops at the lid
-node tools/finishes.mjs '{}' 80                 # how battles between random tops end
-node tools/battle.mjs 4 overdrive               # round robin of the classic designs
-```
-
-## What to trust
-
-The mechanics match theory, and solo spin times, round lengths and blade tones land in the range hobbyists have measured on real tops. Known gaps: the fastest attackers still outrun filmed ones, and lock strength, lid clips, casting flaws, floor films, joint play, assembly errors, gallium speed, magnetic braking and air swirl are estimates. The Lab tab has the full list, the assumptions you can change, and tools for matching the model to a top you own.
+On a touch screen the buttons appear by themselves.
 
 ## Files
 
 | File | Job |
 | --- | --- |
-| `physics.js` | engine and arenas |
-| `parts.js`, `trim.js`, `random.js` | metals, parts, plastic, randomizer |
-| `baker.js`, `player.js`, `worker.js` | compute a battle ahead, then play it back |
-| `modes.js`, `audio.js`, `acoustics.js` | blade vibration, sound, recording analysis |
-| `render.js`, `scars.js`, `trace.js` | drawing, marks cut into the metal, path-traced photos |
-| `lab.js`, `study.js` | experiments, theory checks, stored results |
-| `crazy.js`, `ride.js`, `worlds.js`, `crazysound.js` | crazy mode: particles, auras and hit effects, the journey, the places, the soundtrack |
-| `clash.js` | crazy mode's clashes: steel, plasma blades and lightning, synthesized in a worker |
-| `main.js`, `app.css`, `index.html` | interface |
+| `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
+| `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
+| `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |
+| `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches and a pause for clashes |
+| `rogue/fight.js` | fighting rules, frame data and the rival's brain |
+| `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
+| `rogue/game.js`, `rogue/game.css`, `rogue/icons.js`, `rogue/sfx.js` | screens, input, pictures, sound |
 
-## Sources
+Small hooks were added to `baker.js`, `parts.js` and `physics.js`. The Gyre checks still pass.
 
-Papers, data, models and software are listed in [SOURCES.md](SOURCES.md).
+## Tools
+
+```
+npm run check                 # Gyre's 16 physics checks
+node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
+node tools/clash.mjs          # avatar balance over thousands of fights
+node tools/run.mjs 3 .75 1    # bots play whole runs
+```
+
+## What is not realistic
+
+Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, drawn together if they keep missing, cannot drop out before the first clash, and slow faster in overtime. All of that lives in `rogue/gimmicks.js`.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). Use, change and share the code for anything that isn't commercial, and keep the notice at the top of the license with it. The song in the video isn't covered.
+[PolyForm Noncommercial 1.0.0](LICENSE.md), the same as Gyre. Share it and change it for anything that is not commercial, and keep the notice at the top of the license.
 
-An independent project. Not affiliated with any toy maker.
+Not affiliated with any toy maker. Avatars, tops and names are original.

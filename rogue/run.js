@@ -1,0 +1,91 @@
+// The run itself: no screen, no sound, so it can be tested from the command line.
+import { AVATARS, GIMMICKS, BLADES, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, RIVALS, EVENTS, CORES, TIPS, METALS } from './data.js';
+import { readout, clone } from '../parts.js';
+import { playable, statsOf } from '../random.js';
+import { rng } from '../physics.js';
+export const ROWS = 7, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ---- a build (part ids) becomes a top the engine understands ----
+export function assemble(o) {
+  const B = BLADES[o.blade], rho = METALS[o.metal].rho, s = clone(B.s), left = s.left; delete s.left; const gm = o.gm || [];
+  const blade = { ...s, metal: o.metal, thick: 6 }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
+  const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; }
+  const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods };
+  // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
+  const want = clamp(6 * (6600 / rho) ** .42, 3, 9.5); let best = null; for (const k of [1, .92, 1.08, .84, 1.16, .76, 1.26, .68]) { blade.thick = +clamp(want * k, 3, 10).toFixed(2); if (playable(spec, 2)) { best = blade.thick; break; } } blade.thick = best ?? +want.toFixed(2); spec.ok = best != null; return spec;
+}
+export const traitOf = o => MATS[o.metal]?.t || 'none';
+// ---- what the top is worth in a clash ----
+export function fighter(o, spec, extra = {}) {
+  const A = AVATARS[o.avatar], q = statsOf(spec), t = traitOf(o), T = new Set(o.techs || []), C = new Set(o.charms || []), G = new Set(o.gm || []);
+  let pow = A.st.pow * (.84 + .28 * q.bite + .16 * q.weight), spd = A.st.spd * (1.08 - .2 * q.weight + .12 * q.grip), hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14, grd = A.st.grd * (.8 + .45 * q.burst);
+  if (t === 'dense') spd *= .92; if (t === 'light') spd *= 1.12; if (t === 'glass') { pow *= 1.3; hp -= 20; } if (T.has('wind')) hp += 20; if (T.has('bulwark')) grd *= 1.4; hp += o.hpMod || 0;
+  return { avatar: o.avatar, name: A.name, pow: pow * (extra.pow || 1), spd, max: Math.round(hp * (extra.hp || 1)), grd, trait: t, tech: [...T], charm: [...C], gm: [...G], flip: o.flip || 'upper' };
+}
+// ---- map ----
+export function makeMap(act, r) {
+  const rows = []; for (let y = 0; y < ROWS; y++) { const n = y === 0 ? 3 : y === ROWS - 1 ? 1 : 3 + (r() < .4 ? 1 : 0), row = []; for (let x = 0; x < n; x++) row.push({ y, x, u: (x + .5) / n + (n > 1 ? (r() - .5) * .1 : 0), type: 'fight', next: [], done: false }); rows.push(row); }
+  const bag = ['fight', 'fight', 'fight', 'elite', 'event', 'event', 'shop']; rows.forEach((row, y) => row.forEach(n => { n.type = y === 0 ? 'fight' : y === ROWS - 1 ? 'boss' : y === ROWS - 2 ? 'rest' : y === 1 ? (r() < .35 ? 'event' : 'fight') : bag[Math.floor(r() * bag.length)]; }));
+  { const mid = rows.slice(2, ROWS - 2).flat(); if (!mid.some(n => n.type === 'shop')) mid[Math.floor(r() * mid.length)].type = 'shop'; if (!mid.some(n => n.type === 'elite')) { const q = mid.filter(n => n.type !== 'shop'); q[Math.floor(r() * q.length)].type = 'elite'; } }
+  // the row before the boss always offers a workshop, and one brave alternative
+  { const L = rows[ROWS - 2]; L.forEach((n, i) => { if (i === 1) n.type = 'fight'; }); }
+  for (let y = 0; y < ROWS - 1; y++) { const A = rows[y], Z = rows[y + 1]; let lo = 0; A.forEach((n, i) => { const c = Math.min(Z.length - 1, Math.max(lo, Math.round((i / Math.max(1, A.length - 1)) * (Z.length - 1)))); n.next.push(c); if (r() < .55 && c + 1 < Z.length) n.next.push(c + 1); lo = Math.max(...n.next); if (r() < .5) lo = Math.max(c, lo - 0); }); Z.forEach((_, j) => { if (!A.some(n => n.next.includes(j))) A.reduce((p, n) => Math.abs(n.u - Z[j].u) < Math.abs(p.u - Z[j].u) ? n : p).next.push(j); }); }
+  for (const row of rows) for (const n of row) if (['fight', 'elite'].includes(n.type)) n.arena = ACTS[act].arenas[Math.floor(r() * ACTS[act].arenas.length)]; rows[ROWS - 1][0].arena = ACTS[act].boss; return rows;
+}
+const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
+export class Run {
+  static start(id, seed) {
+    const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
+      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0 }, bag: [], map: makeMap(0, r), stage: 'map' });
+  }
+  constructor(d) { this.d = d; }
+  // every draw advances a saved counter, so reloading the page cannot reroll anything
+  rnd() { return rng((this.d.seed * 31337 + this.d.n++ * 7919) >>> 0); }
+  get spec() { return assemble(this.d.build); }
+  has(c) { return this.d.build.charms.includes(c); }
+  open() { const { map, at } = this.d; return at ? map[at[0]][at[1]].next.map(x => [at[0] + 1, x]) : map[0].map((_, x) => [0, x]); }
+  enter(y, x) { this.d.at = [y, x]; return this.d.map[y][x]; }
+  foe(node, type = node.type) {
+    const r = this.rnd(), act = this.d.act, A = ACTS[act], q = node.y / (ROWS - 1), boss = type === 'boss', el = type === 'elite'; let o;
+    if (boss) o = { ...clone(BOSSES[act]), charms: [], techs: act ? ['overdrive'] : [] };
+    else for (let k = 0; k < 60; k++) {
+      const cap = act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
+      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, lvl(BLADES, v => v.rarity)), metal: r() < .35 && !el ? 'zinc' : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, lvl(CORER, v => v)), tip: pick(r, lvl(TIPR, v => v.rarity)), gm: act || el || r() < .35 ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2] };
+      const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = pick(r, P);
+      o.name = pick(r, 'Cinder Salt Hollow Crooked Static Velvet Midnight Copper Bitter Sunken Lucky Rusted Feral Polar Wicked Tidal Dusty Molten'.split(' ')) + ' ' + pick(r, 'Anvil Jackal Comet Lantern Thistle Magpie Kiln Piston Gimlet Tusk Badger Cyclone Mantis Hornet Rook Heron Vandal'.split(' ')); o.rival = pick(r, RIVALS); if (assemble(o).ok) break;
+    }
+    o.serial = 1 + Math.floor(r() * 9e4); o.flip = r() < .5 ? 'upper' : 'smash'; o.emblem = Math.floor(r() * 8);
+    const ai = clamp(A.ai + .14 * q + (el ? .14 : 0) + (boss ? .16 : 0), 0, 1), hp = .72 + .16 * act + .08 * q + (el ? .12 : 0) + (boss ? .22 : 0), pow = .72 + .15 * act + .06 * q + (el ? .08 : 0) + (boss ? .1 : 0);
+    return { build: o, ai, hp, pow, rpm: A.rpm + (el ? .02 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, A.arenas), rival: o.rival, title: o.title };
+  }
+  battle(foe, pull) {
+    const d = this.d, r = this.rnd(), mine = this.spec, his = assemble(foe.build), S = ['strike', 'sweep', 'center'];
+    return { specs: [mine, his], arena: foe.arena, seed: 1 + Math.floor(r() * 1e6), launch: { rpm: 9400, scatter: .6, tilt: 1.5, swirl: .6 }, env: { film: 'clean', flaws: 1 }, worn: [d.worn, null], limit: 80, maxClashes: foe.type === 'boss' ? 7 : 5, pulls: [{ stance: pull.stance, power: pull.power * (this.has('tape') ? 1.05 : 1) }, { stance: S[Math.floor(r() * 3)], power: foe.rpm * (.98 + r() * .04) }] };
+  }
+  settle(foe, win, worn, stats) {
+    const d = this.d, node = d.at && d.map[d.at[0]][d.at[1]], out = { win, scrap: 0 }; d.clashes += stats.clashes || 0; d.best = Math.max(d.best, stats.best || 0); d.time += stats.time || 0;
+    if (worn) d.worn = this.mend(worn, traitOf(d.build) === 'heal' ? 1 : this.has('whetstone') ? .5 : 0); else if (stats.shattered) d.worn = null;
+    if (win) { d.wins++; const base = { fight: 22, elite: 45, boss: 70 }[foe.type] || 22; out.scrap = Math.round(base * (1 + .15 * d.act) * (this.has('coin') ? 1.3 : 1) * (traitOf(d.build) === 'rich' ? 1.4 : 1) * (foe.bet ? 2 : 1)); d.scrap += out.scrap; if (node) node.done = true; }
+    else { d.losses++; d.lives--; if (foe.type !== 'boss' && node) node.done = true; } out.dead = d.lives <= 0; return out;
+  }
+  mend(w, k) { if (!w || k <= 0) return w; const q = clone(w); q.dR = q.dR.map(v => Math.round(v * (1 - k))); q.max *= 1 - k; if (k >= 1) return null; return q; }
+  // ---- rewards ----
+  draw(kinds, r, bias = 0) {
+    const d = this.d, b = d.build, own = (k, id) => (k === 'gimmick' ? b.gm.includes(id) : k === 'charm' ? b.charms.includes(id) && id !== 'ripcord' : k === 'tech' ? b.techs.includes(id) : b[k] === id) || d.bag.some(q => q.k === k && q.id === id); let x = r() * 100 + bias; const R = x > 88 - d.act * 6 ? 3 : x > 52 - d.act * 8 ? 2 : 1;
+    const T = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, tip: TIPR, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])) }; const k = pick(r, kinds); let L = Object.keys(T[k]).filter(i => !own(k, i)), P = L.filter(i => T[k][i].rarity === R); if (!P.length) P = L; if (!P.length) return null; const id = pick(r, P); return { k, id, rarity: T[k][id].rarity };
+  }
+  offers(foe) {
+    const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['metal', 'blade'], ['gimmick', 'charm', 'gimmick'], ['tech', 'charm', 'tip', 'core'], ['metal', 'tech', 'charm']];
+    for (let i = 0; i < 80 && out.length < n; i++) { const q = this.draw(K[out.length], r, bias); if (q && !out.some(o => o.k === q.k && o.id === q.id)) out.push(q); } return out;
+  }
+  stock() { const r = this.rnd(), out = []; for (const K of [['metal'], ['blade'], ['gimmick'], ['charm'], ['tech'], ['tip', 'core']]) { const q = this.draw(K, r, 10); if (q) out.push({ ...q, cost: Math.round((q.k === 'tip' || q.k === 'core' ? 22 : 30) * [0, 1, 1.6, 2.5][q.rarity] * (.9 + r() * .2)) }); } return out; }
+  booster() { const r = this.rnd(), out = []; for (let i = 0; i < 40 && out.length < 3; i++) { const q = this.draw(['metal', 'blade', 'gimmick', 'tip', 'core'], r, 18); if (q && !out.some(o => o.id === q.id)) out.push(q); } return out; }
+  techs3() { const r = this.rnd(), out = []; for (let i = 0; i < 60 && out.length < 3; i++) { const q = this.draw(['tech'], r); if (q && !out.some(o => o.id === q.id)) out.push(q); } return out; }
+  event() { return pick(this.rnd(), EVENTS).id; }
+  take(q) { const d = this.d, b = d.build; if (q.k === 'charm') { if (q.id === 'ripcord') d.lives++; b.charms.push(q.id); } else if (q.k === 'tech') b.techs.push(q.id); else if (q.k === 'gimmick' && b.gm.length < b.slots) b.gm.push(q.id); else { d.bag.push({ k: q.k, id: q.id }); return 'bag'; } return 'on'; }
+  // swap a part from the bag onto the top; whatever it replaces goes back in the bag
+  fit(i, slot = 0) { const d = this.d, b = d.build, q = d.bag[i]; if (!q) return false; const t = { ...b, gm: [...b.gm] }; let old; if (q.k === 'gimmick') { old = t.gm.length < t.slots ? null : t.gm[slot]; if (old) t.gm[slot] = q.id; else t.gm.push(q.id); } else { old = t[q.k]; t[q.k] = q.id; } if (!assemble(t).ok) return false; d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : [])); d.build = t; if (q.k === 'blade' || q.k === 'metal') d.worn = null; return true; }
+  can(i, slot = 0) { const b = this.d.build, q = this.d.bag[i], t = { ...b, gm: [...b.gm] }; if (q.k === 'gimmick') t.gm[slot] = q.id; else t[q.k] = q.id; const s = assemble(t); return { ok: s.ok, spec: s, build: t }; }
+  nextAct() { const d = this.d; d.act++; if (d.act >= ACTS.length) return false; d.at = null; d.map = makeMap(d.act, this.rnd()); d.build.slots = Math.min(3, d.build.slots + 1); d.lives = Math.min(4, d.lives + 1); return true; }
+  wearPct() { const w = this.d.worn; if (!w) return 0; let s = 0; for (const v of w.dR) s += Math.abs(v); return clamp(s / w.dR.length / 1.2, 0, 100); }
+}

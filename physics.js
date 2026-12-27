@@ -25,13 +25,13 @@ function atan2f(y, x) {
 }
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function frame(s) {
+export function frame(s) {
   const w = s[Q], x = s[Q + 1], y = s[Q + 2], z = s[Q + 3];
   s[E1] = 1 - 2 * (y * y + z * z); s[E1 + 1] = 2 * (x * y + w * z); s[E1 + 2] = 2 * (x * z - w * y);
   s[E2] = 2 * (x * y - w * z); s[E2 + 1] = 1 - 2 * (x * x + z * z); s[E2 + 2] = 2 * (y * z + w * x);
   s[A] = 2 * (x * z + w * y); s[A + 1] = 2 * (y * z - w * x); s[A + 2] = 1 - 2 * (x * x + y * y);
 }
-function omega(b) {
+export function omega(b) {
   if (b.d3) return omega3(b);
   const s = b.s, k = (s[L] * s[A] + s[L + 1] * s[A + 1] + s[L + 2] * s[A + 2]) * (b.iIa - b.iIt), i = b.iIt;
   s[W] = s[L] * i + s[A] * k; s[W + 1] = s[L + 1] * i + s[A + 1] * k; s[W + 2] = s[L + 2] * i + s[A + 2] * k;
@@ -804,7 +804,7 @@ export class Sim {
 Sim.prototype.dt = DT;
 const dn = new Float64Array(N), hd = new Float32Array(N), blank = v => ({ on: false, J: 0, peak: 0, E: 0, n0: 0, last: -9, dp: 0, Wp: 0, ...(v ? { va: new Float32Array(N), vb: new Float32Array(N), la: [], lb: [] } : {}) });
 function mark(F, list, i, f) { if (f <= 1 || f <= F[i]) return; if (F[i] === 0) list.push(i); F[i] = f; }
-function slope(C, i) { const dr = (C.R[(i + 1) % N] - C.R[(i + N - 1) % N]) / (2 * TAU / N), l = Math.sqrt(C.R[i] * C.R[i] + dr * dr); C.nx[i] = (C.R[i] * C.cs[i] + dr * C.si[i]) / l; C.ny[i] = (C.R[i] * C.si[i] - dr * C.cs[i]) / l; }
+export function slope(C, i) { const dr = (C.R[(i + 1) % N] - C.R[(i + N - 1) % N]) / (2 * TAU / N), l = Math.sqrt(C.R[i] * C.R[i] + dr * dr); C.nx[i] = (C.R[i] * C.cs[i] + dr * C.si[i]) / l; C.ny[i] = (C.R[i] * C.si[i] - dr * C.cs[i]) / l; }
 const zc_ = new Map(), zE = e => { let z = zc_.get(e); if (z === undefined) zc_.set(e, z = zeta(e)); return z; };
 const C8 = Array.from({ length: 8 }, (_, k) => dm.cos(k * TAU / 8));
 const PITCH = 0.0024, TOOTH = 0.0008;
