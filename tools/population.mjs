@@ -1,5 +1,5 @@
 // whole-population check with random tops at each wildness: endings, breakage, length, quiet time
-import { randomTop } from '../random.js'; import { PRESETS, METALS, clone, build, launcherRpm } from '../parts.js'; import { Sim, makeArena, openers, rng, FLOORS } from '../physics.js';
+import { randomTop } from '../engine/random.js'; import { PRESETS, METALS, clone, build, launcherRpm } from '../engine/parts.js'; import { Sim, makeArena, openers, rng, FLOORS } from '../engine/physics.js';
 if(process.env.BR){const r=+process.env.BR,f=r/128;FLOORS.bowl.R=r;FLOORS.bowl.k=FLOORS.bowl.k.map(([a,b])=>[a>300?a:a*f,b*(+process.env.BK||1)])}
 const nb=+process.argv[2]||50,off=+process.argv[3]||0,lock=+process.argv[4]||1;
 for(const wild of (process.argv[5]||'1,2').split(',').map(Number)){const how={},T=[];let sh=0,odd=0,snap=0,lid=0,chipM=0,real=0,burst=0,meet=0,tt=0;const R=makeArena(process.env.AR||'basin');

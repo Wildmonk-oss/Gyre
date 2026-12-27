@@ -1,0 +1,16 @@
+// Runs the destruction engine off the page's own thread. The page asks for one picture's worth of time; this answers with everything that moved.
+import { World } from './world.js';
+import { makeMap } from './maps.js';
+let w = null, acc = 0, ms = 0;
+onmessage = e => {
+  const d = e.data; if (d.type === 'init') { w = new World(makeMap(d.id, d.seed), d.spec, d.opts); acc = 0; postMessage({ ready: true, mass: w.mass0, top: { m: w.T.m, w0: w.T.w0, Ia: w.T.Ia, r: w.T.r, k: w.T.k, zc: w.T.zc } }); return; } if (!w) return;
+  if (d.type === 'set') { Object.assign(w, d.set); return; }
+  const t0 = performance.now(); acc += Math.min(.1, d.dt); let n = 0; w.ended = []; const lim = 24; while (acc >= w.h && n++ < 12 && performance.now() - t0 < lim) { w.step(d.I); acc -= w.h; } if (acc > w.h) acc = w.h; ms += ((performance.now() - t0) - ms) * .1;
+  // poses for the end of this picture, and for when its shutter opened
+  const r = acc, r0 = acc - d.sh, L = [...w.awake.filter(b => b.used)], E = w.ended.filter(i => w.bodies[i].still); const B = new Float32Array((L.length + E.length) * 15); let k = 0;
+  const pose = (b, t, o) => { const q = b.q, a = .5 * t, x = b.w[0] * a, y = b.w[1] * a, z = b.w[2] * a; let W = q[0] - x * q[1] - y * q[2] - z * q[3], X = q[1] + x * q[0] + y * q[3] - z * q[2], Y = q[2] + y * q[0] + z * q[1] - x * q[3], Z = q[3] + z * q[0] + x * q[2] - y * q[1]; const l = 1 / Math.sqrt(W * W + X * X + Y * Y + Z * Z); W *= l; X *= l; Y *= l; Z *= l; const c = b.cl, tx = 2 * (Y * c[2] - Z * c[1]), ty = 2 * (Z * c[0] - X * c[2]), tz = 2 * (X * c[1] - Y * c[0]); B[o] = b.x[0] + b.v[0] * t - (c[0] + W * tx + Y * tz - Z * ty); B[o + 1] = b.x[1] + b.v[1] * t - (c[1] + W * ty + Z * tx - X * tz); B[o + 2] = b.x[2] + b.v[2] * t - (c[2] + W * tz + X * ty - Y * tx); B[o + 3] = X; B[o + 4] = Y; B[o + 5] = Z; B[o + 6] = W; };
+  for (const b of L) { const o = k++ * 15; B[o] = b.id; pose(b, r, o + 1); pose(b, r0, o + 8); } for (const i of E) { const b = w.bodies[i], o = k++ * 15; B[o] = i; pose(b, 0, o + 1); pose(b, 0, o + 8); }
+  const S = w.rS, P = w.rP, V = w.rV; let m = 0; for (let i = 0; i < w.rn; i++) if (S[i] === 1 || (S[i] === 2 && !w.rZ?.[i])) m++; const Z = w.rZ ||= new Uint8Array(w.rn), R = new Float32Array(m * 9); m = 0; for (let i = 0; i < w.rn; i++) { if (S[i] === 1 || (S[i] === 2 && !Z[i])) { if ((m + 1) * 9 > R.length) break; const o = m++ * 9, p = i * 3; R[o] = i; R[o + 1] = P[p] + V[p] * r; R[o + 2] = P[p + 1] + V[p + 1] * r; R[o + 3] = P[p + 2] + V[p + 2] * r; R[o + 4] = V[p] * d.sh; R[o + 5] = V[p + 1] * d.sh; R[o + 6] = V[p + 2] * d.sh; R[o + 7] = w.rA[i]; R[o + 8] = w.rR[i] + (w.rK[i] << 4); Z[i] = S[i] === 2 ? 1 : 0; } }
+  const T = w.T, H = w.hd2 && (w.hc = (w.hc || 0) + 1) % 5 === 0 ? w.H.slice() : null; if (H) w.hd2 = false; const mv = Int32Array.from(w.moved), ev = Float32Array.from(w.ev.flat()); w.moved.length = 0; w.ev.length = 0; w.rNew.length = 0;
+  const msg = { T: [T.x[0] + T.v[0] * r, T.x[1] + T.v[1] * r, T.x[2] + T.v[2] * r, ...T.a, T.ph + T.sp * r, T.sp, ...T.v, T.boost, T.air, T.dig || 0, T.cut, T.down, T.e1[0], T.e1[1], T.e1[2]], B, R, mv, ev, H, st: [w.t, w.massGone, w.awake.length, w.nc, ms, w.live, w.knocked] }; postMessage(msg, [B.buffer, R.buffer, mv.buffer, ev.buffer, ...(H ? [H.buffer] : [])]);
+};

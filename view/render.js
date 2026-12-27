@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rim, pack, unpack } from './scars.js';
-import { trimPatches, trimOn } from './trim.js';
-import { build, N, METALS, RIMS, bore } from './parts.js';
+import { trimPatches, trimOn } from '../engine/trim.js';
+import { build, N, METALS, RIMS, bore } from '../engine/parts.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -214,13 +214,13 @@ export class Stage {
           gl_FragColor=vec4(s/w,1.); }`),
       down: fsm({ t: T(null), px: T(new THREE.Vector2()), k: T(0) }, nd + `void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.); vec3 s=min(texture2D(t,vUv+vec2(x,y)*px).rgb,vec3(40.)); if(k>0.){ float l=max(s.r,max(s.g,s.b)); s*=max(0.,l-k)/(l+1e-4);} c+=s*w; } gl_FragColor=vec4(c/16.,1.); }`),
       up: fsm({ t: T(null), px: T(new THREE.Vector2()), k: T(1) }, nd + `void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.); c+=texture2D(t,vUv+vec2(x,y)*px).rgb*w; } gl_FragColor=vec4(c/16.*k,1.); }`, { blending: THREE.AdditiveBlending, transparent: true }),
-      out: fsm({ t: T(null), t2: T(null), k: T(0), asp: T(1), exp: T(1), px: T(new THREE.Vector2()), fade: T(0), bl: T(.085) }, nd + `uniform float asp,exp,fade;
+      out: fsm({ t: T(null), t2: T(null), k: T(0), asp: T(1), exp: T(1), px: T(new THREE.Vector2()), fade: T(0), bl: T(.085), ca: T(.0028) }, nd + `uniform float asp,exp,fade;
         vec3 agx(vec3 v){ const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
           v=A*v; v=clamp(log2(max(v,1e-10)),-12.47393,4.026069); v=(v+12.47393)/16.5; vec3 x2=v*v,x4=x2*x2; v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;
           float l=dot(v,vec3(.2126,.7152,.0722)); v=pow(max(v,0.),vec3(1.18)); v=l*0.+mix(vec3(dot(v,vec3(.2126,.7152,.0722))),v,1.22);
           const mat3 B=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116); return B*v; }
         float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+k)*43758.5453); }
-        void main(){ vec2 d=vUv-.5; float r=dot(d*vec2(asp,1.),d*vec2(asp,1.)); vec2 o=d*r*.0028; vec3 c=vec3(texture2D(t,vUv+o).r,texture2D(t,vUv).g,texture2D(t,vUv-o).b); c+=texture2D(t2,vUv).rgb*.085; c*=exp*(1.-.42*smoothstep(.12,.95,r)); c=agx(c); c+= (h(gl_FragCoord.xy)-.5)*.016; gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1.))*(1.-fade),1.); }`.replace('.rgb*.085', '.rgb*bl').replace('uniform float asp,exp,fade;', 'uniform float asp,exp,fade,bl;')),
+        void main(){ vec2 d=vUv-.5; float r=dot(d*vec2(asp,1.),d*vec2(asp,1.)); vec2 o=d*r*ca; vec3 c=vec3(texture2D(t,vUv+o).r,texture2D(t,vUv).g,texture2D(t,vUv-o).b); c+=texture2D(t2,vUv).rgb*.085; c*=exp*(1.-.42*smoothstep(.12,.95,r)); c=agx(c); c+= (h(gl_FragCoord.xy)-.5)*.016; gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1.))*(1.-fade),1.); }`.replace('.rgb*.085', '.rgb*bl').replace('uniform float asp,exp,fade;', 'uniform float asp,exp,fade,bl,ca;')),
       depth: new THREE.MeshBasicMaterial({ colorWrite: false }),
     };
   }

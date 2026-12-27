@@ -6,7 +6,7 @@
 //   stadium  clamped-plate modes of the 2 mm plastic dish, plus cantilever modes of the wall panels
 //   air      lobe chopping and turbulence at the rim
 // A blade is heard while it spins, so each bending mode splits into a pair, f +- n * spin rate, which beat together.
-import { METALS, bore } from './parts.js';
+import { METALS, bore } from '../engine/parts.js';
 export const ROOMS = { room: { name: 'Small room', s: 1, t: .16, wet: .55 }, dead: { name: 'Carpeted bedroom', s: .8, t: .06, wet: .3 }, garage: { name: 'Garage', s: 2.2, t: .5, wet: .7 }, hall: { name: 'Tournament hall', s: 5, t: 1.3, wet: .5 }, out: { name: 'Outdoors', s: 1, t: 0, wet: 0 } };      // size, 1/e decay time in s, level
 const LOSS = { abs: .05, magnesium: .008, aluminium: .003, titanium: .003, zinc: .004, steel: .0022, brass: .003, copper: .007, lead: .06, carbide: .0015, tungsten: .004, uranium: .008, gold: .012, osmium: .003, zirconium: .003, ferro: .009, rust: .012, glass: .0022, ceramic: .0012, flint: .006, diamond: .0006, ice: .03, chocolate: .14, acrylic: .045, oak: .03, silver: .0035, platinum: .005, nickel: .004, castiron: .012, tin: .02, bell: .0005, bismuth: .006, magnet: .004, gallium: .08, nitinol: .03, glassy: .0008, tempered: .0022, porcelain: .0016, marble: .004, concrete: .02, emery: .009, graphite: .012, sugar: .02, amber: .05, bone: .03, wax: .16, aerogel: .12, cork: .2, carbonf: .012, superball: .1, sorbo: .5 };
 // Broken pieces: lowest useful tone (Hz) of a 5 mm chunk and how long it rings (Q). Thick chunks of glass clink like marbles; only thin splinters tinkle.

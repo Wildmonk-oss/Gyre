@@ -1,4 +1,4 @@
-import { Sound } from '../audio.js'; import { solveModes } from '../modes.js'; import { analyse } from '../acoustics.js'; import { PRESETS, clone } from '../parts.js';
+import { Sound } from '../sound/audio.js'; import { solveModes } from '../engine/modes.js'; import { analyse } from '../sound/acoustics.js'; import { PRESETS, clone } from '../engine/parts.js';
 export function strike(metal, i=0, at=0, F=300, ms=.15){ const s=new Sound(), sp=clone(PRESETS[i]); sp.blade.metal=metal; s.fs=48000; s.solved=[solveModes(sp.blade,sp.spin)]; s.setup([sp],{floor:'ridge',depth:1,wall:0}); s.tops[0].pan=[.7,.7];
  const pl={bodies:[{owner:0,piece:null,active:true,spin:700,slip:0}],lastHit:()=>at,audio:(q,t,n,st,x)=>{x.fill(0);if(q)return false;for(let j=0;j<n;j++){const u=(t+j/48000-.2)*1e3;if(u>=0&&u<ms)x[j]=F*Math.sin(Math.PI*u/ms)}return true}};
  const X=new Float32Array(960*40);for(let k=0;k<40;k++){const [L,R]=s.render(pl,k*.02,960,1,null);for(let j=0;j<960;j++)X[k*960+j]=(L[j]+R[j])/2}return X}

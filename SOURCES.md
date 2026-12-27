@@ -31,6 +31,8 @@ The Classic and Compact arena sizes also came from fan wikis, but the exact page
 - Paris: fatigue crack growth
 - Timoshenko: blade vibration
 
+The Drive showcase uses standard methods only: load paths and beam bending for structures, and repeated impulses for contact between solid pieces. It uses no outside code.
+
 ## Repositories
 
 Thank you to the people behind these.

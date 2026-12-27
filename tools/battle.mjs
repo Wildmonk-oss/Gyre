@@ -1,5 +1,5 @@
-import { PRESETS, build, launcherRpm } from '../parts.js';
-import { Sim, makeArena, openers, rng } from '../physics.js';
+import { PRESETS, build, launcherRpm } from '../engine/parts.js';
+import { Sim, makeArena, openers, rng } from '../engine/physics.js';
 const n=+(process.argv[2]||4), arena=process.argv[3]||'basin', V=process.argv[4];
 const defs=PRESETS.map(p=>build(p)), names=PRESETS.map(p=>p.name), wins=names.map(()=>0), games=names.map(()=>0), how={}, tab=names.map(()=>names.map(()=>0)); let T=0,c=0,steps=0,hits=0,pk=[],mx=0; const t0=performance.now();
 for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)for(let k=0;k<n;k++){
