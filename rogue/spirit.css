@@ -41,8 +41,8 @@ button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:-6
 /* face-off */
 .side h2,#veil h2{-webkit-text-stroke:7px var(--ink)}.side.l h2,#veil .l h2{text-shadow:none;filter:drop-shadow(0 0 10px var(--hex))}.side.r h2,#veil .r h2{filter:drop-shadow(0 0 10px var(--spirit))}
 .side .g{background:#120c2ce8;border-left:2px solid var(--sun);border-radius:0}.side.r .g{border-left:0;border-right:2px solid var(--sun)}
-#veil{background:var(--ink)}#veil>b{color:var(--sun);text-shadow:none;filter:drop-shadow(0 0 24px var(--hex))}
-#veil::before{content:"";position:absolute;z-index:1;left:50%;top:50%;width:min(96vmin,760px);aspect-ratio:1;translate:-50% -50%;background:var(--sigil) center/contain no-repeat;animation:sigil 14s linear infinite;opacity:.75;pointer-events:none}#veil>b,#veil .wait,#veil section div,#veil i{z-index:2}
+/* no backdrop: the two fighters are drawn live on the canvas behind this */#veil>b{color:var(--sun);text-shadow:none;filter:drop-shadow(0 0 24px var(--hex))}
+#veil::before{content:"";position:absolute;z-index:1;left:50%;top:50%;width:min(54vmin,560px);aspect-ratio:1;translate:-50% -50%;background:var(--sigil) center/contain no-repeat;animation:sigil 14s linear infinite;opacity:.75;pointer-events:none}#veil.off::before{display:none}#veil>b,#veil .wait,#veil section div,#veil i{z-index:2}
 
 /* launch minigames */
 .lg .lgmsg{color:var(--spirit);font-weight:800;font-size:30px}.meter,.fill,.lane{border:2px solid var(--line);border-radius:0;clip-path:var(--nick)}.fill{background:#2a2057}.fill u{background:linear-gradient(90deg,var(--hex),var(--sun))}.fill b{color:#fff;text-shadow:0 1px 3px var(--ink)}.lane{background:#0a0620}.lane em{border-color:var(--spirit);box-shadow:0 0 14px var(--spirit),inset 0 0 14px var(--spirit)}.lane i.ok{background:#5fe8c0}

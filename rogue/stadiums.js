@@ -20,5 +20,6 @@ export const THEMES = {
   emberskink: T('Ember Hollow', '#2e1c20', '#140a0c', '#ff5a1f', '#ffd23a', '#6a1a08', '#4a1204', '#ff8a2a'),
   orchid: T('Orchid Garden', '#f4dce6', '#3d5c2c', '#ff4f97', '#8be04a', '#8f2a5c', '#a0305f', '#e8377f'),
   kabuto: T('Elder Stump', '#8a6a3e', '#20160e', '#3b4bd8', '#ffb02e', '#1c2766', '#1b2348', '#ffcf6a'),
+  zephyrax: T('The Upper Air', '#12463f', '#071a20', '#ffc93c', '#ffc93c', '#0b3a4a', '#062a33', '#6ff0b0'),
   hollowking: T('Hollow Throne', '#2b2730', '#0d0b10', '#d8b24a', '#d8b24a', '#3a0a26', '#22061c', '#f0cc66'),
 };

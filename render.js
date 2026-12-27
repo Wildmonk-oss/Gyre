@@ -89,8 +89,11 @@ function ringMesh(profile, R, seg, mat, crisp = true) {        // profile: [inse
   };
   return m;
 }
+// Painting a blade takes a tenth of a second in some browsers, so the last few are kept.
+const SKINS = new Map();
 function skin(spec, c) {                                        // planar textures painted from the real contour
   const Z = innerWidth * devicePixelRatio > 1500 && innerWidth > 900 ? 2048 : 1024, mk = () => { const e = document.createElement('canvas'); e.width = e.height = Z; const x = e.getContext('2d'); x.translate(Z / 2, Z / 2); x.scale(Z / 5.6, Z / 5.6); return [e, x]; };
+  const tex = (e, srgb) => { const t = new THREE.CanvasTexture(e); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }, key = Z + JSON.stringify(spec), old = SKINS.get(key); if (old) { SKINS.delete(key); SKINS.set(key, old); return [tex(old[0], true), tex(old[1], false)]; }
   const [ce, C] = mk(), [me, M] = mk(), b = spec.blade, metal = METALS[b.metal], n = Math.max(1, Math.round(b.lobes)), dir = spec.spin;
   const inner = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; const hex = v => '#' + new THREE.Color(v).getHexString(), mc = hex(metal.color);
   C.fillStyle = mc; C.fillRect(-3, -3, 6, 6); M.fillStyle = `rgb(0,${metal.rough * 255 | 0},${metal.plastic || metal.solid ? 0 : 255})`; M.fillRect(-3, -3, 6, 6); if (inner) { const r = Math.max(b.inner + .8, b.R - b.depth - b.split) / 10; C.fillStyle = hex(inner.color); C.beginPath(); C.arc(0, 0, r, 0, TAU); C.fill(); C.strokeStyle = 'rgba(0,0,0,.5)'; C.lineWidth = .02; C.stroke(); M.fillStyle = `rgb(0,${inner.rough * 255 | 0},255)`; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.fill(); }
@@ -112,7 +115,7 @@ function skin(spec, c) {                                        // planar textur
   const m = n < 3 ? n * 2 : n > 6 ? 6 : n; C.fillStyle = c0; for (let k = 0; k < m; k++) { const a = k / m * TAU, d = dir; C.beginPath(); C.moveTo(.34 * Math.cos(a), .34 * Math.sin(a)); C.quadraticCurveTo((ri - .2) * Math.cos(a + d * .12), (ri - .2) * Math.sin(a + d * .12), (ri - .22) * Math.cos(a + d * 1.9 / m * 1.5), (ri - .22) * Math.sin(a + d * 1.9 / m * 1.5)); C.quadraticCurveTo(.6 * Math.cos(a + d * 1.2 / m), .6 * Math.sin(a + d * 1.2 / m), .34 * Math.cos(a), .34 * Math.sin(a)); C.fill(); }
   C.fillStyle = c2; C.beginPath(); C.arc(0, 0, .34, 0, TAU); C.fill(); C.strokeStyle = 'rgba(0,0,0,.6)'; C.lineWidth = .03; C.stroke();
   if (RIMS[b.rim].E) { const rub = b.rim === 'rubber'; for (const [x, f] of [[C, rub ? '#1b1c1f' : c2], [M, rub ? 'rgb(0,215,0)' : 'rgb(0,110,0)']]) { x.save(); path(x, i => [c.R[i] * S + .2, i / N * TAU]); x.lineWidth = .62; x.strokeStyle = f; x.stroke(); x.restore(); } }
-  const tex = (e, srgb) => { const t = new THREE.CanvasTexture(e); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  SKINS.set(key, [ce, me]); if (SKINS.size > 4) SKINS.delete(SKINS.keys().next().value);
   return [tex(ce, true), tex(me, false)];
 }
 // moulded plastic: the physics' own surface with side walls, as one geometry per colour
@@ -311,24 +314,52 @@ export class Stage {
   age(i, w) {
     const u = this.tops[i]?.main.userData; if (!u || !w) return; u.age.value = 1 - Math.exp(-w.n / 7); if (w.w?.dR) { const R = u.def.c.R; u.rim.userData.reshape(R.map((r, k) => r + (w.w.dR[k] || 0) * 1e-6)); }
     this.tops[i].old = w; this.tops[i].fresh = false;
+    for (const [k, q] of SKINS) if (q[0] === u.tex.image) SKINS.delete(k);      // about to be scratched: no longer a clean one
     const x = u.tex.image.getContext('2d'), y = u.orm.image.getContext('2d'), b = u.spec.blade, col = '#' + new THREE.Color(METALS[b.metal].color).getHexString(); let s = 7 + w.n; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, k = Math.min(140, w.n * 9);
     for (let q = 0; q < k; q++) { const a = rnd() * TAU, r = (b.R - b.depth * rnd() - rnd() ** 2 * 5) / 10, l = .03 + rnd() * .10; for (const [c, st] of [[x, col], [y, 'rgb(0,70,255)']]) { c.strokeStyle = st; c.globalAlpha = .35 + .5 * rnd(); c.lineWidth = .012 + .03 * rnd(); c.beginPath(); c.arc(0, 0, r, a, a + l); c.stroke(); c.globalAlpha = 1; } }
     u.tex.needsUpdate = u.orm.needsUpdate = true; this.past(this.tops[i]); this.mk = null;
   }
   envOf(mood) { return studio(this.r, mood); }
-  setTops(specs) { for (const t of this.tops) { this.scene.remove(t.main, t.spare); disposeTree(t.main); } this.tops = specs.map(s => { const main = makeTopMesh(s), spare = new THREE.Group(); this.scene.add(main, spare); return { main, spare, spec: s, col: new THREE.Color(s.colors[0]) }; }); }
+  // a battle passes reuse: tops just built for its match-up screen, and not yet played with, are used as they are
+  setTops(specs, reuse) { const key = JSON.stringify(specs), had = this.unused; this.unused = reuse ? null : key; if (reuse && key === had) return; for (const t of this.tops) { this.scene.remove(t.main, t.spare); disposeTree(t.main); } this.tops = specs.map(s => { const main = makeTopMesh(s), spare = new THREE.Group(); this.scene.add(main, spare); return { main, spare, spec: s, col: new THREE.Color(s.colors[0]) }; }); }
 
   // Shaders are compiled before a battle starts, in the background where the browser can, and then kept for good. three.js drops a program as soon as
   // the last material using it goes, so every rematch used to compile them all again in the middle of the fight.
   hold() { const H = this.held ||= new Set(); for (const p of this.r.info.programs) if (!H.has(p)) { H.add(p); p.usedTimes++; } }
   // ask the driver to build every shader these objects need, on its own threads, and wait without blocking the page
-  async compile(objs, show) {
-    const { r } = this, t = r.getRenderTarget(); if (!this.K) return; this.sip(this.dot ||= new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial())); r.setRenderTarget(this.K); const ms = new Set(); for (const o of [objs].flat()) for (const m of r.compile(o, this.cam, this.scene)) ms.add(m); r.setRenderTarget(t); this.hold();
+  // Start building every shader these need, in the background; returns a count of those still to come. three.js builds with however many clipping planes the
+  // last thing drawn had, so whatever is cut by a plane has to be asked for separately, or its real shader is built in the middle of a frame.
+  issue(objs, scene = this.scene, cam = this.cam) {
+    const { r } = this, t = r.getRenderTarget(), had = new Set(r.info.programs), ms = new Set(), cut = [], L = [objs].flat(); if (!this.K) return () => 0; const dot = planes => new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ clippingPlanes: planes })), go = o => { for (const m of r.compile(o, cam, scene)) ms.add(m); };
+    for (const o of L) o.traverse(q => { if (q.material?.clippingPlanes?.length) cut.push([q, q.material]); });
+    this.sip(this.dot ||= dot(null)); r.setRenderTarget(this.K); for (const c of cut) c[0].material = null; try { L.forEach(go); } finally { for (const [q, m] of cut) q.material = m; }
+    if (cut.length) { this.sip(this.dotCut ||= dot([this.farPlane])); r.setRenderTarget(this.K); for (const [q] of cut) go(q); this.sip(this.dot); } r.setRenderTarget(t); this.hold();
     // A top can be swapped out meanwhile, and then its materials have no program any more: skip those.
-    const L = [...ms], left = () => L.filter(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); }).length; for (let n; (n = left());) { show?.(1 - n / L.length); await new Promise(q => setTimeout(q, 15)); }
+    // Firefox cannot say whether a shader is done, and asking anything about it blocks the page. There, wait for the card to work through its queue.
+    if (!r.extensions.has('KHR_parallel_shader_compile')) { let n = r.info.programs.some(p => !had.has(p)) ? 1 : 0; if (n) this.settled().finally(() => { n = 0; }); return () => n; }
+    return () => [...ms].filter(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); }).length;
+  }
+  async compile(objs, show) {
+    const left = this.issue(objs), all = left();
+    for (let n; (n = left());) { show?.(1 - n / all); await new Promise(q => setTimeout(q, 15)); }
   }
   sip(q) { const { r, scene } = this, t = r.getRenderTarget(), V = scene.children.filter(o => !o.isLight && o.visible && !o.target), m = this.cam.layers.mask; for (const o of V) o.visible = false; scene.add(q); this.cam.layers.set(0); r.setRenderTarget(this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); r.render(scene, this.cam); scene.remove(q); for (const o of V) o.visible = true; this.cam.layers.mask = m; r.setRenderTarget(t); }
-  async prime() { await this.compile(this.scene); }
+  async prime() { const left = this.occScene ? this.issue(this.occScene, this.occScene) : () => 0; await this.compile(this.scene); while (left()) await new Promise(q => setTimeout(q, 15)); }
+  // wait until the card has caught up, one screen refresh at a time, so whatever else is on the page keeps moving
+  async settled() {
+    const gl = this.r.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), beat = () => new Promise(q => { const t = setTimeout(q, 60); requestAnimationFrame(() => { clearTimeout(t); q(); }); }); gl.flush();
+    for (let i = 0; i < 200; i++) { await beat(); const s = gl.clientWaitSync(f, 0, 0); if (s !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f);
+  }
+  // Drivers finish a shader only when it is first drawn, and doing that for a whole arena at once freezes the page. Draw every new kind of thing once, out of
+  // sight, one at a time with a breather after each. Kinds already met are skipped. stop() ends it early.
+  async warm(stop = () => false) {
+    const { r, scene, cam, m } = this, met = this.warmed ||= new Set(), L = [], seen = new Set(); if (!this.K) return; scene.traverse(o => { if (o.isMesh && !o.isLight) L.push(o); });
+    const tiny = this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), draw = (o, sh) => { const k = o.layers.mask, f = o.frustumCulled, c = cam.layers.mask, t = r.getRenderTarget(), on = []; for (let p = o; p; p = p.parent) if (!p.visible) { p.visible = true; on.push(p); }
+      o.layers.set(31); o.frustumCulled = false; cam.layers.set(31); r.shadowMap.needsUpdate = sh; r.setRenderTarget(tiny); r.render(scene, cam); r.shadowMap.needsUpdate = false; o.layers.mask = k; o.frustumCulled = f; cam.layers.mask = c; for (const p of on) p.visible = false; r.setRenderTarget(t); };
+    for (const o of L) { const a = o.material, id = [r.properties.get(a).currentProgram?.id ?? a.uuid, o.isInstancedMesh, a.side, a.transparent, o.castShadow].join(); if (met.has(id) || seen.has(id)) continue; seen.add(id); draw(o, false); await this.settled(); if (stop()) return; if (o.castShadow) { draw(o, true); await this.settled(); if (stop()) return; } met.add(id); }
+    for (const k of ['down', 'up', 'add', 'mix', 'out', ...(this.q.dof ? ['dof'] : [])]) { if (met.has(k)) continue; const t = r.getRenderTarget(); for (const u of ['t', 't2', 't3']) if (m[k].uniforms[u] && !m[k].uniforms[u].value) m[k].uniforms[u].value = this.B[5].texture; this.pass(m[k], k === 'out' ? this.B[4] : this.Dof); r.setRenderTarget(t); met.add(k); await this.settled(); if (stop()) return; }
+    this.hold();
+  }
   // Everything a battle could need on the graphics card, made before the first one starts: one of every kind of surface, then a hidden rehearsal
   // with sparks, chips and shards, so nothing is built for the first time in the middle of a fight.
   async ready(base, pl, show) {
@@ -492,7 +523,7 @@ class Sparks {
 
 // ---------- chips broken off brittle blades; they bounce, then lie where they fall ----------
 class Debris {
-  constructor(scene, max = 120) { this.max = max; this.i = 0; this.p = []; this.m = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ metalness: 1, roughness: .35 }), max); this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.m.layers.set(1); scene.add(this.m); this.o = new THREE.Object3D(); this.c = new THREE.Color(); }
+  constructor(scene, max = 120) { this.max = max; this.i = 0; this.p = []; this.m = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ metalness: 1, roughness: .35 }), max); this.m.setColorAt(0, new THREE.Color(1, 1, 1)); /* coloured from the start, or the first chip of a battle builds a new shader */ this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.m.layers.set(1); scene.add(this.m); this.o = new THREE.Object3D(); this.c = new THREE.Color(); }
   emit(p, v, h, color) { const n = 2 + Math.floor(Math.random() * 3), k = Math.min(1, 6 / (Math.hypot(...v) + .01)); for (let q = 0; q < n; q++) { const d = { x: [...p], v: [v[0] * k * .3 + Math.random() - .5, v[1] * k * .3 + Math.random() - .5, .4 + Math.random() * .8], r: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: 40 + Math.random() * 80, s: Math.max(.035, h * 100 * (.5 + Math.random() * .7)), c: color }; this.p[this.i++ % this.max] = d; } this.live = true; this.m.count = Math.min(this.max, this.p.length); }
   // flecks scraped off by one hit, 0.05-0.25 mm, thrown along the slide and left lying in the dish
   flecks(p, v, n, mm, color) { const k = Math.min(1, 4 / (Math.hypot(...v) + .01)); for (let q = 0; q < n; q++) this.p[this.i++ % this.max] = { x: [...p], v: [v[0] * k * (.2 + Math.random() * .4) + (Math.random() - .5) * .7, v[1] * k * (.2 + Math.random() * .4) + (Math.random() - .5) * .7, .1 + Math.random() * .6], r: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: 60 + Math.random() * 90, s: mm * .1 * (.4 + Math.random() * .9), c: color }; if (n) { this.live = true; this.m.count = Math.min(this.max, this.p.length); } }

@@ -8,6 +8,7 @@ export const AVATARS = {
   palisade: { name: 'Palisade', role: 'Guardian', look: 'knight', note: 'Shield arm. Its guard takes far longer to crack.', special: 'Gatefall', sp: 'Slams the shield down. The shock goes through guards.', st: { pow: .96, spd: .92, hp: 102, grd: 1.4 }, size: 1.06 },
   tidecoil: { name: 'Tidecoil', role: 'Thief', look: 'serpent', note: 'Heals off what it steals.', special: 'Riptide', sp: 'Drags the rival in and drinks their spirit.', st: { pow: 1, spd: 1.04, hp: 100, grd: 1 }, size: 1 },
   stingshade: { name: 'Stingshade', role: 'Assassin', look: 'scorpion', note: 'The tail reaches where the claws cannot.', special: 'Tail lance', sp: 'Instant long stab, then poison that keeps ticking.', st: { pow: 1.04, spd: 1.08, hp: 90, grd: .9 }, size: .98 },
+  zephyrax: { name: 'Zephyrax', role: 'Sky tyrant', look: 'wyrm', boss: 1, note: 'A storm with a spine. It comes down when it feels like it.', special: 'Heavenfall', sp: 'Climbs out of reach, drops on the rival, then calls lightning down after itself.', st: { pow: 1.07, spd: 1.1, hp: 106, grd: 1.05 }, size: 1.24, sky: '#2b2a86' },
   duskmoth: { name: 'Duskmoth', role: 'Hexer', look: 'moth', note: 'Slows everything down and picks at what is left.', special: 'Eclipse dust', sp: 'A cloud that halves the rival’s speed for three seconds.', st: { pow: .97, spd: 1.1, hp: 102, grd: 1 }, size: 1 },
   longwei: { name: 'Longwei', role: 'Sovereign', look: 'dragon', note: 'A coiling sky dragon. Strong everywhere, quick nowhere.', special: 'Dragon pearls', sp: 'Spits three burning pearls down the ring, one after another.', st: { pow: 1.05, spd: .98, hp: 102, grd: 1.1 }, size: 1.06, colors: ['#d81f2a', '#1f6b4a', '#ffcf2e'] },
   riverjaw: { name: 'Riverjaw', role: 'Tidecaller', look: 'hellbender', note: 'A giant river salamander. Wide, soft and very hard to finish.', special: 'Undertow wave', sp: 'A wave rolls along the floor. It slows what it catches. Dash through it.', st: { pow: .96, spd: .93, hp: 114, grd: 1.15 }, size: 1.04, colors: ['#1877c9', '#0d3550', '#6ff2ff'] },
@@ -56,6 +57,8 @@ export const BLADES = {
   comet: B('Comet', 2, 'Four tongues of fire.', { lobes: 4, R: 25, depth: 2, rake: .6, edge: 1.5, inner: 14.5, bevel: 5, span: .5, style: 'flame' }),
   siege: B('Siege Engine', 3, 'Five battering rams.', { lobes: 5, R: 25.2, depth: 2.2, edge: 1.4, inner: 14, bevel: 8, span: .75, style: 'arrow' }),
   vector: B('Vector', 3, 'Three edges and nothing else.', { lobes: 3, R: 25.4, depth: 2.5, rake: .75, edge: 1.8, inner: 14.5, bevel: 5, span: .5, style: 'scythe' }),
+  // only: never drawn at random. You take it off the dragon.
+  skyrend: B('Skyrend', 3, 'Three dragons, three fangs. Only Zephyrax carries one.', { lobes: 3, R: 25.4, depth: 2.6, rake: .6, edge: 1.8, inner: 14.5, bevel: 7, span: .55, style: 'drake', only: 1 }),
 };
 
 // ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
@@ -68,6 +71,8 @@ export const LOOKS = {
   // quick ones: a knife edge, everything swept back
   halo: L('sleek', 'razor', 6, .7, ['blossom', 5, 2.4, .5, .7]), scythe: L('sleek', 'whip', 7, .7, ['claws', 4, 2.8, 1, .55, .9, 1]), tempest: L('sleek', 'jet', 7, .7, ['wings', 3, 2.6, 1, .6, .8, 1]), ripsaw: L('sleek', 'whip', 7.5, .7, ['wings', 4, 3, .9, .6, .86]), razorwind: L('sleek', 'shuriken', 6.5, .7, ['flames', 5, 2.6, 1, .6, .92, 1]),
   swallow: L('sleek', 'jet', 6.5, .7, ['flames', 3, 2.8, 1, .7, .9]), stiletto: L('sleek', 'shuriken', 7, .7, ['claws', 6, 2.6, .8, .45, .95, 1]), comet: L('sleek', 'delta', 7, .7, ['flames', 4, 3, 1, .55, .8, 1]), vector: L('sleek', 'delta', 7.5, .7, ['wings', 3, 2.8, .9, .5, .8]),
+  // the dragon's
+  skyrend: L('drake', 'wyrm', 10.5, 1.5, ['flames', 3, 3.2, .8, .7, .56, 1]),
   // in between
   talon: L('mid', 'claw', 10, 1.9, ['flames', 3, 3.8, .5, .9]), lotus: L('mid', 'bell', 10, 2.1, ['blossom', 5, 3.4, .2, .95]), undertow: L('mid', 'turbine', 11, 1.7, ['scales', 4, 3.4, .4, 1]), crescent: L('mid', 'claw', 10.5, 1.9, ['claws', 4, 3.6, .7, .8]), thorn: L('mid', 'gem', 10, 2.1, ['crown', 7, 3.6, .1, .8]), shatterglass: L('mid', 'gem', 10.5, 1.8, ['wings', 6, 3.2, .3, .7]),
 };
@@ -121,6 +126,9 @@ export const BOSSES = [
   { rival: 'Vesper Kline', title: 'never loses a rail', name: 'Night Express', avatar: 'stingshade', gm: ['coil', 'split'], blade: 'tempest', metal: 'titanium', core: 'penta', tip: 'dash', colors: ['#f2b92f', '#191a1f', '#ffffff'], trim: ['wings', 3, 4.6] },
   { rival: 'The Hollow King', title: 'undefeated', name: 'Last Orbit', avatar: 'hollowking', gm: ['barrier', 'mail', 'split'], blade: 'crescent', metal: 'tungsten', core: 'nona', tip: 'orb', colors: ['#141019', '#d8b24a', '#c81e5a'], trim: ['crown', 4, 5.5] },
 ];
+// Waits on one node of every map until you beat it once. It grows with the act it finds you in.
+export const LEGEND = { rival: 'Zephyrax', title: 'lord of the high sky', name: 'Stormcrown', avatar: 'zephyrax', blade: 'skyrend', colors: ['#0a7450', '#0b2430', '#ffc93c'], trim: ['flames', 3, 3.2, 'glossy'],
+  acts: [{ metal: 'steel', core: 'penta', tip: 'ball', gm: ['mail'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] }, { metal: 'nitinol', core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] }] };
 export const RIVALS = 'Bo Tanner,Ines Vale,Dex,Old Pim,Juno Marsh,Kit Abara,Sable,Rook Ellery,Tamsin,Milo Dray,Wren Castell,Hob,Zuri Falk,Pike,Odette Lunt,Cass,Nils Harrow,Fig,Greta Moss,Tuck'.split(',');
 export const EVENTS = [
   { id: 'capsule', title: 'A capsule machine, still plugged in', text: 'Someone has taped a note over the slot: “NO REFUNDS”. The capsules inside are not all the same weight.', opts: [{ t: 'Buy a random booster', cost: 20, go: 'booster' }, { t: 'Shake it', note: 'Half the time, free part. Half the time, it bites: lose 10 scrap.', go: 'shake' }, { t: 'Walk on', go: 'none' }] },
