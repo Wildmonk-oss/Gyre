@@ -88,7 +88,7 @@ export class Run {
     const T = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, tip: TIPR, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])) }; const k = pick(r, kinds); let L = Object.keys(T[k]).filter(i => !own(k, i)), P = L.filter(i => T[k][i].rarity === R); if (!P.length) P = L; if (!P.length) return null; const id = pick(r, P); return { k, id, rarity: T[k][id].rarity };
   }
   offers(foe) {
-    const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['blade', 'blade', 'metal'], ['gimmick', 'charm', 'gimmick'], ['tech', 'charm', 'tip', 'core'], ['metal', 'tech', 'charm']];
+    const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['blade', 'blade', 'metal'], ['gimmick', 'move', 'item', 'gimmick'], ['tech', 'charm', 'tip', 'core', 'move', 'launcher'], ['metal', 'tech', 'charm', 'launcher', 'item']];
     for (let i = 0; i < 80 && out.length < n; i++) { const q = this.draw(K[out.length], r, bias); if (q && !out.some(o => o.k === q.k && o.id === q.id)) out.push(q); } return out;
   }
   stock() { const r = this.rnd(), out = []; for (const K of [['move'], ['item'], ['launcher'], ['metal'], ['blade'], ['gimmick'], ['charm'], ['tech', 'tip', 'core']]) { const q = this.draw(K, r, 10); if (q) out.push({ ...q, cost: Math.round((q.k === 'tip' || q.k === 'core' ? 22 : 30) * [0, 1, 1.6, 2.5][q.rarity] * (.9 + r() * .2)) }); } return out; }
