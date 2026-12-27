@@ -198,7 +198,7 @@ export class Sim {
     this.tops = defs.length; this.bodies = defs.map((d, i) => makeBody(d, i)); this.pairs = {};
     this.rand = rng(opt.seed || 1); this.av = new Float64Array(this.tops * 3 + 2);              // sound channels: force on each top, on the walls, on the floor
     this.burstsOn = opt.bursts !== false;
-    this.model = { ...MODEL, ...(opt.model || {}) }; this.laws = new Map(); this.fid = opt.fid || 1; this.fine = opt.fine || 2; this.record = !!opt.record; this.airK = opt.air || 1; this.film = FILMS[opt.film] || FILMS.clean; this.pol = new Float32Array(48).fill(opt.polish || 0); this.wallModes(); this.seat2 = this.model.seat * this.model.seat; this.ls = arena.lid ? { z: 0, a: 0, b: 0, vz: 0, va: 0, vb: 0, F: 0, A: 0, B: 0, on: 0, clip: [1, 1, 1, 1], off: false } : null; this.su = [0, 0, 0, 0, 0, 0];      // stadium: position, velocity, anchor of its feet
+    this.model = { ...MODEL, ...(opt.model || {}) }; this.laws = new Map(); this.fid = opt.fid || 1; this.fine = opt.fine || 2; this.record = !!opt.record; this.airK = opt.air || 1; this.film = FILMS[opt.film] || FILMS.clean; this.pol = new Float32Array(48).fill(opt.polish || 0); this.wallModes(); this.seat2 = this.model.seat * this.model.seat; this.ls = arena.lid ? { z: 0, a: 0, b: 0, vz: 0, va: 0, vb: 0, F: 0, A: 0, B: 0, on: 0, clip: [1, 1, 1, 1], off: false } : null; this.su = [0, 0, 0, 0, 0, 0]; this.sax = this.say = 0; this.whole = !!opt.whole;      // stadium: position, velocity, anchor of its feet
     const fl0 = opt.flaws ?? 1; this.bodies.forEach((b, i) => this.asBuilt(b, fl0, opt.worn && opt.worn[i])); for (const d of defs) for (const q of [d, ...(d.hub ? [d.hub] : []), ...(d.slabs || []), ...(d.pieces || [])]) q.uid = q.uid || ++UID;
   }
   // No two castings are identical: low-order waviness, uneven density, and pores that later seed cracks. Then any damage kept from earlier battles.
@@ -631,53 +631,70 @@ export class Sim {
   // One 1/24000 s tick. While two blades are within reach of each other the tick is cut into six (144 kHz):
   // same-spin rims close at almost 50 m/s, and a tooth must not travel further than its own edge radius per step.
   step() {
-    const B = this.bodies; let near = false;
-    for (let i = 0; i < B.length && !near; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active && !(B[i].asleep && B[j].asleep)) {
-      const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], r = B[i].Rm + B[j].Rm + 0.0002; if (dx * dx + dy * dy < r * r) { if ((B[i].ring || B[j].ring) && (s[V] - q[V]) * (s[V] - q[V]) + (s[V + 1] - q[V + 1]) * (s[V + 1] - q[V + 1]) + (s[V + 2] - q[V + 2]) * (s[V + 2] - q[V + 2]) < 0.6 && Math.abs(B[i].spin) + Math.abs(B[j].spin) < 60) continue; near = true; break; }
+    const B = this.bodies; let near = false, soft = 0; const sp = this.softp ||= []; for (let i = 0; i < B.length; i++) B[i].fine = false;
+    for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active && !(B[i].asleep && B[j].asleep)) {
+      const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], r = B[i].Rm + B[j].Rm + 0.0002; if (dx * dx + dy * dy < r * r) { if ((B[i].ring || B[j].ring) && (s[V] - q[V]) * (s[V] - q[V]) + (s[V + 1] - q[V + 1]) * (s[V + 1] - q[V + 1]) + (s[V + 2] - q[V + 2]) * (s[V + 2] - q[V + 2]) < 0.6 && Math.abs(B[i].spin) + Math.abs(B[j].spin) < 60) { sp[soft++] = B[i]; sp[soft++] = B[j]; continue; } near = B[i].fine = B[j].fine = true; }
     }
-    if (!near) near = this.nearWall();
-    this.hitF = 0; this.wallF = 0; this.av.fill(0); const m = (near ? 6 : 1) * this.fid; this.dt = DT / m;
-    for (let k = 0; k < m; k++) this.sub();
+    near = this.nearLid() || near; near = this.nearWall() || near;
+    // Only the tops that are close to something need the short step. The others take one long step, unless magnets tie everything together.
+    if (near && soft) for (let go = true; go;) { go = false; for (let k = 0; k < soft; k += 2) if (sp[k].fine !== sp[k + 1].fine) { sp[k].fine = sp[k + 1].fine = true; go = true; } }      // slow pieces resting on each other share a step
+    let split = near && !this.whole; if (split) { split = false; for (const b of B) { if (b.active && !b.fine) split = true; if (b.def.met?.Br) { split = false; break; } } }
+    this.hitF = 0; this.wallF = 0; this.av.fill(0); const m = (near ? 6 : 1) * this.fid;
+    if (split) { this.dt = DT / this.fid; for (let k = 0; k < this.fid; k++) this.sub(1); for (let i = 0; i < this.av.length; i++) this.av[i] *= 6; }
+    this.dt = DT / m; for (let k = 0; k < m; k++) this.sub(split ? 2 : 0);
     if (m > 1) for (let i = 0; i < this.av.length; i++) this.av[i] /= m;
     this.n++; this.t = this.n * DT; this.floorAng += this.spinFloor * DT;
     if ((this.n & 7) === 0) this.flush();
     if ((this.n & 127) === 0) this.referee(128 * DT);
   }
-  nearWall() { if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) return true; }
-    if (this.arena.lid) { const L = this.arena.lid; if (this.ls.on && !this.ls.off) return true; for (const b of this.bodies) if (b.active && b.s[X + 2] + 0.03 > L.zt) return true; }
-    const w = this.arena.wall; if (!w) return false;
-    for (const b of this.bodies) if (b.active) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (rh[0] + b.def.Rm * rh[3] * 1.1 > w.R) return true; }
-    return false;
+  // Is a top's highest point within 2 mm of the lowest part of the lid above it (or is it on top of the lid)? One that sits wholly under the opening can't touch it.
+  nearLid() {
+    const L = this.arena.lid, l = this.ls; if (!L || l.off) return false; let n = false;
+    for (const b of this.bodies) if (b.active) {
+      const s = b.s, d = b.def, za = s[A + 2], up = s[X + 2] + Math.max(Math.max(d.zhi, d.trimTop || 0) - d.zc, 0) + Math.max(0, d.zc) * (za < 0 ? 1 : 0) + d.Rm * Math.sqrt(Math.max(0, 1 - za * za)) + 0.002; if (up < L.zt) continue;
+      this.arena.rho(s[X], s[X + 1], rh); const e = rh[0] + d.Rm * rh[3] * 1.1; if (e < L.ro && s[X + 2] < L.zo) continue;
+      if (up > L.z(Math.min(this.arena.R, e)) + Math.min(0, l.z - (Math.abs(l.a) + Math.abs(l.b)) * this.arena.R)) n = b.fine = true;
+    }
+    return n;
+  }
+  nearWall() {
+    let n = false; if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) n = b.fine = true; }
+    const w = this.arena.wall; if (!w) return n;
+    for (const b of this.bodies) if (b.active) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (rh[0] + b.def.Rm * rh[3] * 1.1 > w.R) n = b.fine = true; }
+    return n;
   }
   // A contact has to begin at the surface. Something already deep on its first step came round a corner, not through the face.
   entering(key, dep) { const t = this.pairs[key]; return dep < 0.0016 || (t && this.n - t.last < 4); }
-  sub() {
-    const B = this.bodies, dt = this.dt; 
+  // part: 0 everything, 1 only the tops on the long step, 2 only the tops on the short step
+  sub(part = 0) {
+    const B = this.bodies, dt = this.dt;
+    for (let i = 0; i < B.length; i++) B[i].off = part > 0 && B[i].fine === (part === 1);
     for (let i = 0; i < B.length; i++) {
-      const b = B[i]; if (!b.active) continue; const s = b.s;
+      const b = B[i]; if (!b.active || b.off) continue; const s = b.s;
       s[F] = 0; s[F + 1] = 0; s[F + 2] = -b.def.m * this.g; s[T] = 0; s[T + 1] = 0; s[T + 2] = 0; b.bladeT = 0; b.coreT = 0;
       this.floorContact(b); this.walls(b);
     }
     // Wind. A spinning blade drags air round with it; a neighbour sits in that swirl, is pushed sideways and has its near side slowed or helped.
     // Swirl taken as 0.15 of rim speed at the rim, falling as 1/d^2 (an estimate). The push is a few millinewtons at most.
     if (this.rho > 0) for (let i = 0; i < B.length; i++) for (let j = 0; j < B.length; j++) {
-      const a = B[i], b = B[j]; if (i === j || !a.active || !b.active || a.spin * a.spin < 1e4) continue; const s = a.s, q = b.s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], d2 = dx * dx + dy * dy; if (d2 > 0.0144 || d2 < 1e-6) continue;
+      const a = B[i], b = B[j]; if (i === j || b.off || !a.active || !b.active || a.spin * a.spin < 1e4) continue; const s = a.s, q = b.s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], d2 = dx * dx + dy * dy; if (d2 > 0.0144 || d2 < 1e-6) continue;
       const d = Math.sqrt(d2), Ra = a.def.Rm, u = 0.15 * a.spin * Ra * Ra * Ra / d2, f = 0.5 * this.rho * 2 * b.def.Rm * (b.def.zhi - b.def.zlo) * u * Math.abs(u), tq = -0.5 * f * b.def.Rm;
       q[F] -= f * dy / d; q[F + 1] += f * dx / d; q[T] += tq * q[A]; q[T + 1] += tq * q[A + 1]; q[T + 2] += tq * q[A + 2]; b.loss[1] -= (tq * b.spin + f * (dx * q[V + 1] - dy * q[V]) / d) * dt;
     }
-    if (this.ls && this.ls.on && !this.ls.off) this.stepLid();
-    if (this.wq) this.stepWall();
-    if (this.model.Ms > 0) {
+    if (part !== 1 && this.ls && this.ls.on && !this.ls.off) this.stepLid();
+    if (part !== 1 && this.wq) this.stepWall();
+    if (part === 1) for (const b of B) { b.fx0 = b.s[F]; b.fy0 = b.s[F + 1]; if (b.active && !b.fine && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * this.sax; b.s[F + 1] -= b.def.m * this.say; } }
+    else if (this.model.Ms > 0) {
       // The stadium is a loose 0.8 kg tray on rubber feet. We ride along in its frame, so its acceleration acts on every top inside.
-      const M = this.model.Ms, u = this.su, kf = 4e4, cf = 36, lim = 0.45 * M * this.g; let fx = 0, fy = 0; for (const b of B) if (b.active) { fx -= b.s[F]; fy -= b.s[F + 1]; }
+      const M = this.model.Ms, u = this.su, kf = 4e4, cf = 36, lim = 0.45 * M * this.g; let fx = 0, fy = 0; for (const b of B) if (b.active) { fx -= b.off ? b.fx0 : b.s[F]; fy -= b.off ? b.fy0 : b.s[F + 1]; }
       let tx = -kf * (u[0] - u[4]) - cf * u[2], ty = -kf * (u[1] - u[5]) - cf * u[3]; const tf = Math.sqrt(tx * tx + ty * ty); if (tf > lim) { const q = lim / tf; tx *= q; ty *= q; u[4] = u[0] + (tx + cf * u[2]) / kf; u[5] = u[1] + (ty + cf * u[3]) / kf; }
       const ax = (fx + tx) / M, ay = (fy + ty) / M; u[2] += ax * dt; u[3] += ay * dt; u[0] += u[2] * dt; u[1] += u[3] * dt;
-      for (const b of B) if (b.active && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * ax; b.s[F + 1] -= b.def.m * ay; }
+      this.sax = ax; this.say = ay; for (const b of B) if (b.active && !b.off && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * ax; b.s[F + 1] -= b.def.m * ay; }
     }
     for (let i = 0; i < this.tops; i++) for (let j = i + 1; j < this.tops; j++) if (B[i].active && B[j].active && ((B[i].def.met.Br || 0) + (B[j].def.met.Br || 0) > 0)) this.magnets(B[i], B[j]);
-    for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
+    if (part !== 1) for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (part && B[i].off && B[j].off) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
     for (let i = 0; i < B.length; i++) {
-      const b = B[i]; if (!b.active || b.asleep) continue; const s = b.s, d = b.def, im = b.im * dt;
+      const b = B[i]; if (!b.active || b.asleep || b.off) continue; const s = b.s, d = b.def, im = b.im * dt;
       if (b.md && b.md.on) flexStep(b.md, dt); if (b.jt) { jointStep(b, dt); if (i < this.tops) { this.av[this.tops + 2 + i] += b.jt.A; this.av[this.tops * 2 + 2 + i] += b.jt.B; } b.jt.A = b.jt.B = 0; }
       // air: rotating disc, laminar skin friction plus form drag from the lobes
       const sp = b.spin, as = Math.abs(sp), R = d.Rm;

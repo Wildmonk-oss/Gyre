@@ -97,7 +97,7 @@ function tick(now) {
   if (playing) {
     const lead = pl.len - pl.t; let d = dt * eff; if (!pl.done) {
       // The battle is worked out just ahead of the picture. If that can't keep up, stop once and build a proper lead rather than stutter along.
-      if (eff > 1) d = Math.min(d, Math.max(dt, (lead - .5) * .25)); if (!pl.wait && lead < d + .03) pl.wait = { n: Math.min(8, .3 * 3 ** (pl.waits = (pl.waits ?? -1) + 1) + .25 * Math.max(0, pl.tops - 2) + 6 * Math.max(0, 1 - (pl.rate ?? 1)) * Math.min(1, eff)), at: now, said: false };
+      if (eff > 1) d = Math.min(d, Math.max(dt, (lead - .5) * .25)); if (!pl.wait && lead < d + .03) pl.wait = { n: Math.min(8, Math.max(.4, 5 * (pl.rate ?? 1)), .3 * 3 ** (pl.waits = (pl.waits ?? -1) + 1) + .25 * Math.max(0, pl.tops - 2) + 6 * Math.max(0, 1 - (pl.rate ?? 1)) * Math.min(1, eff)), at: now, said: false };
       if (pl.wait) { if (lead >= pl.wait.n) { if (pl.wait.said) call(''); pl.wait = null; } else { d = 0; if (!pl.wait.said && now - pl.wait.at > 500) { pl.wait.said = true; call('Working out the battle'); } } }
     } else if (pl.wait) { if (pl.wait.said) call(''); pl.wait = null; } const t0 = pl.t; pl.t = Math.min(pl.len, pl.t + d); simDt = pl.t - t0; pl.sample(); events(t0, pl.t); sound.feed(pl, eff * (simDt > 0 ? 1 : 0), simDt > 0, pan, where);
     if (pl.done && pl.t >= pl.len - 1e-6) { playing = false; playIcon(); call(pl.end === 'cap' ? 'Still moving' : pl.end === 'driven' ? 'Settled' : 'At rest', pl.end === 'cap' ? 'Stopped at fifteen minutes' : pl.end === 'driven' ? 'The turning floor keeps them rolling for good' : `Everything stopped after ${pl.t.toFixed(1)} s`, 5000); }
