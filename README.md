@@ -26,7 +26,7 @@ No build step. Serve the folder and open it:
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000. There is no build step. Three.js comes from jsDelivr.
+Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
