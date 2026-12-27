@@ -1,6 +1,6 @@
 // Driving mode: the ground under each map, what lies beyond its edge, and the sky.
 import * as THREE from 'three';
-import { NZ } from './cells.js';
+import { NZ, noiseTex } from './noise.js';
 const TAU = Math.PI * 2;
 export const SKIES = {
   day: { sun: [-.52, -.42, .74], col: '#fff1dc', i: 5.4, env: 1.15, top: '#2f63a8', mid: '#9cc0de', low: '#d8dcd8', gnd: '#6d6a63', cloud: .55, fog: '#b9c8d2', dens: .0014, exp: 1.12 },
@@ -9,7 +9,7 @@ export const SKIES = {
 };
 const skyF = `${NZ} uniform vec3 uS,uC,uT,uM,uL,uG; uniform float uCl,uShop; varying vec3 vD; void main(){ vec3 d=normalize(vD); float h=d.z; vec3 c=mix(uL,uM,smoothstep(0.,.22,h)); c=mix(c,uT,smoothstep(.12,.75,h)); if(uShop>.5){ if(h>.05){ vec2 p=d.xy/h; float l=step(abs(fract(p.x*.9)-.5),.12)*step(abs(fract(p.y*.42)-.5),.36); c=mix(vec3(.34),vec3(7.),l); } else c=mix(uL,uG,.6); } else { float s=max(0.,dot(d,uS)); if(h>.01){ vec2 p=d.xy/(h+.16)*1.5; float n=fb(p*1.1+3.)*.65+fb(p*3.1)*.35; float k=smoothstep(.62-uCl*.3,.86-uCl*.2,n)*smoothstep(.01,.12,h); vec3 cl=mix(uM*.72,vec3(1.05)*uC,.35+.65*smoothstep(.4,.85,fb(p*1.6+uS.xy*.35))); c=mix(c,cl,k*.85); } c+=uC*(pow(s,900.)*60.+pow(s,28.)*.42+pow(s,5.)*.13); if(h<0.) c=mix(uL,uG,smoothstep(0.,-.12,h)); } gl_FragColor=vec4(c,1.); }`;
 export function makeSky(r, id) {
-  const K = SKIES[id], C = k => ({ value: new THREE.Color(K[k]) }), mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uS: { value: new THREE.Vector3(...K.sun).normalize() }, uC: C('col'), uT: C('top'), uM: C('mid'), uL: C('low'), uG: C('gnd'), uCl: { value: K.cloud }, uShop: { value: K.shop ? 1 : 0 } }, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: skyF });
+  const K = SKIES[id], C = k => ({ value: new THREE.Color(K[k]) }), mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tNz: { value: noiseTex() }, uS: { value: new THREE.Vector3(...K.sun).normalize() }, uC: C('col'), uT: C('top'), uM: C('mid'), uL: C('low'), uG: C('gnd'), uCl: { value: K.cloud }, uShop: { value: K.shop ? 1 : 0 } }, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: skyF });
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat); m.frustumCulled = false; const s = new THREE.Scene(), e = m.clone(); e.scale.setScalar(50); s.add(e); const p = new THREE.PMREMGenerator(r), rt = p.fromScene(s, 0, .1, 100); p.dispose(); return { mesh: m, env: rt, K };
 }
 function canvas(S, f) { const c = document.createElement('canvas'); c.width = c.height = S; f(c.getContext('2d'), S); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }

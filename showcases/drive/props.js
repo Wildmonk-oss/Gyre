@@ -1,7 +1,8 @@
 // Driving mode: every loose thing, built from a few solids with real proportions. White parts take the paint colour of each individual one.
 import * as THREE from 'three';
 import { mergeGeo } from './geo.js';
-import { BODY, PEEK, NZ } from './cells.js';
+import { BODY, PEEK } from './cells.js';
+import { NZ } from './noise.js';
 const C = c => new THREE.Color(c), TAU = Math.PI * 2;
 class Kit {
   constructor() { this.L = []; }
