@@ -315,36 +315,44 @@ export class Stage {
   // Shaders are compiled before a battle starts, in the background where the browser can, and then kept for good. three.js drops a program as soon as
   // the last material using it goes, so every rematch used to compile them all again in the middle of the fight.
   hold() { const H = this.held ||= new Set(); for (const p of this.r.info.programs) if (!H.has(p)) { H.add(p); p.usedTimes++; } }
-  async compile(obj) { const { r } = this, t = r.getRenderTarget(); if (!this.K) return; this.sip(this.dot ||= new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial())); r.setRenderTarget(this.K); const ms = [...r.compile(obj, this.cam, this.scene)]; r.setRenderTarget(t); this.hold();
-    // wait for the driver. A top can be swapped out meanwhile, and then its materials have no program any more: skip those.
-    while (ms.some(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); })) await new Promise(q => setTimeout(q, 10)); }
+  // ask the driver to build every shader these objects need, on its own threads, and wait without blocking the page
+  async compile(objs, show) {
+    const { r } = this, t = r.getRenderTarget(); if (!this.K) return; this.sip(this.dot ||= new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial())); r.setRenderTarget(this.K); const ms = new Set(); for (const o of [objs].flat()) for (const m of r.compile(o, this.cam, this.scene)) ms.add(m); r.setRenderTarget(t); this.hold();
+    // A top can be swapped out meanwhile, and then its materials have no program any more: skip those.
+    const L = [...ms], left = () => L.filter(m => { const p = r.properties.get(m).currentProgram; return p && !p.isReady(); }).length; for (let n; (n = left());) { show?.(1 - n / L.length); await new Promise(q => setTimeout(q, 15)); }
+  }
   sip(q) { const { r, scene } = this, t = r.getRenderTarget(), V = scene.children.filter(o => !o.isLight && o.visible && !o.target), m = this.cam.layers.mask; for (const o of V) o.visible = false; scene.add(q); this.cam.layers.set(0); r.setRenderTarget(this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); r.render(scene, this.cam); scene.remove(q); for (const o of V) o.visible = true; this.cam.layers.mask = m; r.setRenderTarget(t); }
   async prime() { await this.compile(this.scene); }
-  // one of every kind of surface a battle could bring up later, so the first shatter or a new rival costs nothing
-  async stock(base) {
+  // Everything a battle could need on the graphics card, made before the first one starts: one of every kind of surface, then a hidden rehearsal
+  // with sparks, chips and shards, so nothing is built for the first time in the middle of a fight.
+  async ready(base, pl, show) {
     const seen = new Set(), g = new THREE.Group(), fins = ['satin', 'matte', 'frosted', 'clear', 'glossy', 'pearl', 'chrome'], trash = []; let n = 0;
-    for (const [k, m] of Object.entries(METALS)) { if (k === 'abs') continue; const id = [OF[k] || 'cast', !!m.irid, !!m.solid, !!m.clear].join(); if (seen.has(id)) continue; seen.add(id); const s = structuredClone(base); s.blade.metal = k; s.blade.rim = 'bare'; if (s.trim) s.trim.finish = fins[n % 7]; if (n % 3 === 1) s.tip = 'rubber'; if (n % 5 === 2) s.blade.rim = 'rubber'; n++; const t = makeTopMesh(s); g.add(t); trash.push(t); await new Promise(q => setTimeout(q, 0)); }
+    for (const [k, m] of Object.entries(METALS)) { if (k === 'abs') continue; const id = [OF[k] || 'cast', !!m.irid, !!m.solid, !!m.clear].join(); if (seen.has(id)) continue; seen.add(id);
+      for (const rim of ['bare', n % 4 ? 'rubber' : 'nylon']) { const s = structuredClone(base); s.blade.metal = k; s.blade.rim = rim; if (s.trim) s.trim.finish = fins[n % 7]; if (n % 3 === 1) s.tip = 'rubber'; n++; const t = makeTopMesh(s); g.add(t); trash.push(t); await new Promise(q => setTimeout(q, 0)); } }
     const box = new THREE.BoxGeometry(1, 1, 1); for (const k of ['steel', 'glass', 'marble']) { const q = new THREE.Mesh(box, fragMat(k)); q.receiveShadow = q.castShadow = true; g.add(q); }
     for (const clear of [false, true]) { const q = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ metalness: 0, roughness: .3, transparent: clear, opacity: clear ? .6 : 1 }), 1); q.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(q); }
-    await this.compile(g);
+    await this.compile([this.scene, g], show);
     // some drivers only finish a shader when it is first drawn, so draw each one once, out of sight and a few at a time
     const L = []; g.traverse(q => { if (q.isMesh) { q.layers.set(0); q.frustumCulled = false; L.push(q); } }); for (const q of L) q.removeFromParent();
     const done = new Set(); for (const q of L) { const id = q.material.type + q.material.customProgramCacheKey() + q.material.transparent + q.material.side + !!q.isInstancedMesh + !!q.material.iridescence + !!q.material.clearcoat + !!q.material.map + !!q.material.flatShading + q.receiveShadow + !!q.material.metalnessMap + !!q.instanceColor; if (done.has(id)) continue; done.add(id); this.sip(q); await new Promise(z => setTimeout(z, 0)); }
-    this.hold(); for (const q of L) { q.geometry.dispose(); q.material.dispose(); } for (const t of trash) t.userData.scars?.dispose();
-    for (const t of trash) for (const k of ['tex', 'orm']) t.userData[k]?.dispose?.(); this.stocked = true;
+    while (!pl.ch.length) await new Promise(q => setTimeout(q, 15)); pl.sample(); const p = [0, 0, .02], v = [.3, 0, .5], o = { shutter: 1e-4, dt: 0, simDt: 1e-5 };
+    this.sparks.emit(p, v, 20, 1, 2500, .6, .3); this.debris.emit(p, v, 2e-4, '#888888'); this.dust.flecks(p, v, 3, .1, '#888888'); this.shards.splinters(p, v, 3, '#888888'); this.trail.line(0, 0, .001, .001, .05, { r: 0, g: 0, b: 0 }, 0);
+    this.trail.settle(); const cast = new THREE.Group(); for (const q of L) if (q.castShadow) cast.add(q); this.scene.add(cast);      // their shadows need shaders too
+    this.marks(pl, pl.cfg.specs); this.frame(pl, o); await new Promise(q => setTimeout(q, 0)); this.scene.remove(cast); this.frame(pl, o); this.hold();
+    for (const q of L) { q.geometry.dispose(); q.material.dispose(); } for (const t of trash) { t.userData.scars?.dispose(); for (const k of ['tex', 'orm']) t.userData[k]?.dispose?.(); } for (const k of ['sparks', 'debris', 'dust', 'shards']) this[k].clear(); this.mk = null; this.stocked = true;
   }
 
   // Damage shown always matches the moment shown: going back in time takes the later marks off again.
   marks(pl, specs) {
     if (this.mk !== pl || pl.t < this.mt - 1e-6) { this.mk = pl; this.mi = 0; for (const t of this.tops) { const q = t.main.userData.scars; if (q) { q.reset(); this.past(t, specs); } } } this.mt = pl.t; const E = pl.ev, t0 = performance.now(); let n = 0;
-    for (; this.mi < E.length && E[this.mi].t <= pl.t && n < 40 && performance.now() - t0 < 4; this.mi++) { const e = E[this.mi]; if (e.type === 'hit' && !e.part && e.peak > 25) { n++; this.mark(pl, e, e.a, specs); this.mark(pl, e, e.b, specs); } else if (e.type === 'chip') { const o = pl.bodies[e.a]?.owner ?? e.a, q = this.tops[o]?.main.userData.scars; if (q) q.chip(e.ia, true, Math.max(.25, e.h * 1e3)); } }
-    for (const t of this.tops) { const q = t.main.userData.scars; if (!q) continue; q.flush(); const h = t.hot, u = q.u.uHot.value; if (h && pl.t >= h.t && pl.t - h.t < .02) u.set(h.a, h.z, h.r, h.g * Math.exp(-(pl.t - h.t) / h.tau)); else u.w = 0; }
+    for (; this.mi < E.length && E[this.mi].t <= pl.t && n < 40 && performance.now() - t0 < 2; this.mi++) { const e = E[this.mi]; if (e.type === 'hit' && !e.part && e.peak > 25) { n++; this.mark(pl, e, e.a, specs); this.mark(pl, e, e.b, specs); } else if (e.type === 'chip') { const o = pl.bodies[e.a]?.owner ?? e.a, q = this.tops[o]?.main.userData.scars; if (q) q.chip(e.ia, true, Math.max(.25, e.h * 1e3)); } }
+    for (const t of this.tops) { const q = t.main.userData.scars; if (!q) continue; q.flush(this.r); const h = t.hot, u = q.u.uHot.value; if (h && pl.t >= h.t && pl.t - h.t < .02) u.set(h.a, h.z, h.r, h.g * Math.exp(-(pl.t - h.t) / h.tau)); else u.w = 0; }
   }
   mark(pl, e, id, specs) {
     const o = id < this.tops.length ? id : pl.bodies[id]?.owner; if (o == null || (pl.bodies[id]?.piece ?? 0) === 1) return; const T = this.tops[o], q = T?.main.userData.scars; if (!q) return; const other = specs[(id === e.a ? e.b : e.a) % 100] || specs[pl.bodies[id === e.a ? e.b : e.a]?.owner], p = pack(id === e.a ? e : { ...e, a: -1 }, id === e.a ? id : -2);
     const c = other ? new THREE.Color(METALS[other.blade.metal].color).toArray().map(v => Math.min(255, v ** .4545 * 245)) : null; q.cut(unpack(p, c)); if (e.T > 900) T.hot = { t: e.t - e.ms * 1e-3, a: p[0] * TAU, z: q.u.uZ.value.x + p[1] / 10, r: Math.max(.03, p[3] / 10), g: Math.min(1, (e.T - 850) / 800), tau: 4e-4 + p[3] * p[3] * 2e-3 };
   }
-  past(t) { const q = t.main.userData.scars, w = t.old; if (!q || !w) return; (w.m || []).forEach((m, i, l) => { if (m.length >= 9) q.cut(unpack(m, m[9] ? m[9].split(',').map(Number) : null), Math.min(1, (l.length - i) / 90)); }); q.flush(); }
+  past(t) { const q = t.main.userData.scars, w = t.old; if (!q || !w) return; (w.m || []).forEach((m, i, l) => { if (m.length >= 9) q.cut(unpack(m, m[9] ? m[9].split(',').map(Number) : null), Math.min(1, (l.length - i) / 90)); }); q.flush(this.r); }
   // The wall's ripples: the same twelve strip modes as the physics, rung by the last few impacts
   ripple(pl) {
     const w = this.ar.wall; if (!w || !this.uRip) return; const A = this.uRip.uWa.value, B = this.uRip.uWb.value; A.fill(0); B.fill(0); const H = Math.max(.012, w.top - (w.top - .04)), h = .002, D = 2.3e9 * h ** 3 / 10.4, rh = 1200 * h, m0 = rh * H * TAU * w.R / 4; let k = pl.evi;

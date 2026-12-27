@@ -39,13 +39,15 @@ export class Rim {
     this.bake(i0 - 1, i1 + 1, ja - 1, jb + 1);
   }
   bake(i0, i1, j0, j1) { const { H, N, sx, sy } = this; j0 = Math.max(0, j0); j1 = Math.min(HT - 1, j1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = ((i % W) + W) % W, l = (a + W - 1) % W, r = (a + 1) % W, u = Math.min(HT - 1, j + 1), d = Math.max(0, j - 1), k = (j * W + a) * 4, gx = (H[j * W + r] - H[j * W + l]) / (2 * sx), gz = (H[u * W + a] - H[d * W + a]) / ((u - d) * sy); N[k] = 128 + Math.max(-127, Math.min(127, gx * 170)); N[k + 1] = 128 + Math.max(-127, Math.min(127, gz * 170)); } this.dirty = true; (this.patch ||= []).push([i0, i1, j0, j1]); }
-  // send the graphics card only the patches that changed, a row at a time
-  flush() {
-    if (!this.dirty) return; this.dirty = false; const T = [this.tn, this.tc]; for (const t of T) t.clearUpdateRanges();
-    if (!this.all && this.patch?.length < 12) { const rows = new Map(); for (const [a, b, c, d] of this.patch) for (let j = c; j <= d; j++) { const L = rows.get(j) || []; const x = ((a % W) + W) % W, n = Math.min(W, b - a + 1); if (x + n >= W || !x) this.all = true; L.push([x, x + n]); rows.set(j, L); }
-      for (const [j, L] of rows) { L.sort((p, q) => p[0] - q[0]); let [a, b] = L[0]; const put = () => { for (const t of T) t.addUpdateRange((j * W + a) * 4, (b - a) * 4); }; for (const [c, d] of L.slice(1)) if (c <= b) b = Math.max(b, d); else { put(); a = c; b = d; } put(); } }
-    if (this.all) for (const t of T) t.clearUpdateRanges();      // a mark across the seam: simpler to send everything
-    this.all = false; this.patch = null; for (const t of T) t.needsUpdate = true;
+  // Send the graphics card only the patches that changed. Written straight to WebGL: three.js can do partial uploads too, but it asks the driver for
+  // its unpack settings first (gl.getParameter), and any question to the driver makes the page wait until the card has finished everything queued.
+  flush(r) {
+    if (!this.dirty) return; this.dirty = false; const P = this.patch, T = [[this.tn, this.N], [this.tc, this.C]], tex = T.map(([t]) => { const p = r.properties.get(t); return p.__version === t.version ? p.__webglTexture : null; }); this.patch = null;
+    if (this.all || !P || tex.some(t => !t)) { this.all = false; for (const [t] of T) t.needsUpdate = true; return; }
+    const gl = r.getContext(), R = []; for (const [a, b, c, d] of P) { const n = Math.min(W, b - a + 1), x = n === W ? 0 : ((a % W) + W) % W, k = Math.min(n, W - x); R.push([x, c, k, d - c + 1]); if (n > k) R.push([0, c, n - k, d - c + 1]); }      // a mark across the seam becomes two
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W);
+    T.forEach(([, data], q) => { r.state.bindTexture(gl.TEXTURE_2D, tex[q]); for (const [x, y, w, h] of R) { gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data); } gl.generateMipmap(gl.TEXTURE_2D); });
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
   }
   dispose() { this.tn.dispose(); this.tc.dispose(); }
 }
