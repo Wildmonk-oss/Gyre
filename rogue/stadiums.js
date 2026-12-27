@@ -1,0 +1,19 @@
+// Rail stadiums: a toothed line round the floor that a fast top can ride and dash off, pockets at the front, a clear cover.
+// Each fighter brings its own home ground: colours here, pictures in art.js.
+import { ARENA_PRESETS } from '../physics.js';
+const base = ARENA_PRESETS.tourney, over = ARENA_PRESETS.overdrive;
+ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
+ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
+ARENA_PRESETS.xring = { ...over, name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };
+export const RAIL_ARENAS = [['xring', 'xtight', 'xring'], ['xline', 'xtight', 'xring'], ['xline', 'xtight', 'xline']];
+export const BOSS_ARENAS = ['xtight', 'xline', 'xline'];
+const T = (name, floor, body, line, rail, mat, sky, ink) => ({ name, ink, pal: { floor, body, line, rail, mat, sky, glass: '#eef4ff' } });
+export const THEMES = {
+  cinderhorn: T('The Foundry', '#4a3a36', '#1d1412', '#ff6a1f', '#ff3b1f', '#5a1408', '#3a0d06', '#ffb347'),
+  galewing: T('Sky Roost', '#dcecf2', '#12424f', '#12a5b8', '#20c4d8', '#2a7fa8', '#0f5f8a', '#0c6f86'),
+  palisade: T('The Bastion', '#c9ccd4', '#1b2c4d', '#2f6fd0', '#ffd12e', '#23406e', '#152a54', '#24508f'),
+  tidecoil: T('Drowned Court', '#1f5a62', '#0c2029', '#57e0c8', '#57e0c8', '#0a3340', '#07303f', '#8ff5e0'),
+  stingshade: T('Sting Dunes', '#c9a06a', '#2a1420', '#b4123c', '#e0204c', '#7a3a1c', '#5c1430', '#8f1030'),
+  duskmoth: T('Moth Conservatory', '#4b3560', '#221430', '#f2b8d0', '#ff8fc0', '#2e1a48', '#27124a', '#ffd9ea'),
+  hollowking: T('Hollow Throne', '#2b2730', '#0d0b10', '#d8b24a', '#d8b24a', '#3a0a26', '#22061c', '#f0cc66'),
+};

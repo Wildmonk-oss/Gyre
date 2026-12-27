@@ -1,15 +1,13 @@
 // The ten second fight. Pure rules at 60 steps a second, no drawing: view.js reads the state, tools can play thousands of rounds.
 //   light beats heavy (it is faster), heavy beats guard (it cracks it), guard beats light (and a well-timed guard is a parry)
+import { moveTable } from './moves.js';
 export const FPS = 60, HALF = 15, GAP = 6;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const MOVES = {
-  l1: { s: 5, a: 3, r: 8, reach: 7.8, dmg: 5, hs: 17, bs: 11, kb: .13, gd: 9, m: 9, next: 'l2' }, l2: { s: 5, a: 3, r: 9, reach: 8, dmg: 5, hs: 17, bs: 11, kb: .13, gd: 9, m: 9, next: 'l3' }, l3: { s: 8, a: 4, r: 17, reach: 8.6, dmg: 8, hs: 26, bs: 14, kb: .5, gd: 14, m: 13, big: 1 },
-  h: { s: 19, a: 4, r: 20, reach: 9.4, dmg: 14, hs: 32, bs: 19, kb: .62, gd: 42, m: 18, big: 2, step: .16 },
-};
+export const MOVES = moveTable();
 const SP = { cinderhorn: { s: 18, a: 26, r: 22 }, galewing: { s: 16, a: 20, r: 18 }, palisade: { s: 24, a: 6, r: 26 }, tidecoil: { s: 16, a: 30, r: 18 }, stingshade: { s: 11, a: 5, r: 24 }, duskmoth: { s: 18, a: 10, r: 18 }, hollowking: { s: 26, a: 70, r: 20 } };
-export const NONE = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0 };
+export const NONE = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0, u: 0 };
 class F {
-  constructor(o, i) { Object.assign(this, { o, i, x: i ? 6.5 : -6.5, dir: i ? -1 : 1, v: 0, st: 'idle', f: 0, hp: o.hp ?? o.max, meter: o.meter ?? 0, guard: 100, combo: 0, comboT: 0, slow: 0, burn: 0, poison: 0, buf: null, bufT: 0, inv: 0, took: 0, dealt: 0, hits: 0, struck: 0, broke: false, parryT: 0, gOn: 99, lights: 0, sway: 0 }); const T = this.T = new Set(o.tech), C = this.C = new Set(o.charm), G = this.G = new Set(o.gm); this.sp = SP[o.avatar] || SP.cinderhorn; this.parry = C.has('mirror') ? 16 : 8; if (C.has('fuse')) this.meter = Math.max(this.meter, 50); }
+  constructor(o, i) { Object.assign(this, { o, i, x: i ? 6.5 : -6.5, dir: i ? -1 : 1, v: 0, st: 'idle', f: 0, hp: o.hp ?? o.max, meter: o.meter ?? 0, guard: 100, combo: 0, comboT: 0, slow: 0, burn: 0, poison: 0, buf: null, bufT: 0, inv: 0, took: 0, dealt: 0, hits: 0, struck: 0, broke: false, parryT: 0, gOn: 99, lights: 0, sway: 0 }); const T = this.T = new Set(o.tech), C = this.C = new Set(o.charm), G = this.G = new Set(o.gm); this.M = moveTable(o.moves); this.spk = o.moves?.special?.slice(3) || o.avatar; this.cd = 0; this.sp = SP[this.spk] || SP.cinderhorn; this.parry = C.has('mirror') ? 16 : 8; if (C.has('fuse')) this.meter = Math.max(this.meter, 50); }
   get busy() { return !['idle', 'move', 'guard'].includes(this.st); }
 }
 export class Fight {
@@ -23,32 +21,45 @@ export class Fight {
     if (this.over) return; if (this.t >= this.len) this.end('time');
   }
   end(how, loser = -1) { const [a, b] = this.p, x = a.took / a.o.max, y = b.took / b.o.max; this.over = { how, loser, took: [x, y], winner: loser >= 0 ? 1 - loser : Math.abs(x - y) < .015 ? -1 : x < y ? 0 : 1 }; this.emit('over', this.over); }
-  buffer(q, I) { for (const k of ['s', 'h', 'l', 'd']) if (I[k]) { q.buf = k; q.bufT = 9; q.bufMv = I.mv; break; } }
+  buffer(q, I) { for (const k of ['s', 'u', 'h', 'l', 'd']) if (I[k]) { q.buf = k; q.bufT = 9; q.bufMv = I.mv; break; } }
   go(q, st) { q.st = st; q.f = 0; q.done = false; }
   act(q, o, I) {
     q.f++; if (q.bufT > 0 && --q.bufT === 0) q.buf = null; this.buffer(q, I); q.gOn = I.g ? q.gOn + 1 : 99; if (I.g && q.gOn > 98) q.gOn = 0; if (q.gOn > 90 && I.g) q.gOn = 90;
-    if (!q.busy) q.dir = o.x >= q.x ? 1 : -1; const slow = q.slow > 0 ? .5 : 1, M = MOVES[q.st];
+    if (!q.busy) q.dir = o.x >= q.x ? 1 : -1; const slow = q.slow > 0 ? .5 : 1, M = q.st === 'sk' ? null : q.M[q.st];
     if (M) {
       const fast = slow; if (slow < 1 && this.t % 2) q.f--; const lunge = q.st === 'h' && q.G.has('coil') && !q.sprung ? 2.4 : 1; if (M.step && q.f <= M.s + M.a) q.x += q.dir * M.step * lunge * q.o.spd * fast; else if (M.next && q.f <= M.s) q.x += q.dir * .09 * q.o.spd;
       if (q.f > M.s && q.f <= M.s + M.a && !q.done && Math.abs(o.x - q.x) <= M.reach + (lunge > 1 ? 1.4 : 0)) { q.done = true; this.hit(q, o, M, q.st); if (q.st === 'h') q.sprung = true; }
-      if (q.f === M.s) this.emit('swing', { i: q.i, m: q.st }); if (q.done && q.f > M.s + 1 && M.next && q.buf === 'l') { q.buf = null; this.go(q, M.next); return; } if (q.done && q.f > M.s + 2 && q.buf === 's' && q.meter >= 100) { this.special(q); return; } if (q.done && q.st !== 'h' && q.f > M.s + 2 && q.buf === 'h') { q.buf = null; this.go(q, 'h'); return; }
+      if (q.f === M.s) this.emit('swing', { i: q.i, m: q.st }); if (q.done && q.f > M.s + 1 && M.next && q.buf === 'l') { q.buf = null; this.go(q, M.next); return; } if (q.done && q.f > M.s + 2 && q.buf === 's' && q.meter >= 100) { this.special(q); return; } if (q.done && q.st !== 'h' && q.f > M.s + 2 && q.buf === 'h') { q.buf = null; this.go(q, 'h'); return; } if (q.done && q.f > M.s + 2 && q.buf === 'u' && q.M.sk && q.cd <= 0) { this.skill(q); return; }
       if (q.f >= M.s + M.a + M.r) this.go(q, 'idle'); return;
     }
     switch (q.st) {
       case 'sp': this.spStep(q, o); return;
+      case 'sk': this.skStep(q, o); return;
       case 'dash': { const L = 13, k = (q.T.has('quickstep') ? 1.35 : 1) * (q.o.trait === 'slick' ? 1.3 : 1); if (q.f <= L) q.x += q.dd * .62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L); q.inv = q.f > 1 && q.f < 11 ? 2 : 0; if (q.f >= (q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle'); return; }
       case 'hurt': case 'blocked': case 'stun': case 'crush': q.x += q.v; q.v *= .86; if (q.f >= q.lock) { q.st === 'crush' && (q.guard = 60); this.go(q, 'idle'); } return;
       case 'ko': q.x += q.v; q.v *= .93; return;
     }
     if (q.buf === 's' && q.meter >= 100) return this.special(q); if (q.buf === 's') q.buf = null;
+    if (q.buf === 'u') { q.buf = null; if (q.M.sk && q.cd <= 0) return this.skill(q); }
     if (q.buf === 'd') { q.dd = (q.bufMv || I.mv) ? Math.sign(q.bufMv || I.mv) : -q.dir; q.buf = null; this.go(q, 'dash'); this.emit('dash', { i: q.i }); return; }
     if (q.buf === 'h') { q.buf = null; return this.go(q, 'h'); } if (q.buf === 'l') { q.buf = null; return this.go(q, 'l1'); }
     if (I.g) { if (q.st !== 'guard') this.go(q, 'guard'); q.x += I.mv * .03; return; }
     if (I.mv) { if (q.st !== 'move') this.go(q, 'move'); q.x += I.mv * .17 * q.o.spd * slow * (I.mv === q.dir ? 1 : .8); q.mv = I.mv; } else if (q.st !== 'idle') this.go(q, 'idle');
   }
+  skill(q) { q.buf = null; q.cd = q.M.sk.cd; this.go(q, 'sk'); this.emit('skill', { i: q.i, id: q.M.sk.id }); }
+  skStep(q, o) {
+    const S = q.M.sk, f = q.f, id = S.id, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), H = (x = {}) => this.hit(q, o, { dmg: S.dmg, hs: 26, bs: 14, kb: .4, gd: 26, m: 8, big: 1, sp: 1, ...x }, 'sk');
+    if (id === 'bolt' && f === S.s + 1) this.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 7, vx: q.dir * .5, vy: 0, life: 70, dmg: S.dmg, kind: 'feather' });
+    if (id === 'shock' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (d < S.reach) H(); }
+    if (id === 'grab' && on && !q.done && d < S.reach) { q.done = true; H({ unblock: 1, hs: 40, kb: .7, big: 2 }); }
+    if (id === 'rush' && on) { q.inv = 2; if (d > S.reach - 1) q.x += q.dir * .55; if (!q.done && d <= S.reach) { q.done = true; H(); } }
+    if (id === 'blink') { if (f < S.s) q.inv = 2; if (f === S.s - 4) { q.x = clamp(o.x + q.dir * 6.4, -HALF, HALF); q.dir = o.x >= q.x ? 1 : -1; this.emit('dash', { i: q.i }); } if (on && !q.done && Math.abs(o.x - q.x) <= S.reach) { q.done = true; H(); } }
+    if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + 14); this.emit('mend', { i: q.i }); }
+    if (f >= S.s + S.a + S.r) this.go(q, 'idle');
+  }
   special(q) { q.meter = 0; q.buf = null; this.go(q, 'sp'); q.n = 0; this.stop = 14; this.emit('special', { i: q.i }); }
   spStep(q, o) {
-    const S = q.sp, f = q.f, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), k = q.o.avatar, H = (dmg, x = {}) => this.hit(q, o, { dmg, hs: 26, bs: 16, kb: .5, gd: 34, m: 0, big: 2, sp: 1, ...x }, 'sp');
+    const S = q.sp, f = q.f, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), k = q.spk, H = (dmg, x = {}) => this.hit(q, o, { dmg, hs: 26, bs: 16, kb: .5, gd: 34, m: 0, big: 2, sp: 1, ...x }, 'sp');
     if (k === 'cinderhorn' && on) { q.x += q.dir * .6; if (d < 7 && !q.done) { q.done = true; H(24, { kb: 1.05, hs: 36 }); } }
     if (k === 'galewing' && on && (f - S.s) % 4 === 1 && q.n < 5) this.shots.push({ i: q.i, x: q.x + q.dir * 2.4, y: 7.4 + (q.n - 2) * .9, vx: q.dir * .62, vy: (2 - q.n) * .012, life: 60, dmg: 5.4, n: q.n++, kind: 'feather' });
     if (k === 'palisade' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (d < 13) H(20, { unblock: 1, hs: 34, kb: .75 }); q.guard = 100; }
@@ -75,7 +86,7 @@ export class Fight {
       if (o.guard <= 0) { this.emit('crush', { i: o.i, x }); this.go(o, 'crush'); o.lock = 54; o.v = q.dir * .25; o.guard = 0; this.stop = 12; } else { this.emit('block', { i: o.i, x, big: M.big }); this.go(o, 'blocked'); o.lock = M.bs; o.v = q.dir * M.kb * .5; this.stop = M.big ? 6 : 3; } return false;
     }
     if (o.G.has('barrier') && !o.walled) { o.walled = true; this.emit('wall', { i: o.i, x }); this.stop = 8; o.v = q.dir * .1; return false; }
-    q.hits++; o.struck++; q.combo++; q.comboT = 50; const ctr = MOVES[o.st] && o.f <= MOVES[o.st].s; if (ctr) d *= 1.2; const armor = !M.big && !M.sp && ((o.st === 'h' && o.G.has('mail')) || (o.st === 'sp' && o.o.avatar === 'cinderhorn')); if (light && t === 'burn' && ++q.lights % 3 === 0) { o.burn = 120; this.emit('burn', { i: o.i }); }
+    q.hits++; o.struck++; q.combo++; q.comboT = 50; const om = o.M[o.st], ctr = om && om.s != null && o.f <= om.s; if (ctr) d *= 1.2; const armor = !M.big && !M.sp && ((o.st === 'h' && o.G.has('mail')) || (o.st === 'sp' && o.spk === 'cinderhorn')); if (light && t === 'burn' && ++q.lights % 3 === 0) { o.burn = 120; this.emit('burn', { i: o.i }); }
     q.meter = Math.min(100, q.meter + M.m * this.mk(q)); o.meter = Math.min(100, o.meter + d * .7 * this.mk(o)); this.hurt(q, o, d); this.emit('hit', { i: o.i, x, d, big: M.big || 0, sp: M.sp, ctr, combo: q.combo, m: name });
     this.stop = M.sp && M.dmg > 15 ? 13 : M.big === 2 ? 11 : M.big ? 7 : 3; if (o.st === 'ko') return true;
     if (!armor) { this.go(o, 'hurt'); o.lock = M.hs; o.v = q.dir * M.kb * (t === 'bounce' ? 1.5 : 1) * (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) * (o.o.avatar === 'cinderhorn' ? .7 : 1); if (hv && t === 'pull') o.v = -q.dir * .2; } return true;
@@ -83,6 +94,7 @@ export class Fight {
   mk(q) { return q.T.has('channel') ? 1.4 : 1; }
   hurt(q, o, d) { if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); this.stop = 0; } }
   after(q, o) {
+    if (q.cd > 0) q.cd--;
     if (q.comboT > 0 && --q.comboT === 0) q.combo = 0; if (q.slow > 0) q.slow--; if (q.open > 0) q.open--; if (q.st !== 'dash' && q.inv) q.inv = 0; if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + (q.o.trait === 'hard' ? .5 : .25)); q.meter = Math.min(100, q.meter + .05 * this.mk(q));
     if (q.burn > 0 && q.burn-- % 20 === 0) this.hurt(o, q, 1); if (q.poison > 0 && q.poison-- % 22 === 0) this.hurt(o, q, 1); if (o.o.trait === 'glow' && Math.abs(q.x - o.x) < 7 && this.t % 30 === 0) this.hurt(o, q, .7);
   }
@@ -91,11 +103,12 @@ export class Fight {
 export class Brain {
   constructor(lvl, rnd = Math.random) { this.l = lvl; this.r = rnd; this.wait = 24; this.I = { ...NONE }; this.hold = 0; }
   think(f, i) {
-    const q = f.p[i], o = f.p[1 - i], L = this.l, I = this.I; I.l = I.h = I.s = I.d = 0; if (this.hold > 0) { this.hold--; return I; } if (--this.wait > 0) return I; const r = this.r, d = Math.abs(o.x - q.x), to = Math.sign(o.x - q.x); I.g = 0; I.mv = 0; this.wait = Math.round(4 + (1 - L) * 15 * (.6 + .8 * r()));
-    const M = MOVES[o.st], threat = (M && o.f <= M.s + 1 && d < M.reach + 1.5) || (o.st === 'sp' && d < 14);
+    const q = f.p[i], o = f.p[1 - i], L = this.l, I = this.I; I.l = I.h = I.s = I.d = I.u = 0; if (this.hold > 0) { this.hold--; return I; } if (--this.wait > 0) return I; const r = this.r, d = Math.abs(o.x - q.x), to = Math.sign(o.x - q.x); I.g = 0; I.mv = 0; this.wait = Math.round(4 + (1 - L) * 15 * (.6 + .8 * r()));
+    const M = o.M[o.st], threat = (M && o.f <= M.s + 1 && d < (M.reach || 10) + 1.5) || (o.st === 'sp' && d < 14);
     if (threat && r() < .1 + .62 * L) { if ((o.st === 'h' && r() < .3 + .4 * L) || (o.st === 'sp' && r() < .6)) { I.d = 1; I.mv = -to; } else { I.g = 1; this.hold = o.st === 'sp' ? 30 : 12 + r() * 8; } return I; }
-    if (q.meter >= 100 && r() < .3 + .5 * L && d < { cinderhorn: 15, galewing: 22, palisade: 12, tidecoil: 10.5, stingshade: 14.5, duskmoth: 14, hollowking: 20 }[q.o.avatar]) { I.s = 1; return I; }
-    if (['l1', 'l2'].includes(q.st) && q.done) { if (r() < .35 + .6 * L) { I.l = 1; this.wait = 3; } return I; }
+    if (q.meter >= 100 && r() < .3 + .5 * L && d < { cinderhorn: 15, galewing: 22, palisade: 12, tidecoil: 10.5, stingshade: 14.5, duskmoth: 14, hollowking: 20 }[q.spk]) { I.s = 1; return I; }
+    if (q.M.sk && q.cd <= 0 && r() < .06 + .3 * L) { const id = q.M.sk.id; if (id === 'mend' ? q.hp < q.o.max * .6 && d > 11 : id === 'bolt' ? d > 9 : id === 'grab' ? d < 8 : id === 'shock' ? d < 10.5 : d < 18) { I.u = 1; return I; } }
+    if (q.st[0] === 'l' && q.M[q.st]?.next && q.done) { if (r() < .35 + .6 * L) { I.l = 1; this.wait = 3; } return I; }
     const open = ['stun', 'crush'].includes(o.st) || (M && o.f > M.s + M.a);
     if (d < 8.2) { const x = r(); if (open && x < .5 + .4 * L) { I[o.st === 'stun' || o.st === 'crush' ? 'h' : 'l'] = 1; return I; } if (o.st === 'guard' && x < .35 + .3 * L) { I.h = 1; return I; } if (x < .38 + .12 * L) I.l = 1; else if (x < .54 + .1 * L) I.h = 1; else if (x < .72) { I.g = 1; this.hold = 10 + r() * 14; } else if (x < .84) { I.d = 1; I.mv = -to; } else { I.mv = -to; this.wait += 6; } }
     else if (d < 11.2) { const x = r(); if (x < .55 + .2 * L) I.mv = to; else if (x < .72) I.h = 1; else if (x < .85) { I.d = 1; I.mv = to; } }

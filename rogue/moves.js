@@ -1,0 +1,37 @@
+// Fighting moves. Every run starts with the basic string and smash; the rest are found, bought or won, then slotted in.
+// Frames at 60 a second: s startup, a active, r recovery. `pose` borrows an existing animation and stretches it to fit.
+const L = (s, a, r, reach, dmg, x = {}) => ({ s, a, r, reach, dmg, hs: 17, bs: 11, kb: .13, gd: 9, m: 9, ...x });
+const H = (s, a, r, reach, dmg, x = {}) => ({ s, a, r, reach, dmg, hs: 32, bs: 19, kb: .62, gd: 42, m: 18, big: 2, step: .16, pose: 'h', ...x });
+export const MOVE_LIST = {
+  jab: { slot: 'light', name: 'One-two-three', rarity: 0, note: 'Three quick hits, the last one shoves.', f: [L(5, 3, 8, 7.8, 5, { pose: 'l1' }), L(5, 3, 9, 8, 5, { pose: 'l2' }), L(8, 4, 17, 8.6, 8, { pose: 'l3', hs: 26, bs: 14, kb: .5, gd: 14, m: 13, big: 1 })] },
+  rapid: { slot: 'light', name: 'Buzzsaw string', rarity: 2, note: 'Five very fast, short hits. Builds special quickly.', f: [L(4, 2, 6, 7.4, 3, { pose: 'l1', m: 8 }), L(4, 2, 6, 7.5, 3, { pose: 'l2', m: 8 }), L(4, 2, 6, 7.6, 3, { pose: 'l1', m: 8 }), L(4, 2, 6, 7.7, 3, { pose: 'l2', m: 8 }), L(7, 4, 17, 8.4, 7, { pose: 'l3', hs: 26, kb: .5, big: 1, m: 12 })] },
+  spear: { slot: 'light', name: 'Long spokes', rarity: 1, note: 'Two pokes from far out. Slower, safer.', f: [L(8, 3, 11, 10, 7, { pose: 'l1', bs: 13, m: 11 }), L(10, 4, 18, 10.4, 10, { pose: 'l3', hs: 28, kb: .55, gd: 16, big: 1, m: 14 })] },
+  drum: { slot: 'light', name: 'War drum', rarity: 3, note: 'Three heavy-handed hits that chew guards.', f: [L(7, 3, 9, 7.9, 6.5, { pose: 'l1', gd: 17 }), L(7, 3, 10, 8.1, 6.5, { pose: 'l2', gd: 17 }), L(10, 4, 19, 8.8, 12, { pose: 'l3', hs: 30, kb: .7, gd: 30, big: 1, m: 14 })] },
+  smash: { slot: 'heavy', name: 'Smash', rarity: 0, note: 'The honest big swing.', f: H(19, 4, 20, 9.4, 14) },
+  flick: { slot: 'heavy', name: 'Flick', rarity: 1, note: 'A fast heavy. Less damage, hard to see coming.', f: H(13, 4, 18, 8.8, 10, { gd: 30, kb: .45 }) },
+  lunge: { slot: 'heavy', name: 'Rail lunge', rarity: 1, note: 'Crosses a third of the ring behind the fist.', f: H(21, 7, 22, 9, 13, { step: .36 }) },
+  breaker: { slot: 'heavy', name: 'Guard breaker', rarity: 2, note: 'Slow. A blocked one all but cracks the guard.', f: H(24, 4, 22, 9.2, 12, { gd: 92 }) },
+  upper: { slot: 'heavy', name: 'Updraft', rarity: 2, note: 'Lifts them into a long stun.', f: H(16, 4, 24, 8.4, 12, { hs: 48, kb: .3 }) },
+  cleave: { slot: 'heavy', name: 'Guillotine', rarity: 3, note: 'Enormous reach and damage. Miss and you pay.', f: H(27, 5, 30, 10.8, 23, { kb: .95, hs: 38 }) },
+  // skills sit on their own button and need time to come back (cd, in frames)
+  bolt: { slot: 'skill', name: 'Spin bolt', rarity: 1, note: 'Throw a shard of your own spin across the ring.', cd: 150, f: { s: 14, a: 2, r: 18, dmg: 8, pose: 'h' } },
+  shock: { slot: 'skill', name: 'Ground pulse', rarity: 1, note: 'Hits anyone close on the floor, both sides.', cd: 200, f: { s: 17, a: 4, r: 22, dmg: 11, reach: 10.5, pose: 'h' } },
+  grab: { slot: 'skill', name: 'Rim grab', rarity: 2, note: 'Short reach. Guards do nothing against it.', cd: 210, f: { s: 11, a: 4, r: 24, dmg: 14, reach: 8, pose: 'l3' } },
+  rush: { slot: 'skill', name: 'Slipstream', rarity: 2, note: 'Dash in untouchable and strike.', cd: 220, f: { s: 8, a: 14, r: 18, dmg: 10, reach: 7.6, pose: 'l3' } },
+  blink: { slot: 'skill', name: 'Backspin', rarity: 3, note: 'Vanish, reappear behind them, cut.', cd: 260, f: { s: 16, a: 4, r: 18, dmg: 12, reach: 8, pose: 'l3' } },
+  mend: { slot: 'skill', name: 'Recentre', rarity: 2, note: 'Win back 14 spirit. You are wide open while you do it.', cd: 420, f: { s: 40, a: 2, r: 8, dmg: 0, pose: 'h' } },
+  // another avatar's special, worn in place of your own
+  sp_cinderhorn: { slot: 'special', name: 'Stampede', rarity: 3, note: 'Charge the length of the ring.', sp: 'cinderhorn' },
+  sp_galewing: { slot: 'special', name: 'Feather volley', rarity: 3, note: 'Five blade feathers in a fan.', sp: 'galewing' },
+  sp_palisade: { slot: 'special', name: 'Gatefall', rarity: 3, note: 'A shock that goes through guards.', sp: 'palisade' },
+  sp_tidecoil: { slot: 'special', name: 'Riptide', rarity: 3, note: 'Drag them in and drink their spirit.', sp: 'tidecoil' },
+  sp_stingshade: { slot: 'special', name: 'Tail lance', rarity: 3, note: 'Instant long stab, then poison.', sp: 'stingshade' },
+  sp_duskmoth: { slot: 'special', name: 'Eclipse dust', rarity: 3, note: 'A cloud that halves their speed.', sp: 'duskmoth' },
+};
+export const SLOTS = [['light', 'Light (J)'], ['heavy', 'Heavy (K)'], ['skill', 'Skill (I)'], ['special', 'Special (L)']];
+export const DEFAULT_MOVES = { light: 'jab', heavy: 'smash', skill: null, special: null };
+// the frame table a fighter actually uses
+export function moveTable(m = DEFAULT_MOVES) {
+  const t = {}, l = MOVE_LIST[m.light || 'jab'].f; l.forEach((q, i) => t['l' + (i + 1)] = { ...q, next: i < l.length - 1 ? 'l' + (i + 2) : undefined });
+  t.h = MOVE_LIST[m.heavy || 'smash'].f; if (m.skill) t.sk = { ...MOVE_LIST[m.skill].f, id: m.skill, cd: MOVE_LIST[m.skill].cd }; return t;
+}
