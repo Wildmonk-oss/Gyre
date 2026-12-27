@@ -17,6 +17,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem('gyrebound
 const small = matchMedia('(max-width:820px)').matches || matchMedia('(pointer:coarse)').matches; if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 const stage = new Stage($('#gl'), small ? 'low' : 'mid'), sound = new Sound(), sfx = new Sfx(sound); let view, run = null, mode = 'menu', portrait = {}, foe = null, bt = null, muted = !!store.get('mute');
 const save = () => { if (run) { store.set('run', run.d); self.claude?.hot?.snapshot?.(() => ({ run: run.d })); } };
+sound.setVol(.16); // the arena only: tops, walls and floor. Clash and menu sounds have their own level in sfx.js. The sandbox plays at .8
 let callT = 0; const call = (a, b = '', ms = 900, lo = false) => { const c = $('#call'); c.className = lo ? 'lo' : ''; c.innerHTML = a + (b ? `<small>${b}</small>` : ''); void c.offsetWidth; c.className = (lo ? 'lo ' : '') + 'on'; clearTimeout(callT); callT = setTimeout(() => c.className = lo ? 'lo' : '', ms); };
 const pal = () => ACTS[run ? Math.min(run.d.act, 2) : 0].pal, tint = p => { document.documentElement.style.setProperty('--sky', p.sky); };
 let arenaKey = ''; const arena = id => { const k = id + (run?.d.act || 0); const ar = makeArena(ARENA_PRESETS[id]); if (k !== arenaKey) { arenaKey = k; stage.setArena(ar, pal()); tint(pal()); } return ar; };
@@ -91,10 +92,35 @@ const meter = () => .5 + .5 * Math.sin(meterT * 3.6 - 1.3);
 // ---------- the battle ----------
 const LANE = ['#f0442c', '#2f8fff']; let worker = null, jid = 0; const LC = LANE.map(c => new THREE.Color(c)), cam = { az: -1.4, el: .7, dist: 62, tx: 0, ty: 0, tz: 1 };
 const mkWorker = () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const m = e.data; if (!bt || m.id !== bt.id) return; if (m.err) { console.error(m.err); bt.err = m.err; return; } if (m.resolved) { bt.delta = m.resolved; return; } bt.pl.push(m.chunk); if (m.chunk.hold) bt.hold = m.chunk.hold; }; w.onerror = e => { console.error('worker', e.message || e); if (bt) bt.err = 'worker'; }; return w; };
+// The loading screen: both fighters as little models hovering in front of a split screen. It stays up until the arena has really been drawn, because the
+// first frame can block the page for longer than the shaders took. The models are cut out of the 3D scene beforehand and only CSS moves them, so they
+// keep floating while the page is busy.
+const VEIL = { min: 1100, at: 0 };
+// Cut out by drawing each fighter over black and over grey: whatever the backdrop shows through is not fighter. That keeps soft edges and glow soft.
+function models() {
+  const s = view.scene, g = stage.r.domElement, k = Math.min(1, 1000 / Math.max(g.width, g.height)), W = Math.round(g.width * k), H = Math.round(g.height * k), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H;
+  const who = [0, 1].map(i => [view.men[i].root, view.tops[i]]), hide = s.children.filter(o => !o.isLight && !o.target && o.visible), X = [-7.4, 7.4], dark = new THREE.Color(0, 0, 0), grey = new THREE.Color(.3, .3, .3), was = s.background;
+  const shot = (i, bg, on) => { for (const o of hide) o.visible = false; if (on) for (const o of who[i]) o.visible = true; s.background = bg; view.frame(0, null, { snap: 1, x: X, cx: X[i], az: 0, el: .23, d: 38, z: 7.2, fit: .95, yaw: -1.27, yaw2: 1.27 }); x.drawImage(g, 0, 0, W, H); return x.getImageData(0, 0, W, H); };
+  try {
+    const K0 = shot(0, dark).data, G0 = shot(0, grey).data, cut = [0, 1].map(i => {
+      const im = shot(i, dark, 1), K = im.data, G = shot(i, grey, 1).data; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      for (let p = 0; p < K.length; p += 4) { const q = G0[p] + G0[p + 1] + G0[p + 2] - K0[p] - K0[p + 1] - K0[p + 2]; let a = 1 - (G[p] + G[p + 1] + G[p + 2] - K[p] - K[p + 1] - K[p + 2]) / Math.max(1, q); a = clamp((a - .05) / .9, 0, 1); K[p + 3] = a * 255; if (a > 0) for (let j = 0; j < 3; j++) K[p + j] = Math.min(255, K[p + j] / a); if (a > .3) { const u = p / 4 % W, v = (p / 4 - u) / W; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; } }
+      return { im, x0, x1, y0, y1 };
+    }), w = Math.max(...cut.map(q => q.x1 - q.x0)) + 9, h = Math.max(...cut.map(q => q.y1 - q.y0)) + 9; // one frame size for both, so a big fighter still looks bigger
+    return cut.map(q => { const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').putImageData(q.im, Math.round(w / 2 - (q.x0 + q.x1) / 2), h - 4 - q.y1); return o; });
+  } finally { s.background = was; for (const o of hide) o.visible = true; }
+}
+async function veil() {
+  const v = $('#veil'), B = [run.d.build, foe.build], who = [esc(B[0].name), esc(B[1].name)]; v.innerHTML = B.map((b, i) => `<section class="${i ? 'r' : 'l'}" style="--bg:#${view.bg[i ? 'b' : 'a'].value.getHexString()}"><figure><s></s></figure><div><h2>${who[i]}</h2><p>${AVATARS[b.avatar].name}, ${AVATARS[b.avatar].role.toLowerCase()}</p></div><i>${icon('blade', b.blade)}</i></section>`).join('') + '<b>VS</b><p class="wait">Setting the ring</p>';
+  try { const M = models(); v.querySelectorAll('figure').forEach((f, i) => f.append(M[i])); } catch (x) { console.error(x); } v.className = ''; v.hidden = false; VEIL.at = performance.now();
+  await Promise.race([new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))), new Promise(q => setTimeout(q, 200))]); // let it reach the screen before the heavy work starts
+}
+const unveil = () => { const v = $('#veil'); v.className = 'off'; setTimeout(() => { if (v.className === 'off') { v.hidden = true; v.innerHTML = ''; } }, 300); };
 async function battle() {
-  const cfg = run.battle(foe, { stance, power }), ar = arena(foe.arena), F = [fighter(run.d.build, cfg.specs[0]), fighter(foe.build, cfg.specs[1], { pow: foe.pow, hp: foe.hp })]; save(); worker ||= mkWorker(); bt = { id: ++jid, cfg, ar, pl: new Player(cfg, ar), F, hp: F.map(f => f.max), meter: [0, 0], n: 0, best: 0, prev: [], scale: 1, slow: 0, wait: true, won: null, shattered: false, x: 1 }; const me = bt;
-  worker.postMessage({ fn: 'bake', id: me.id, cfg }); ui.innerHTML = ''; hud.innerHTML = ''; stage.setTops(cfg.specs); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: 74, tx: 0, ty: 0, tz: 1 }); mode = 'load'; const t = setTimeout(() => me === bt && mode === 'load' && call('Setting the ring', '', 9000, true), 500);
-  await Promise.race([stage.prime().catch(() => { }), new Promise(q => setTimeout(q, 15000))]); clearTimeout(t); if (me !== bt) return; mode = 'battle'; shown = ''; view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: F[i].avatar })), pal()); shown = 'battle'; battleHud(); call('Let it rip'.replace('Let it rip', 'Launch'), '', 700);
+  mode = 'load'; ui.innerHTML = ''; hud.innerHTML = ''; await veil();
+  const cfg = run.battle(foe, { stance, power }), ar = arena(foe.arena), F = [fighter(run.d.build, cfg.specs[0]), fighter(foe.build, cfg.specs[1], { pow: foe.pow, hp: foe.hp })]; save(); worker ||= mkWorker(); bt = { id: ++jid, cfg, ar, pl: new Player(cfg, ar), F, hp: F.map(f => f.max), meter: [0, 0], n: 0, best: 0, prev: [], scale: 1, slow: 0, wait: true, won: null, shattered: false, x: 1, veil: 3 }; const me = bt;
+  worker.postMessage({ fn: 'bake', id: me.id, cfg }); stage.setTops(cfg.specs); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: 74, tx: 0, ty: 0, tz: 1 });
+  await Promise.race([stage.prime().catch(() => { }), new Promise(q => setTimeout(q, 15000))]); if (me !== bt) return; mode = 'battle'; shown = ''; view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: F[i].avatar })), pal()); shown = 'battle'; battleHud();
 }
 const side = (i, extra = '') => `<div class="card ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(bt.cfg.specs[i].name)}</b><div class="bar"><s></s><u></u></div><div class="bar sm" style="--c:${mode === 'clash' ? '#ffd12e' : '#9be0c1'}"><u></u></div><small></small>${extra}</div>`;
 function battleHud() { hud.innerHTML = side(0) + side(1) + `<output id="time" class="sm"></output><button id="ff" data-a="ff">${bt.x > 1 ? 'Normal speed' : 'Double speed'}</button>`; } acts.ff = () => { if (!bt) return; bt.x = bt.x > 1 ? 1 : 2; $('#ff').textContent = bt.x > 1 ? 'Normal speed' : 'Double speed'; };
@@ -120,12 +146,14 @@ function battleCam(dt) {
   stage.shake *= .9; const j = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : stage.shake * .16, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j, c = stage.cam; c.position.set(cam.tx + dx + jx, cam.ty + dy + jy, Math.max(1 + Math.sin(e) * r, lift)); c.up.set(0, 0, 1); c.lookAt(cam.tx + jx, cam.ty + jy, 1); const n = clamp(r * .16, .25, 4); if (Math.abs(n - c.near) > .02 * n) { c.near = n; c.updateProjectionMatrix(); } stage.focus = r; stage.aperture = .9;
 }
 function battleTick(dt) {
-  const pl = bt.pl; if (bt.err) { call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
+  const pl = bt.pl; if (bt.err) { unveil(); call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
   if (bt.wait && (lead > .35 || pl.done || bt.hold)) bt.wait = false; else if (!bt.wait && lead < .02 && !pl.done && !bt.hold) bt.wait = true;
+  // behind the loading screen the clock stands still while the first few frames are drawn
+  const hid = bt.veil > 0; if (hid && (bt.veil > 1 || (!bt.wait && performance.now() - VEIL.at > VEIL.min))) bt.veil--;
   const near = bt.hold && bt.hold.t - pl.t < .12, want = bt.slow > 0 ? .3 : near ? .22 : pl.over && pl.t > pl.over.t - .15 && pl.t < pl.over.t + .4 ? .3 : bt.x; bt.scale += (want - bt.scale) * Math.min(1, dt * (want < bt.scale ? 24 : 5)); bt.slow -= dt;
-  if (!bt.wait) { const t0 = pl.t; pl.t = Math.min(pl.len, pl.t + dt * bt.scale); sim = pl.t - t0; pl.sample(); events(pl.t); }
+  if (hid) pl.sample(); else if (!bt.wait) { const t0 = pl.t; pl.t = Math.min(pl.len, pl.t + dt * bt.scale); sim = pl.t - t0; pl.sample(); events(pl.t); }
   sound.feed(pl, sim > 0 ? bt.scale : 0, sim > 0, pan); if (sim > 0) for (const b of pl.bodies) { const q = bt.prev[b.id], s = b.s; if (b.piece == null && b.active && s[2] < .06 && q && Math.hypot(s[0] - q[0], s[1] - q[1]) < .03) { const l = LC[b.owner]; stage.trail.line(q[0], q[1], s[0], s[1], .07, { r: l.r * .3, g: l.g * .3, b: l.b * .3 }, .02); } bt.prev[b.id] = [s[0], s[1]]; }
-  battleCam(dt); stage.shapes(pl); stage.marks(pl, pl.cfg.specs); stage.ripple(pl); stage.slide(pl.table); stage.lidPose(pl); stage.frame(pl, { shutter: Math.max(bt.scale, .0008) / 60 * .55, dt, simDt: sim }); hudBattle();
+  battleCam(hid ? 0 : dt); stage.shapes(pl); stage.marks(pl, pl.cfg.specs); stage.ripple(pl); stage.slide(pl.table); stage.lidPose(pl); stage.frame(pl, { shutter: Math.max(bt.scale, .0008) / 60 * .55, dt, simDt: sim }); hudBattle(); if (hid && !bt.veil) { unveil(); call('Launch', '', 700); }
   if (bt.hold && pl.t >= pl.len - 1e-6) return clashIn(); if (pl.done && pl.over && pl.t >= Math.min(pl.len, pl.over.t + 1.9) - 1e-6) finish();
 }
 // ---------- the clash ----------

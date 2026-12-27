@@ -41,6 +41,30 @@ export const BLADES = {
   shatterglass: B('Shardline', 3, 'Jagged random cuts.', { lobes: 6, R: 25, depth: 2.3, rake: .3, edge: 1.8, inner: 14, span: .5, style: 'shard', seed: 17 }),
   crescent: B('Crescent', 3, 'Four moons, wide open notches.', { lobes: 4, R: 25.4, depth: 2.5, rake: .55, edge: 1.7, inner: 14, bevel: -8, span: .5, style: 'cusp' }),
   warhead: B('Warhead', 3, 'Arrow points with one heavy lobe.', { lobes: 3, R: 25, depth: 2.7, rake: .3, edge: 1.6, inner: 14, bevel: -6, span: .6, heavy: .3, style: 'arrow' }),
+  bulwark: B('Bulwark', 1, 'Eight blunt armour plates.', { lobes: 8, R: 24, depth: .9, inner: 14, span: .6, style: 'bump' }),
+  anvilhead: B('Anvilhead', 1, 'Four square shoulders.', { lobes: 4, R: 24.2, depth: 1.3, rake: -.2, inner: 14, span: .8 }),
+  razorwind: B('Razorwind', 1, 'Five hooked knives.', { lobes: 5, R: 24.6, depth: 1.7, rake: .75, edge: 1.6, inner: 14.5, bevel: 4, span: .45, style: 'hook' }),
+  swallow: B('Swallow', 1, 'Three slim wings, swept right back.', { lobes: 3, R: 24.8, depth: 1.8, rake: .6, edge: 1.4, inner: 15, span: .5, style: 'wing' }),
+  ironclad: B('Ironclad', 2, 'A rolling hull, no way in.', { lobes: 12, R: 24.4, depth: .6, inner: 14, span: .6, style: 'wave' }),
+  mammoth: B('Mammoth', 2, 'Big lobe, small lobe, big lobe.', { lobes: 6, R: 25, depth: 2, edge: 1.3, inner: 14, bevel: 6, span: .7, style: 'duo' }),
+  stiletto: B('Stiletto', 2, 'Six pairs of needle points.', { lobes: 6, R: 24.8, depth: 1.9, rake: .5, edge: 2.1, inner: 14.5, span: .3, style: 'twin' }),
+  comet: B('Comet', 2, 'Four tongues of fire.', { lobes: 4, R: 25, depth: 2, rake: .6, edge: 1.5, inner: 14.5, bevel: 5, span: .5, style: 'flame' }),
+  siege: B('Siege Engine', 3, 'Five battering rams.', { lobes: 5, R: 25.2, depth: 2.2, edge: 1.4, inner: 14, bevel: 8, span: .75, style: 'arrow' }),
+  vector: B('Vector', 3, 'Three edges and nothing else.', { lobes: 3, R: 25.4, depth: 2.5, rake: .75, edge: 1.8, inner: 14.5, bevel: 5, span: .5, style: 'scythe' }),
+};
+
+// ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
+// body: a cross-section from body.js. h: millimetres of metal on top of half the real thickness. trim: the plastic on top, [style, count, height, sweep, width, reach, layers], stretched `tall` times.
+const L = (cls, body, h, tall, [style, n, th, sweep, width, reach = .86, layers = 2]) => ({ cls, body, h, tall, trim: { style, n, h: th, sweep, width, reach, layers } });
+export const LOOKS = {
+  // tanks: thick, armoured, drawn in toward the tip
+  rampart: L('heavy', 'bastion', 15, 2.2, ['shell', 6, 2.8, 0, 1]), bulwark: L('heavy', 'hull', 14.5, 2.2, ['scales', 4, 3, .1, 1]), anvilhead: L('heavy', 'anvil', 14, 1.9, ['gear', 4, 3.6, 0, .95]), gearwheel: L('heavy', 'tread', 14.5, 1.8, ['gear', 5, 3.4, 0, .85]), ironclad: L('heavy', 'dread', 15, 2, ['shell', 4, 3, 0, 1]),
+  twinhorn: L('heavy', 'boulder', 14, 2.2, ['crown', 2, 4.4, 0, 1]), mammoth: L('heavy', 'boulder', 15, 2, ['claws', 3, 4, .1, 1]), warhead: L('heavy', 'dread', 13.5, 2.3, ['crown', 3, 4.2, 0, 1]), siege: L('heavy', 'bastion', 14.5, 2.2, ['crown', 5, 4, 0, .9]),
+  // quick ones: a knife edge, everything swept back
+  halo: L('sleek', 'razor', 6, .7, ['blossom', 5, 2.4, .5, .7]), scythe: L('sleek', 'whip', 7, .7, ['claws', 4, 2.8, 1, .55, .9, 1]), tempest: L('sleek', 'jet', 7, .7, ['wings', 3, 2.6, 1, .6, .8, 1]), ripsaw: L('sleek', 'whip', 7.5, .7, ['wings', 4, 3, .9, .6, .86]), razorwind: L('sleek', 'shuriken', 6.5, .7, ['flames', 5, 2.6, 1, .6, .92, 1]),
+  swallow: L('sleek', 'jet', 6.5, .7, ['flames', 3, 2.8, 1, .7, .9]), stiletto: L('sleek', 'shuriken', 7, .7, ['claws', 6, 2.6, .8, .45, .95, 1]), comet: L('sleek', 'delta', 7, .7, ['flames', 4, 3, 1, .55, .8, 1]), vector: L('sleek', 'delta', 7.5, .7, ['wings', 3, 2.8, .9, .5, .8]),
+  // in between
+  talon: L('mid', 'claw', 10, 1.9, ['flames', 3, 3.8, .5, .9]), lotus: L('mid', 'bell', 10, 2.1, ['blossom', 5, 3.4, .2, .95]), undertow: L('mid', 'turbine', 11, 1.7, ['scales', 4, 3.4, .4, 1]), crescent: L('mid', 'claw', 10.5, 1.9, ['claws', 4, 3.6, .7, .8]), thorn: L('mid', 'gem', 10, 2.1, ['crown', 7, 3.6, .1, .8]), shatterglass: L('mid', 'gem', 10.5, 1.8, ['wings', 6, 3.2, .3, .7]),
 };
 
 // ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----

@@ -1,5 +1,5 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
-import { AVATARS, GIMMICKS, BLADES, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, RIVALS, EVENTS, CORES, TIPS, METALS } from './data.js';
+import { AVATARS, GIMMICKS, BLADES, LOOKS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, RIVALS, EVENTS, CORES, TIPS, METALS } from './data.js';
 import { readout, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng } from '../physics.js';
@@ -10,7 +10,7 @@ export function assemble(o) {
   const B = BLADES[o.blade], rho = METALS[o.metal].rho, s = clone(B.s), left = s.left; delete s.left; const gm = o.gm || [];
   const blade = { ...s, metal: o.metal, thick: 6 }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
   const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; }
-  const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods };
+  const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods, look: { ...LOOKS[o.blade], trim: { ...LOOKS[o.blade].trim, finish: t[3] || 'satin' } } };
   // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
   const want = clamp(6 * (6600 / rho) ** .42, 3, 9.5); let best = null; for (const k of [1, .92, 1.08, .84, 1.16, .76, 1.26, .68]) { blade.thick = +clamp(want * k, 3, 10).toFixed(2); if (playable(spec, 2)) { best = blade.thick; break; } } blade.thick = best ?? +want.toFixed(2); spec.ok = best != null; return spec;
 }
@@ -46,14 +46,17 @@ export class Run {
   open() { const { map, at } = this.d; return at ? map[at[0]][at[1]].next.map(x => [at[0] + 1, x]) : map[0].map((_, x) => [0, x]); }
   enter(y, x) { this.d.at = [y, x]; return this.d.map[y][x]; }
   foe(node, type = node.type) {
+    // rivals bring something you have not just seen: blades, cores and tips from the last few battles sit out
+    const met = this.d.met ||= { blade: [], core: [], tip: [] }, fresh = (k, l) => { const f = l.filter(i => !met[k].includes(i)); return f.length ? f : l; };
     const r = this.rnd(), act = this.d.act, A = ACTS[act], q = node.y / (ROWS - 1), boss = type === 'boss', el = type === 'elite'; let o;
     if (boss) o = { ...clone(BOSSES[act]), charms: [], techs: act ? ['overdrive'] : [] };
     else for (let k = 0; k < 60; k++) {
       const cap = act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
-      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, lvl(BLADES, v => v.rarity)), metal: r() < .35 && !el ? 'zinc' : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, lvl(CORER, v => v)), tip: pick(r, lvl(TIPR, v => v.rarity)), gm: act || el || r() < .35 ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2] };
+      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? 'zinc' : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act || el || r() < .35 ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
       const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = pick(r, P);
       o.name = pick(r, 'Cinder Salt Hollow Crooked Static Velvet Midnight Copper Bitter Sunken Lucky Rusted Feral Polar Wicked Tidal Dusty Molten'.split(' ')) + ' ' + pick(r, 'Anvil Jackal Comet Lantern Thistle Magpie Kiln Piston Gimlet Tusk Badger Cyclone Mantis Hornet Rook Heron Vandal'.split(' ')); o.rival = pick(r, RIVALS); if (assemble(o).ok) break;
     }
+    for (const [k, n] of [['blade', 7], ['core', 2], ['tip', 2]]) met[k] = [...met[k], o[k]].slice(-n);
     o.serial = 1 + Math.floor(r() * 9e4); o.flip = r() < .5 ? 'upper' : 'smash'; o.emblem = Math.floor(r() * 8);
     const ai = clamp(A.ai + .14 * q + (el ? .14 : 0) + (boss ? .16 : 0), 0, 1), hp = .72 + .16 * act + .08 * q + (el ? .12 : 0) + (boss ? .22 : 0), pow = .72 + .15 * act + .06 * q + (el ? .08 : 0) + (boss ? .1 : 0);
     return { build: o, ai, hp, pow, rpm: A.rpm + (el ? .02 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, A.arenas), rival: o.rival, title: o.title };
@@ -75,7 +78,7 @@ export class Run {
     const T = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, tip: TIPR, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])) }; const k = pick(r, kinds); let L = Object.keys(T[k]).filter(i => !own(k, i)), P = L.filter(i => T[k][i].rarity === R); if (!P.length) P = L; if (!P.length) return null; const id = pick(r, P); return { k, id, rarity: T[k][id].rarity };
   }
   offers(foe) {
-    const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['metal', 'blade'], ['gimmick', 'charm', 'gimmick'], ['tech', 'charm', 'tip', 'core'], ['metal', 'tech', 'charm']];
+    const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['blade', 'blade', 'metal'], ['gimmick', 'charm', 'gimmick'], ['tech', 'charm', 'tip', 'core'], ['metal', 'tech', 'charm']];
     for (let i = 0; i < 80 && out.length < n; i++) { const q = this.draw(K[out.length], r, bias); if (q && !out.some(o => o.k === q.k && o.id === q.id)) out.push(q); } return out;
   }
   stock() { const r = this.rnd(), out = []; for (const K of [['metal'], ['blade'], ['gimmick'], ['charm'], ['tech'], ['tip', 'core']]) { const q = this.draw(K, r, 10); if (q) out.push({ ...q, cost: Math.round((q.k === 'tip' || q.k === 'core' ? 22 : 30) * [0, 1, 1.6, 2.5][q.rarity] * (.9 + r() * .2)) }); } return out; }

@@ -35,7 +35,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 3. Choose a launch and time your pull. The top fights on its own, in real physics.
 4. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
 5. The result goes back into the physics as lost spin, knockback and lock clicks.
-6. Win parts: 28 metals, 14 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques.
+6. Win parts: 28 metals, 24 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques.
 
 | Key | Move |
 | --- | --- |
@@ -53,6 +53,7 @@ On a touch screen the buttons appear by themselves.
 | File | Job |
 | --- | --- |
 | `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
+| `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |
 | `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches and a pause for clashes |
