@@ -1,8 +1,26 @@
 # Gyrebound
 
-A roguelike spinning-top battler with a ten second fighting game inside it. A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose physics engine, renderer and sound do the heavy lifting. The original README is in [GYRE.md](GYRE.md), and the original game still runs at `sandbox.html`.
+**A roguelike spinning-top battler with a ten second fighting game inside it.**
 
-## Run it
+**Play:** https://wildmonk-oss.github.io/Gyre/
+
+[![Gyrebound title screen: two avatars rising out of their tops](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
+
+Pick a top, rip the cord and watch it fight in real physics. Hit something hard enough and what lives inside gets up to fight, and that part is you.
+
+![Two avatars mid-clash above their tops](docs/screens/clash.jpg)
+
+| Pick your top | Choose your way up |
+| :---: | :---: |
+| ![Top select screen with stats, avatar and gimmick](docs/screens/pick.jpg) | ![Branching act map](docs/screens/map.jpg) |
+
+![A battle in the stadium](docs/screens/battle.jpg)
+
+A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose physics engine, renderer and sound do the heavy lifting. The original README is in [GYRE.md](GYRE.md), and the original game is at [sandbox.html](https://wildmonk-oss.github.io/Gyre/sandbox.html).
+
+## Run it locally
+
+No build step. Serve the folder and open it:
 
 ```
 python3 -m http.server 8000
