@@ -61,6 +61,7 @@ On a touch screen, tap the on-screen buttons.
 | File | Job |
 | --- | --- |
 | `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
+| `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |
 | `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches and a pause for clashes |
