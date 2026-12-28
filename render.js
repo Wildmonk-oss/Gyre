@@ -205,7 +205,7 @@ export class Stage {
   }
   setQuality(q) { this.q = { low: { k: 4, ms: 0, px: 1, dof: 0, sh: 1024 }, mid: { k: 8, ms: 2, px: 1.35, dof: 0, sh: 2048 }, high: { k: 16, ms: 4, px: 1.6, dof: 1, sh: 2048 }, ultra: { k: 40, ms: 8, px: 2, dof: 1, sh: 4096 } }[q]; this.key.shadow.mapSize.set(this.q.sh, this.q.sh); this.key.shadow.map?.dispose(); this.key.shadow.map = null; this.qn = q; this.w = 0; }
   resize(w, h) {
-    const p = Math.min(devicePixelRatio || 1, this.q.px); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(Math.round(w * p), Math.round(h * p), false);
+    const p = this.chunky ? Math.min(.6, 400 / Math.max(1, Math.min(w, h))) : Math.min(devicePixelRatio || 1, this.q.px); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(Math.round(w * p), Math.round(h * p), false);
     const W = Math.round(w * p), H = Math.round(h * p); for (const t of this.rts || []) t.dispose(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     const A = this.A = new THREE.WebGLRenderTarget(W, H, { ...o, samples: this.q.ms }); A.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     this.K = new THREE.WebGLRenderTarget(W, H, o); this.Acc = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false }); this.Mix = new THREE.WebGLRenderTarget(W, H, o); this.Dof = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false });
