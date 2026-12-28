@@ -6,7 +6,7 @@ const V3 = THREE.Vector3, a3 = new V3(), TAU = Math.PI * 2, C = c => new THREE.C
 // ---- materials ----
 // Every shape carries a note in `det` on what it is, so the shader can work detail into it: 1 a horn (how far along, spare), 2 a flat plate (half its depth, its
 // bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff.
-export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2, scorpion: 3, moth: 7, dragon: 2, hellbender: 6, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4, warlord: 0 };
+export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2, scorpion: 3, moth: 7, dragon: 2, hellbender: 6, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4, warlord: 4 };
 const VS = `attribute vec3 det; varying vec3 vN,vP,vL,vD; void main(){ vL=position; vD=det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const DETAIL = `
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -17,23 +17,30 @@ vec2 scale(vec2 q,float len){ for(int i=1;i>-2;i--){ float r=floor(q.y)+float(i)
 vec3 hide(float k,vec2 q,float cell){                             // q: surface position in body units, round and along
   float px=max(length(dFdx(q)),length(dFdy(q)));
   if(k<.5) return vec3(0.,1.,.3);
-  if(k<1.5){ float s=n2(vec2(q.x*9.+n2(q*1.5)*3.,q.y*1.7)), t=n2(vec2(q.x*20.,q.y*3.+5.)), f=1.-smoothstep(.03,.09,px); return vec3((s*.7+t*.3*f)*.035,.86+.26*mix(.5,s,f),.15); }
-  if(k<2.5){ vec2 s=scale(q*vec2(cell,3.4),1.); float f=1.-smoothstep(.06,.16,px); return vec3(s.x*.05*f,mix(1.,1.08-.42*s.y,f),.55); }
+  vec2 s0=vec2(0.); if(k>1.5&&k<2.5||k>4.5&&k<6.5){ bool a=k<2.5,b=k<5.5; s0=scale(a?q*vec2(cell,3.4):b?q*vec2(cell*.8,1.9):q*9.+n2(q*3.)*1.5,b&&!a?1.25:1.); }          // asked for once: every call is a copy the graphics card has to compile
+ 
+  if(k<1.5){ vec2 w=q+vec2(n2(q*vec2(1.1,.8))*.55,0.); float f=1.-smoothstep(.035,.10,px), s=n2(vec2(w.x*24.,w.y*1.9)), t=n2(vec2(w.x*10.+7.,w.y*1.2)), l=n2(vec2(w.x*3.4,w.y*1.1+3.)); return vec3((s*.45+t*.55)*.045*f,.66+.30*mix(.5,s*.5+t*.5,f)+.22*l,0.); }
+  if(k<2.5){ vec2 s=s0; float f=1.-smoothstep(.06,.16,px); return vec3(s.x*.05*f,mix(1.,1.08-.42*s.y,f),.55); }
   if(k<3.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.3); return vec3(0.,.96+.13*(a-.5)+.03*(n2(q*22.)-.5)*f,.95); }
   if(k<4.5){ float f=1.-smoothstep(.03,.09,px), b=n2(vec2(q.x*2.,q.y*34.)), a=n2(q*1.1); return vec3(0.,.97+.10*(a-.5)+.07*(b-.5)*f,.85); }
-  if(k<5.5){ vec2 s=scale(q*vec2(cell*.8,1.9),1.25); float f=1.-smoothstep(.07,.18,px), v=.5+.5*sin((q.y*1.9+abs(fract(q.x*cell*.8)-.5)*1.4)*26.); return vec3(s.x*.05*f,mix(1.,1.08-.40*s.y+.05*v,f),.2); }
-  if(k<6.5){ float a=n2(q*2.3), b=n2(q*5.5+9.); return vec3(b*.03,1.-.30*smoothstep(.56,.64,a)+.22*smoothstep(.70,.76,b),1.); }
+  if(k<5.5){ vec2 s=s0; float f=1.-smoothstep(.07,.18,px), v=.5+.5*sin((q.y*1.9+abs(fract(q.x*cell*.8)-.5)*1.4)*26.); return vec3(s.x*.05*f,mix(1.,1.08-.40*s.y+.05*v,f),.2); }
+  if(k<6.5){ float a=n2(q*2.3), b=n2(q*5.5+9.), f=1.-smoothstep(.03,.09,px); vec2 g=s0; return vec3(b*.02+g.x*.016*f,(1.-.30*smoothstep(.56,.64,a)+.22*smoothstep(.70,.76,b))*(1.-.16*g.y*f),1.); }
   float s=n2(vec2(q.x*13.,q.y*4.)), t=n2(q*3.); return vec3((s*.6+t*.4)*.06,.84+.30*(s*.6+t*.4),.05); }
 vec3 bump(vec3 n,float h){ vec3 sx=dFdx(vP), sy=dFdy(vP), r1=cross(sy,n), r2=cross(n,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); vec3 o=abs(det)*n-g; float m=dot(o,o); return m>1e-20?o*inversesqrt(m):n; }`;
+// One light, many materials. ro: how rough (0 a mirror, 1 chalk). met: how much of it is bare metal. coat: a layer of clear lacquer or wet over it. fuzz: hair that catches light at the edge.
 export const LIGHT = `
-vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){
- vec3 l=normalize(vec3(-.45,-.75,.8)); float d=dot(n,l), up=n.z*.5+.5, e=dot(n0,l);
- float b=smoothstep(-.05,.07,d-.01), b2=smoothstep(.0,.16,d-.58); vec3 sh=base*vec3(.32,.27,.46)+vec3(.012,.008,.035); sh+=base*rim*.55*max(-n.z,0.);
- vec3 c=mix(sh,base*(.88+.16*smoothstep(0.,.8,d)),b); c+=base*base*.42*exp(-pow((d-.01)/.13,2.)); c=mix(c,base*1.26+.045,b2*.7);
- vec3 r=reflect(-v,n); float s=max(dot(r,l),0.);
- if(metal>.5){ float h=r.z; float env=.20+.34*smoothstep(-.7,.0,h)+1.05*smoothstep(.02,.14,h)*(1.-smoothstep(.36,.58,h))+.55*smoothstep(.72,.92,h); c=base*env*(.62+.5*b)+smoothstep(.40,.62,pow(s,40.))*.9*mix(vec3(1.),base+.35,.4); }
- else c+=(smoothstep(.42,.60,pow(s,22.+30.*gloss))*(.10+.42*gloss)+pow(s,5.)*.07*gloss)*mix(vec3(1.),base+.35,.4);
- float f=pow(clamp(1.-dot(n0,v),0.,1.),2.6); c+=rim*smoothstep(.32,.62,f*(.55+.6*up))*.95; return c; }`;
+const vec3 KEY=vec3(-.3466,-.5777,.7390);
+// the hall as a polished thing sees it: dark floor, a bright band at the horizon, a big lamp above and a strip light to the side
+vec3 hall(vec3 r,float ro){ float w=.04+ro*.55, h=r.z; vec3 c=mix(vec3(.10,.08,.17),vec3(.40,.42,.56),smoothstep(-w,.25+w,h)); c+=vec3(.62,.60,.70)*smoothstep(.05-w,.12+w*.4,h)*(1.-smoothstep(.30-w*.3,.42+w,h)); float a=dot(normalize(r.xy+vec2(1e-4)),vec2(.88,-.47)); c+=vec3(.85,.88,1.)*smoothstep(.90-w*.5,.95+w*.12,a)*smoothstep(-.35,.1,h)*(1.-ro*.75); c+=vec3(1.5,1.42,1.3)*smoothstep(.955-w*.65,.985+w*.02,dot(r,KEY))*(1.-ro*.7); return c; }
+vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuzz){
+ float d=dot(n,KEY), nv=clamp(dot(n,v),0.,1.), nv0=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, b=mix(smoothstep(-.10,.20,d),smoothstep(-.45,.65,d),max(fuzz,ro*.35));
+ vec3 sh=base*mix(vec3(.24,.20,.36),vec3(.34,.32,.44),up)+base*rim*.45*max(-n.z,0.), c=mix(sh,base*(.80+.30*max(d,0.)),b);
+ vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=2./max(ro*ro*ro*ro,.0006), hot=min(pow(nh,g)*(g+8.)*.012,2.6)*b, F=.04+.55*pow(1.-nv,5.)*(1.-ro);
+ vec3 E=hall(r,ro); c=mix(c+E*F*(1.-fuzz)+vec3(hot)*(1.-fuzz)*.55, base*E*(.75+.55*b)*1.25+(base*.6+.4)*hot*.9, met);
+ if(coat>0.){ vec3 rc=reflect(-v,n0); c=c*(1.-.10*coat)+hall(rc,.06)*(.035+.60*pow(1.-nv0,4.))*coat; }
+ c+=base*fuzz*pow(1.-nv0,2.5)*(.35+.5*up);
+ float f=pow(1.-nv0,2.8); c+=rim*smoothstep(.34,.72,f*(.5+.6*up))*.62; return c; }
+vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
 const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
 ${DETAIL} ${LIGHT}
 void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=-n0; float K=floor(vD.x+.5); vec3 t=vec3(0.,1.,metal>.5?.8:.3), B=base;
@@ -54,16 +61,23 @@ attribute vec4 color,_det; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; void ma
 const FM = `precision highp float; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin;
 ${DETAIL} ${LIGHT}
 // the hide laid on from three sides at rest, so it runs unbroken over every joint; w says whether it runs down the body or along it
-vec3 wrap(float K,vec3 p,vec3 n,float w){ vec3 a=pow(abs(n),vec3(5.)); a/=a.x+a.y+a.z; vec3 o=vec3(0.); float s=0.; vec2 qx=p.yz, qy=w>.5?p.zx:p.xz, qz=p.yx; if(a.x>.12){ o+=hide(K,qx,3.)*a.x; s+=a.x; } if(a.y>.12){ o+=hide(K,qy,3.)*a.y; s+=a.y; } if(a.z>.12){ o+=hide(K,qz,3.)*a.z; s+=a.z; } return o/s; }
+vec3 wrap(float K,vec3 p,vec3 n,float w){ vec3 a=pow(abs(n),vec3(5.)); a/=a.x+a.y+a.z; vec3 o=vec3(0.); float s=0.; for(int i=0;i<3;i++){ float m=i==0?a.x:i==1?a.y:a.z; if(m>.12){ o+=hide(K,i==0?p.yz:i==1?(w>.5?p.zx:p.xz):p.yx,3.)*m; s+=m; } } return o/s; }
 void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=clamp(1.-k.x-k.y-k.z-k.w,0.,1.), top=max(max(max(k.x,k.y),max(k.z,k.w)),dk); vec3 rn=abs(normalize(vR)); vec2 q=rn.x>max(rn.y,rn.z)?vL.yz:rn.y>rn.z?vL.xz:vL.yx;
- vec3 t, B; float metal=0., g=0.;
+ vec3 t, B; float g=0., ao=vD.x, ed=(.5-vD.z)*2., ro=.6, met=0., coat=0., fuzz=0., K=skin, nv=clamp(dot(n0,v),0.,1.); vec3 R=normalize(vR), hd=vec3(0.,1.,.3); bool gl=k.w>=top, st=!gl&&k.z>=top, ac=!gl&&!st&&k.y>=top, mn=!gl&&!st&&!ac&&k.x>=top; if(mn||K==5.&&!gl&&!st&&vD.w<.5||ac&&K==7.) hd=wrap(K,vL,R,mn?vD.w:0.); float px=max(length(dFdx(vL)),length(dFdy(vL))), near=1.-smoothstep(.02,.07,px);
  if(k.w>=top){ B=cA; t=vec3(0.,1.,.3); g=2.6; }
- else if(k.z>=top){ B=cS; if(vD.y>.004){ B=mix(vec3(dot(B,vec3(.3,.6,.1)))*vec3(1.10,1.0,.86),B,.30); if(vD.w>.5){ t=vec3(0.,1.,.9); B*=mix(.34,1.22,smoothstep(.0,.62,vD.y)); } else { float u=vD.y, w=u*u*.35+u*.65, e=abs(fract(w*15.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*15.)); t=vec3(smoothstep(.0,.3,e)*.03*f*(1.-u),1.-.26*(1.-smoothstep(.02,.20,e))*f*(1.-u*.8),.7); B=mix(B*.5,min(B*1.25+.06,vec3(1.)),smoothstep(.0,.9,u)); } } else { metal=1.; t=vec3(0.,1.,.8); } }
- else if(k.y>=top){ B=cA; t=vec3(0.,.94+.12*n2(vec2(q.x*2.,q.y*26.)),.75); }
- else if(k.x>=top){ B=cM; t=wrap(skin,vL,normalize(vR),vD.w); B=mix(B,B*vec3(1.12,1.02,.86)+.02,smoothstep(.2,.9,n0.x)*.35); }
- else { B=cD; float s=n2(vec2(q.x*7.,q.y*1.6)); t=vec3(s*.02,.88+.24*s,.45); }
- vec3 n=t.x!=0.?bump(n0,t.x):n0; float ao=vD.x, ed=(vD.z-.5)*2.; vec3 c=lit(B*t.y*(1.+.35*max(-ed,0.)),n0,n,v,t.z,metal);
- c*=mix(vec3(.30,.22,.34),vec3(1.),smoothstep(.0,.85,ao)); c*=1.-.45*smoothstep(.15,.7,ed); c+=B*g;
+ else if(k.z>=top){ B=cS; if(vD.y>.004){ B=mix(vec3(dot(B,vec3(.3,.6,.1)))*vec3(1.10,1.0,.86),B,.30); if(vD.w>.5){ t=vec3(0.,1.,.9); B*=mix(.34,1.22,smoothstep(.0,.62,vD.y)); ro=.22; coat=.5; } else { float u=vD.y, w=u*u*.35+u*.65, e=abs(fract(w*15.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*15.)); float s=n2(vec2(q.x*14.,u*9.)); t=vec3(smoothstep(.0,.3,e)*.03*f*(1.-u)+s*.012*near,1.-.30*(1.-smoothstep(.02,.20,e))*f*(1.-u*.8)-.16*s*(1.-u),.7); B=mix(B*.42,min(B*1.25+.06,vec3(1.)),smoothstep(.0,.9,u)); ro=mix(.62,.30,u); } } else { float s=n2(vec2(q.x*3.,q.y*46.)); t=vec3(s*.006*near,.92+.14*s,.8); met=1.; ro=.24+.14*n2(q*3.); } }
+ else if(k.y>=top){ B=cA; if(K==1.||K==4.){ float s=n2(q*5.); met=1.; ro=.20+.16*s; t=vec3(0.,.90+.16*s,1.); B=min(B*1.12+.03,vec3(1.)); } else if(K==3.){ t=vec3(0.,1.,.9); ro=.28; coat=.8; } else if(K==5.||K==7.){ t=hd; ro=.8; fuzz=.5; } else { float s=n2(vec2(q.x*3.,q.y*22.)); t=vec3(s*.012*near,.90+.18*s,.6); ro=.42; coat=K==6.?.7:.15; } }
+ else if(k.x>=top){ B=cM; t=hd; B=mix(B,B*vec3(1.12,1.02,.86)+.02,smoothstep(.2,.9,n0.x)*.35);
+  if(K==1.){ float bu=smoothstep(.04,.46,dk); B=mix(B,cD*1.05+B*.035,bu); ro=.85; fuzz=.55-.35*bu; } else if(K==2.){ ro=.34; coat=.25; } else if(K==3.){ B*=mix(vec3(1.),.62+.62*cos(6.2832*(nv*.9+vec3(.02,.30,.62))),.30); met=.35; ro=.30; coat=1.; } else if(K==4.){ met=.55; ro=.30; coat=.55; } else if(K==5.){ ro=.62; fuzz=.35; } else if(K==6.){ ro=.36; coat=.9; } else { ro=.9; fuzz=.8; } }
+ else { B=cD;
+  if(vD.w>.5){ vec3 T=dFdx(vD.y)*dFdx(vL)+dFdy(vD.y)*dFdy(vL); T=normalize(T+vec3(1e-6)); float a=dot(vL,normalize(cross(T,R)+vec3(1e-6))), s=n2(vec2(a*22.,vD.y*2.5)), w=n2(vec2(a*8.+3.,vD.y*1.4)); t=vec3((s*.5+w*.5)*.05*near,.55+.75*mix(.5,s*.5+w*.5,near)+.35*vD.y,.2); ro=.50; fuzz=.30; }
+  else if(K==4.||vD.y>.5){ float s=n2(q*1.3); t=vec3(0.,.94+.12*s,.8); met=.75; ro=.30+.12*s; B=B*1.35+.03; }
+  else if(K==3.){ t=vec3(0.,1.,.9); ro=.32; coat=.7; }
+  else if(K==5.){ t=hd; ro=.55; fuzz=.2; }
+  else { float s=n2(q*2.2), w=n2(q*9.), h=n2(q*24.); t=vec3((h*.004+w*.009)*near,.80+.20*s-.10*(1.-w)*near-.08*(1.-h)*near,.45); ro=.46+.16*s; coat=K==6.?.6:0.; } }
+ vec3 n=t.x!=0.?bump(n0,t.x):n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
+ vec3 c=mat(B*t.y*(1.+.30*max(ed,0.)),n0,n,v,ro,met,coat,fuzz);
+ c*=mix(vec3(.26,.19,.32),vec3(1.),smoothstep(.0,.85,ao)); c*=1.-.55*smoothstep(.10,.65,-ed); c+=B*g;
  c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
 export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
@@ -108,6 +122,7 @@ const POSE = {
   hw: P(-.36, -1.15, -.9, 6.7, [-2.9, -2.6, 9.9], [3.5, .8, 7.4]), h: P(.72, 1.05, 2.4, 5.5, [7.2, .3, 4.9], [-.6, 2.4, 6.6], -.35),
   charge: P(1.12, 0, 2.2, 4.9, [-.8, -2.6, 5.4], [-.8, 2.6, 5.4], -.5), spread: P(-.15, 0, 0, 7, [.6, -4.4, 9.2], [.6, 4.4, 9.2], -.2), sweep: P(.35, .2, 1.1, 6.7, [5.2, -2.8, 7.8], [5.2, 2.8, 8.2]), grip: P(-.04, -.62, .3, 6.5, [.4, -2.7, 4.6], [6.4, .9, 9.0], .06), raise: P(-.4, 0, -.4, 7.2, [1.2, -1.1, 12], [1.2, 1.1, 12], -.35), slam: P(.85, 0, 1.8, 4.7, [4.4, -.8, 2.2], [4.4, .8, 2.2], .2), claw: P(.42, 0, 1.2, 6.2, [5.6, -1.6, 7.9], [5.6, 1.6, 6.4], -.2), crouch: P(.62, .3, .6, 5.1, [2.2, -2, 4.4], [2.4, 1.9, 4.6], -.35),
 };
+const REST = { bull: P(.16, .30, .2, 6.35, [2.7, -3.0, 5.0], [3.9, 2.7, 5.2], .04) };      // who stands their own way
 const KEY = { l1: [['l1w', 3], ['l1', 9], ['idle', 99]], l2: [['l2w', 3], ['l2', 9], ['idle', 99]], l3: [['l3w', 6], ['l3', 18], ['idle', 99]], h: [['hw', 16], ['h', 30], ['idle', 99]] };
 const SPK = { vorhelm: [['grip', 60], ['sweep', 74], ['idle', 99]], cinderhorn: [['crouch', 14], ['charge', 46], ['idle', 99]], galewing: [['spread', 14], ['sweep', 40], ['idle', 99]], palisade: [['raise', 22], ['slam', 44], ['idle', 99]], tidecoil: [['spread', 14], ['claw', 48], ['idle', 99]], stingshade: [['crouch', 22], ['idle', 99]], duskmoth: [['raise', 12], ['spread', 34], ['idle', 99]], hollowking: [['raise', 26], ['spread', 98], ['idle', 200]], zephyrax: [['spread', 22], ['claw', 38], ['spread', 60], ['idle', 99]], longwei: [['raise', 18], ['claw', 62], ['idle', 99]], riverjaw: [['raise', 22], ['slam', 48], ['idle', 99]], emberskink: [['crouch', 13], ['claw', 52], ['idle', 99]], orchid: [['crouch', 9], ['l1', 16], ['l2', 23], ['l3', 30], ['l1', 40], ['idle', 99]], kabuto: [['crouch', 15], ['charge', 34], ['l3', 56], ['idle', 99]] };
 
@@ -134,7 +149,7 @@ const SPINE = {
 const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15, r0: .95, r1: .8, r2: 1.1, tor: { w: 2.4, d: 1.8, h: 3 } } };
 export class Avatar {
   constructor(look, colors, metal, size = 1) {
-    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.pose = [...POSE.idle]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
+    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.rest = REST[look] || POSE.idle; this.pose = [...this.rest]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
   }
   add(p, g, m, ...x) { const o = put(new THREE.Mesh(g, m), ...x), e = new THREE.Mesh(g, this.k.ink); o.add(e); p.add(o); return o; }
   arm(side, o = {}) {
@@ -318,10 +333,10 @@ export class Avatar {
   }
   // which pose a fighter's state calls for right now
   target(f) {
-    const s = f.st, mv = f.M?.[s], pose = mv?.pose, an = this.an = mv ? animOf(f, mv) : null; if (an) return [an.pose || POSE.idle, an.pose ? an.k : 15]; if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : POSE.idle, 24]; if (pose || s === 'sp') { const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose], B = BASE[pose], at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f; for (const [n, t] of K) if (at <= t) return [POSE[n], n === 'idle' ? 16 : 40]; } if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13]; if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26]; if (s === 'blocked') return [POSE.guard, 30]; return [POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || POSE.idle, s === 'hurt' ? 38 : s === 'ko' ? 9 : 20];
+    const s = f.st, mv = f.M?.[s], pose = mv?.pose, an = this.an = mv ? animOf(f, mv) : null; if (an) return [an.pose || this.rest, an.pose ? an.k : 15]; if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : this.rest, 24]; if (pose || s === 'sp') { const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose], B = BASE[pose], at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f; for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40]; } if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13]; if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26]; if (s === 'blocked') return [POSE.guard, 30]; return [POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest, s === 'hurt' ? 38 : s === 'ko' ? 9 : 20];
   }
   update(dt, f, eye) {
-    this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || POSE.idle, 10]), a = 1 - Math.exp(-k * dt), br = Math.sin(t * 2.6); for (let i = 0; i < 11; i++) p[i] += (T[i] - p[i]) * a; this.k.eye.value.copy(eye); this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
+    this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), a = 1 - Math.exp(-k * dt), br = Math.sin(t * 2.6); for (let i = 0; i < 11; i++) p[i] += (T[i] - p[i]) * a; this.k.eye.value.copy(eye); this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
     // the whole body goes with the move: a turn, a leap, a dip of the horns, a lash of the tail
     const mx = this.an?.x, mu = this.an?.u || 0, up = Math.sin(mu * Math.PI); this.hop = (this.hop || 0) + ((mx?.hop || 0) * up - (this.hop || 0)) * (1 - Math.exp(-dt * 30)); this.lash = (this.lash || 0) + ((mx?.lash ? up : 0) - (this.lash || 0)) * (1 - Math.exp(-dt * 18)); const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0; this.body.rotation.z = spin; this.body.rotation.y = (mx?.dip || 0) * up; this.body.position.z = this.hop;
     this.body.scale.setScalar(this.size); const c = this.chest; c.position.set(f && f.D ? Math.min(p[2], f.D * .32) : p[2], 0, p[3] + br * .12); c.rotation.set(0, p[0], p[1], 'ZYX'); this.head.rotation.set(Math.sin(t * 1.3) * .03, p[10] - p[0] * .55 + br * .02, -p[1] * .75); c.updateMatrix();
@@ -351,7 +366,7 @@ export class Avatar {
     this.aim(A.up, S, el, a3, st); A.hand.position.copy(S).addScaledVector(dir, d); this.aim(A.fo, el, A.hand.position, a3, st); const z = m4.elements; dir.subVectors(A.hand.position, el).normalize(); a2.set(0, 0, 1); a2.addScaledVector(dir, -a2.dot(dir)); if (a2.lengthSq() < .02) a2.set(-1, 0, 0); a2.normalize(); a1.crossVectors(a2, dir); m4.makeBasis(dir, a1, a2); A.hand.quaternion.setFromRotationMatrix(m4);
   }
   aim(g, a, b, pole, st) { const z = new V3().subVectors(b, a).normalize(), x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(), y = new V3().crossVectors(z, x); m4.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(m4); g.position.copy(a); g.scale.set(1, 1, st); }
-  pose_(n) { this.show = POSE[n] || POSE.idle; }
+  pose_(n) { this.show = n === 'idle' ? this.rest : POSE[n] || this.rest; }
   dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }
 export { put };

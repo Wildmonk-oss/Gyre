@@ -30,14 +30,19 @@ def spline(P, n):
 
 class Geo:
     """A piece: points, faces, u (0 to 1 along it, for horn ridges), a colour name and the joint or region it belongs to."""
-    def __init__(s, v, f, u=None, col='main', on='body'): s.v = np.asarray(v, float); s.f = f; s.u = np.zeros(len(s.v)) if u is None else np.asarray(u, float); s.col = col; s.on = on; s.horn = s.claw = False
+    def __init__(s, v, f, u=None, col='main', on='body'): s.v = np.asarray(v, float); s.f = f; s.u = np.zeros(len(s.v)) if u is None else np.asarray(u, float); s.col = col; s.on = on; s.horn = s.claw = s.hair = s.iron = False
     def set(s, col=None, on=None): s.col = col or s.col; s.on = on or s.on; return s
     def ridged(s): s.horn = True; return s                                  # steel + ridged = real horn: rings and a darker root
-    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw = s.horn, s.claw; return g
+    def tress(s): s.hair = True; return s                                   # dark + tress = a lock of hair: strands from root (u 0) to tip
+    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw, g.hair, g.iron = s.horn, s.claw, s.hair, s.iron; return g
     def move(s, d=(0, 0, 0), R=None, k=1): s.v = (s.v * k) @ (np.eye(3) if R is None else R).T + np.asarray(d, float); return s
     def to(s, frame): s.v = frame(s.v); return s                            # from a limb's own space into the body's
     def grow(s, k, about): s.v = (s.v - about) * k + about; return s         # bigger or smaller about a point
     def flip(s): g = s.copy(); g.v[:, 1] *= -1; g.f = [q[::-1] for q in g.f]; g.on = SWAP(g.on); return g
+def forged(gs):
+    """Dark parts that are blackened steel, not leather."""
+    for g in gs: g.iron = g.col == 'dark'
+    return gs
 def SWAP(n): return n[:-1] + 'R' if n.endswith('L') else n
 def pair(gs):
     """Those made for the left, and their mirror images."""
@@ -201,7 +206,7 @@ class Fighter:
             ob = to_mesh([g]); bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ob.data); bm.free()
             if sub: bake(ob, ('SUBSURF', dict(levels=sub, render_levels=sub)))
             if thin < 1 and not g.horn and len(g.f) > 150: bake(ob, ('DECIMATE', dict(ratio=thin, use_collapse_triangulate=True)))
-            v, N, t = arrays(ob.data); bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn else u * 0, k=np.full(len(v), .5), z=np.full(len(v), float(g.claw)), w=s.bind(v, g.on), soft=False))
+            v, N, t = arrays(ob.data); bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on), soft=False))
         return s
     def write(s, path):
         o = s.out; b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())

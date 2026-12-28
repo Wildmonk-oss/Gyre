@@ -1,5 +1,4 @@
-// What a run puts on the fighter. The same list that decides what is bolted to the top (spec.look.up, see run.js) decides what its fighter wears, so every
-// part shows twice: once on the blade, once on whoever stands on it. Two layers: a piece of its own for each part, and armour that grows with how many there
+// What a run puts on the fighter. The list of parts (spec.look.up, see run.js) decides what the fighter wears, so every part shows on whoever stands on the blade. Two layers: a piece of its own for each part, and armour that grows with how many there
 // are, cut in the style of the blade (slabs on tanks, sails on quick ones, claws in between). Looks only: the rules in fight.js never read any of this.
 // Everything is baked into one mesh per limb and colour, using the shader the fighters already have, so there is nothing new to compile in a battle.
 import * as THREE from 'three';
