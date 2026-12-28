@@ -13,19 +13,19 @@ export const METALS = {
   abs:      { name: 'ABS plastic',    rho: 1050,  E: 2.2, nu: .37, sy: 45,   mu: .35, k: 0.18, cp: 1400, Tm: 378, Kc: 2.5, C: 0.03, color: 0x3b4048, rough: .42, plastic: true },
   magnesium:{ sig: 8, name: 'Magnesium AZ91', rho: 1810,  E: 45,  nu: .35, sy: 160,  mu: .36, k: 72, cp: 1050, Tm: 743, Kc: 12, C: 0.013, color: 0xb9bdc0, rough: .56 },
   aluminium:{ al: true, sig: 25, name: 'Aluminium 7075', rho: 2810,  E: 72,  nu: .33, sy: 503,  mu: .42, k: 130, cp: 960, Tm: 750, Kc: 26, C: 0.01, color: 0xd6d9de, rough: .36 },
-  titanium: { sig: .6, name: 'Titanium 6-4',   rho: 4430,  E: 114, nu: .34, sy: 880,  mu: .40, k: 6.7, cp: 526, Tm: 1877, Kc: 70, C: 0.028, color: 0x8f8a94, rough: .44 },
+  titanium: { sig: .6, name: 'Titanium 6-4',   rho: 4430,  E: 114, nu: .34, sy: 880,  mu: .40, k: 6.7, cp: 526, Tm: 1877, Kc: 70, C: 0.028, color: 0xa08bb0, rough: .44 },
   zinc:     { sig: 16, name: 'Zinc (Zamak 3)', rho: 6600,  E: 86,  nu: .27, sy: 221,  mu: .26, k: 113, cp: 419, Tm: 654, Kc: 12, C: 0.05, color: 0xb4bbc6, rough: .42 },
-  steel:    { sig: 4, iron: 1, name: 'Steel 4140',     rho: 7850,  E: 205, nu: .29, sy: 655,  mu: .24, k: 42.6, cp: 473, Tm: 1689, Kc: 60, C: 0.012, color: 0x9fa6ae, rough: .30 },
+  steel:    { sig: 4, iron: 1, name: 'Steel 4140',     rho: 7850,  E: 205, nu: .29, sy: 655,  mu: .24, k: 42.6, cp: 473, Tm: 1689, Kc: 60, C: 0.012, color: 0x8fa3b8, rough: .30 },
   brass:    { sig: 16, name: 'Brass C360',     rho: 8500,  E: 97,  nu: .34, sy: 310,  mu: .24, k: 115, cp: 380, Tm: 1158, Kc: 40, C: 0.009, color: 0xd9a441, rough: .34 },
   copper:   { sig: 58, name: 'Copper',         rho: 8960,  E: 117, nu: .34, sy: 200,  mu: .38, k: 390, cp: 385, Tm: 1356, Kc: 100, C: 0.025, color: 0xd98a62, rough: .36 },
-  lead:     { sig: 4.8, name: 'Lead',           rho: 11340, E: 16,  nu: .44, sy: 12,   mu: .55, k: 35, cp: 129, Tm: 600, Kc: 30, C: 0.1, color: 0x5d6168, rough: .70 },
-  carbide:  { sig: 5, iron: .08, name: 'Tungsten carbide', rho: 14900, E: 630, nu: .22, sy: 4000, mu: .20, k: 100, cp: 210, Tm: 1700, Kc: 11, C: 0, color: 0x565a61, rough: .38 },   // WC-6Co. sy is compressive; brittle fracture is not modelled
-  tungsten: { sig: 18, name: 'Tungsten alloy', rho: 17600, E: 340, nu: .28, sy: 600,  mu: .22, k: 110, cp: 150, Tm: 1720, Kc: 60, C: 0.016, color: 0x7a7c80, rough: .46 },
-  uranium:  { name: 'Depleted uranium', rho: 18530, E: 200, nu: .22, sy: 850, mu: .35, k: 27, cp: 117, Tm: 1400, Kc: 40, C: 0.007, color: 0x6a6b60, rough: .58 },   // U-0.75Ti, aged. rho and sy: Koger & Hemperly, Oak Ridge Y-12
+  lead:     { sig: 4.8, name: 'Lead',           rho: 11340, E: 16,  nu: .44, sy: 12,   mu: .55, k: 35, cp: 129, Tm: 600, Kc: 30, C: 0.1, color: 0x565c72, rough: .70 },
+  carbide:  { sig: 5, iron: .08, name: 'Tungsten carbide', rho: 14900, E: 630, nu: .22, sy: 4000, mu: .20, k: 100, cp: 210, Tm: 1700, Kc: 11, C: 0, color: 0x4a5a56, rough: .38 },   // WC-6Co. sy is compressive; brittle fracture is not modelled
+  tungsten: { sig: 18, name: 'Tungsten alloy', rho: 17600, E: 340, nu: .28, sy: 600,  mu: .22, k: 110, cp: 150, Tm: 1720, Kc: 60, C: 0.016, color: 0x5f6f68, rough: .46 },
+  uranium:  { name: 'Depleted uranium', rho: 18530, E: 200, nu: .22, sy: 850, mu: .35, k: 27, cp: 117, Tm: 1400, Kc: 40, C: 0.007, color: 0x7d9440, rough: .58 },   // U-0.75Ti, aged. rho and sy: Koger & Hemperly, Oak Ridge Y-12
   gold:     { sig: 45, name: 'Gold',           rho: 19300, E: 78,  nu: .44, sy: 100,  mu: .42, k: 318, cp: 129, Tm: 1337, Kc: 60, C: 0.02, color: 0xf2b73c, rough: .22 },
-  osmium:   { sig: 11, name: 'Osmium',         rho: 22590, E: 550, nu: .25, sy: 1300, mu: .22, k: 88, cp: 130, Tm: 3306, Kc: 8, C: 0, color: 0x8b9bb0, rough: .30 },
+  osmium:   { sig: 11, name: 'Osmium',         rho: 22590, E: 550, nu: .25, sy: 1300, mu: .22, k: 88, cp: 130, Tm: 3306, Kc: 8, C: 0, color: 0x6f95c8, rough: .30 },
   // --- stranger stuff. ft = breaking strength in bending, MPa. `brittle` ones have no give: a crack that starts runs right through and the blade is gone.
-  zirconium:{ sig: 2.4, name: 'Zirconium',      rho: 6520,  E: 94,  nu: .34, sy: 380,  mu: .40, k: 22, cp: 285, Tm: 2128, Kc: 60, C: 0.02, color: 0xa39f97, rough: .36 },
+  zirconium:{ sig: 2.4, name: 'Zirconium',      rho: 6520,  E: 94,  nu: .34, sy: 380,  mu: .40, k: 22, cp: 285, Tm: 2128, Kc: 60, C: 0.02, color: 0xb8a878, rough: .36 },
   ferro:    { name: 'Ferrocerium',    rho: 6700,  E: 60,  nu: .27, sy: 260,  mu: .42, k: 13, cp: 210, Tm: 1050, Kc: 7, C: 0, color: 0x6b6a6e, rough: .62 },
   rust:     { sig: 5, iron: .9, name: 'Rusty iron',     rho: 7200,  E: 120, nu: .26, sy: 240,  mu: .48, k: 50, cp: 460, Tm: 1430, Kc: 20, C: 0.02, color: 0x8a4a2a, rough: .88, oxide: true },
   glass:    { pcs: 6, name: 'Glass',          rho: 2500,  E: 72,  nu: .22, sy: 3600, mu: .42, k: 1.0, cp: 840, Tm: 1000, Kc: 0.75, ft: 55, C: 0, color: 0xbfe3dc, rough: .06, brittle: true, clear: .42, solid: true },
@@ -40,15 +40,15 @@ export const METALS = {
   silver:   { name: 'Silver',         rho: 10490, E: 83,  nu: .37, sy: 60,   mu: .36, k: 429, cp: 235, Tm: 1235, Kc: 90, C: 0.02, sig: 62, color: 0xeceae4, rough: .16 },
   platinum: { name: 'Platinum',       rho: 21450, E: 168, nu: .38, sy: 90,   mu: .36, k: 72, cp: 133, Tm: 2041, Kc: 100, C: 0.02, sig: 9, color: 0xd9d6cf, rough: .2 },
   nickel:   { name: 'Nickel',         rho: 8900,  E: 200, nu: .31, sy: 180,  mu: .42, k: 91, cp: 444, Tm: 1728, Kc: 100, C: 0.015, sig: 14, iron: .35, color: 0xb9b3a4, rough: .26 },
-  castiron: { name: 'Cast iron',      rho: 7200,  E: 110, nu: .26, sy: 260,  mu: .40, k: 50, cp: 490, Tm: 1470, Kc: 18, C: 0.02, sig: 1.5, iron: 1, color: 0x4e5054, rough: .7 },
+  castiron: { name: 'Cast iron',      rho: 7200,  E: 110, nu: .26, sy: 260,  mu: .40, k: 50, cp: 490, Tm: 1470, Kc: 18, C: 0.02, sig: 1.5, iron: 1, color: 0x57494a, rough: .7 },
   tin:      { name: 'Tin',            rho: 7290,  E: 50,  nu: .36, sy: 14,   mu: .38, k: 67, cp: 228, Tm: 505, Kc: 30, C: 0.03, sig: 9, color: 0xd7d8d6, rough: .3 },
   bell:     { name: 'Bell bronze',    rho: 8600,  E: 100, nu: .34, sy: 190,  mu: .30, k: 50, cp: 380, Tm: 1150, Kc: 16, C: 0.015, sig: 4, color: 0xb98a45, rough: .24 },
   bismuth:  { name: 'Bismuth',        rho: 9780,  E: 32,  nu: .33, sy: 40,   mu: .35, k: 8, cp: 122, Tm: 545, Kc: 1.1, ft: 28, C: 0.02, sig: .8, color: 0xb79ad0, rough: .3, brittle: true, pcs: 5, irid: true },
   // --- metals with a trick
-  magnet:   { name: 'Neodymium magnet', rho: 7500, E: 160, nu: .24, sy: 900, mu: .40, k: 9, cp: 440, Tm: 1400, Kc: 4, ft: 270, C: 0, sig: .7, Br: 1.2, color: 0xc9ccd1, rough: .2, brittle: true, pcs: 4 },
-  gallium:  { name: 'Gallium',        rho: 5910,  E: 10,  nu: .47, sy: 15,   mu: .30, k: 40, cp: 370, Tm: 303, Kc: 20, C: 0.02, sig: 7, color: 0xc3ccd6, rough: .14 },
-  nitinol:  { name: 'Memory metal',   rho: 6450,  E: 60,  nu: .33, sy: 520,  mu: .38, k: 18, cp: 500, Tm: 1583, Kc: 40, C: 0.01, sig: 1.2, heal: .92, color: 0x8f959c, rough: .34 },
-  glassy:   { name: 'Metallic glass', rho: 6100,  E: 96,  nu: .36, sy: 1900, mu: .30, k: 6, cp: 420, Tm: 937, Kc: 55, C: 0, sig: .5, color: 0xaeb2b4, rough: .07 },
+  magnet:   { name: 'Neodymium magnet', rho: 7500, E: 160, nu: .24, sy: 900, mu: .40, k: 9, cp: 440, Tm: 1400, Kc: 4, ft: 270, C: 0, sig: .7, Br: 1.2, color: 0xd4cabc, rough: .2, brittle: true, pcs: 4 },
+  gallium:  { name: 'Gallium',        rho: 5910,  E: 10,  nu: .47, sy: 15,   mu: .30, k: 40, cp: 370, Tm: 303, Kc: 20, C: 0.02, sig: 7, color: 0xb8d4ea, rough: .14 },
+  nitinol:  { name: 'Memory metal',   rho: 6450,  E: 60,  nu: .33, sy: 520,  mu: .38, k: 18, cp: 500, Tm: 1583, Kc: 40, C: 0.01, sig: 1.2, heal: .92, color: 0x6fa8a6, rough: .34 },
+  glassy:   { name: 'Metallic glass', rho: 6100,  E: 96,  nu: .36, sy: 1900, mu: .30, k: 6, cp: 420, Tm: 937, Kc: 55, C: 0, sig: .5, color: 0xb3a4d6, rough: .07 },
   // --- more solids
   tempered: { name: 'Tempered glass', rho: 2500,  E: 72,  nu: .22, sy: 3600, mu: .42, k: 1.0, cp: 840, Tm: 1000, Kc: 0.75, ft: 190, C: 0, color: 0xa9dccb, rough: .05, brittle: true, clear: .42, solid: true, dice: true, pcs: 2 },
   porcelain:{ name: 'Porcelain',      rho: 2400,  E: 70,  nu: .20, sy: 2600, mu: .35, k: 1.5, cp: 1070, Tm: 1900, Kc: 1.2, ft: 85, C: 0, color: 0xf4f6f8, rough: .12, brittle: true, solid: true, pcs: 5 },
@@ -64,6 +64,20 @@ export const METALS = {
   cork:     { name: 'Cork',           rho: 210,   E: 0.03, nu: .05, sy: 3,   mu: .55, k: 0.04, cp: 1900, Tm: 500, Kc: 2, C: 0.02, loss: .45, color: 0xc39a68, rough: .95, solid: true },
   carbonf:  { name: 'Carbon fibre',   rho: 1600,  E: 70,  nu: .25, sy: 600,  mu: .22, k: 5, cp: 900, Tm: 700, Kc: 32, C: 0, color: 0x24262a, rough: .22, solid: true },
   superball:{ name: 'Superball rubber', rho: 940, E: 0.012, nu: .49, sy: 40, mu: .95, k: 0.2, cp: 1900, Tm: 450, Kc: 20, C: 0, loss: 1.04, color: 0x39d353, rough: .5, solid: true, soft: true },
+  // --- colour in the metal itself
+  cobalt:   { name: 'Cobalt chrome',  rho: 8300,  E: 230, nu: .30, sy: 900,  mu: .28, k: 14, cp: 450, Tm: 1620, Kc: 60, C: 0.012, sig: 1.1, color: 0x4f78c4, rough: .22 },
+  chromium: { name: 'Chromium',       rho: 7190,  E: 279, nu: .21, sy: 360,  mu: .30, k: 94, cp: 449, Tm: 2180, Kc: 16, C: 0.01, sig: 7.9, color: 0xe6eef8, rough: .06 },
+  blued:    { name: 'Blued spring steel', rho: 7850, E: 206, nu: .29, sy: 1100, mu: .24, k: 46, cp: 475, Tm: 1690, Kc: 50, C: 0.01, sig: 4, iron: 1, color: 0x243f86, rough: .24 },
+  damascus: { name: 'Damascus steel', rho: 7800,  E: 203, nu: .29, sy: 820,  mu: .26, k: 40, cp: 475, Tm: 1690, Kc: 55, C: 0.012, sig: 3.6, iron: 1, color: 0x8b8f98, rough: .32 },
+  rosegold: { name: 'Rose gold',      rho: 14900, E: 95,  nu: .41, sy: 320,  mu: .36, k: 180, cp: 150, Tm: 1160, Kc: 55, C: 0.02, sig: 10, color: 0xee9a86, rough: .2 },
+  verdigris:{ name: 'Verdigris bronze', rho: 8700, E: 108, nu: .34, sy: 240, mu: .40, k: 60, cp: 380, Tm: 1200, Kc: 30, C: 0.015, sig: 6, color: 0x3fa58c, rough: .6 },
+  shakudo:  { name: 'Shakudo',        rho: 9300,  E: 118, nu: .34, sy: 260,  mu: .34, k: 210, cp: 370, Tm: 1330, Kc: 60, C: 0.02, sig: 18, color: 0x5a3a86, rough: .28 },
+  niobium:  { name: 'Anodised niobium', rho: 8570, E: 105, nu: .40, sy: 270, mu: .36, k: 54, cp: 265, Tm: 2750, Kc: 80, C: 0.02, sig: 6.7, color: 0xb04fd8, rough: .2 },
+  redbrass: { name: 'Oxblood bronze', rho: 8800,  E: 112, nu: .34, sy: 280,  mu: .30, k: 70, cp: 380, Tm: 1230, Kc: 35, C: 0.012, sig: 8, color: 0xa82f2c, rough: .3 },
+  tantalum: { name: 'Tantalum',       rho: 16650, E: 186, nu: .34, sy: 420,  mu: .34, k: 57, cp: 140, Tm: 3290, Kc: 90, C: 0.02, sig: 7.6, color: 0x53688f, rough: .3 },
+  ruby:     { pcs: 4, name: 'Synthetic ruby', rho: 3980, E: 400, nu: .27, sy: 5000, mu: .16, k: 35, cp: 760, Tm: 2310, Kc: 3.5, ft: 480, C: 0, color: 0xe0204e, rough: .05, brittle: true, clear: .55, solid: true },
+  jade:     { pcs: 3, name: 'Jade',   rho: 3000,  E: 130, nu: .25, sy: 1600, mu: .34, k: 6, cp: 800, Tm: 1500, Kc: 7, ft: 210, C: 0, color: 0x2f9e68, rough: .22, brittle: true, solid: true },
+  obsidian: { pcs: 6, name: 'Obsidian', rho: 2450, E: 70, nu: .22, sy: 3200, mu: .40, k: 1.3, cp: 840, Tm: 1200, Kc: 0.9, ft: 70, C: 0, color: 0x1a1426, rough: .05, brittle: true, solid: true },
   sorbo:    { name: 'Dead rubber',    rho: 1360,  E: 0.004, nu: .49, sy: 20, mu: .90, k: 0.2, cp: 1800, Tm: 450, Kc: 20, C: 0, loss: .12, color: 0x4b3a86, rough: .8, solid: true, soft: true },
 };
 export const RIMS = {
@@ -114,11 +128,14 @@ export const STYLES = {
   classic: { name: 'Classic', steps: 2 }, saw: { name: 'Saw', steps: 0 }, hook: { name: 'Hooks', steps: 1 }, spike: { name: 'Spikes', steps: 0 }, cusp: { name: 'Crescents', steps: 0 },
   gear: { name: 'Gear', steps: 0 }, shard: { name: 'Shards', steps: 0 }, flame: { name: 'Flames', steps: 1 }, twin: { name: 'Twin fang', steps: 0 }, petal: { name: 'Petals', steps: 0 },
   wing: { name: 'Wings', steps: 0 }, duo: { name: 'Big and small', steps: 0 }, wave: { name: 'Waves', steps: 0 }, bump: { name: 'Bumps', steps: 0 }, arrow: { name: 'Points', steps: 0 }, scythe: { name: 'Scythes', steps: 0 }, drake: { name: 'Dragon fangs', steps: 0 },
+  jag: { name: 'Broken edge', steps: 0 }, barb: { name: 'Barbs', steps: 0 }, cleaver: { name: 'Cleavers', steps: 0 }, antler: { name: 'Antlers', steps: 0 }, rip: { name: 'Chainsaw', steps: 0 }, rake3: { name: 'Three claws', steps: 0 }, bolt: { name: 'Lightning', steps: 0 },
 };
 const clip = (v, a, b) => v < a ? a : v > b ? b : v, saw3 = (u, P) => { for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const [x, y] = P[i - 1], [X, Y] = P[i]; return X - x < 1e-9 ? Y : y + (Y - y) * (u - x) / (X - x); } return P[P.length - 1][1]; };
 export const edgeOf = b => { const n = Math.max(1, Math.round(b.lobes)), S = STYLES[b.style] || STYLES.classic; return { crisp: b.crisp ?? 0.85, steps: Math.round(b.steps ?? (n > 8 ? Math.min(1, S.steps) : S.steps)), cut: b.cut ?? clip(0.16 + 0.1 * b.depth, 0.2, 0.45) }; };
 export function contour(b, spin) {
-  const R = new Float64Array(N), n = Math.max(1, Math.round(b.lobes)), st = b.style || 'classic', { crisp, steps, cut } = edgeOf(b), arc = TAU * b.R / n;
+  const R = new Float64Array(N), n = Math.max(1, Math.round(b.lobes)), st = b.style || 'classic', { crisp, steps, cut } = edgeOf(b), arc = TAU * b.R / n * (b.wild ? 1 - .45 * b.wild : 1);
+  // wild: no two lobes the same width or height. The weight is evened out again below, so the blade still runs true.
+  let W = null; if (b.wild) { let h = (Math.round(b.seed || 1) * 2654435761 + n * 40503) >>> 0; const q = () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296; W = { t: [], h: [] }; for (let k = 0; k < n; k++) { W.t.push((k + (k ? (q() - .5) * .8 * b.wild : 0)) / n); W.h.push(1 - q() * .75 * b.wild); } W.t.push(1); W.h[Math.floor(q() * n)] = 1; }
   // span = share of each lobe that rides at full radius. High span keeps the envelope round and leaves notches that bite.
   const sp0 = Math.min(0.9, b.span ?? 0), w = 1 - sp0, a = (0.5 + 0.44 * b.rake) * w, p = 0.75 + b.edge * 0.75, steep = Math.min(0.5, Math.max(0.42, b.depth * 0.3) / arc);      // steep: the shortest face a 73 degree draft allows
   const lead = Math.max(steep, (w - a) * (1 - crisp)), sp = 1 - a - lead;
@@ -127,7 +144,7 @@ export function contour(b, spin) {
   // shards: random straight cuts, repeated two to four times round the rim
   let P = null; if (st === 'shard') { let h = (Math.round(b.seed || 1) * 2654435761) >>> 0; const r = () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296; P = [[0, 0]]; const m = 3 + Math.floor(r() * 3); for (let i = 1; i <= m; i++) P.push([(i - 0.25 - r() * 0.5) / m * 0.94, i % 2 ? 0.65 + r() * 0.35 : 0.1 + r() * 0.6]); P[1 + 2 * Math.floor(r() * Math.ceil(m / 2 - 0.01)) % m][1] = 1; P.push([1, 0]); }
   for (let i = 0; i < N; i++) {
-    const th = i / N * n, k = Math.floor(th), u = th - k; let f = 1, r;
+    let th = i / N * n, k = Math.floor(th), u = th - k; if (W) { const q = i / N; k = n - 1; while (W.t[k] > q) k--; u = (q - W.t[k]) / (W.t[k + 1] - W.t[k]); } let f = 1, r;
     if (st === 'classic' || st === 'flame') {
       f = u < a ? dm.pow(u / a, p) : u < a + sp ? 1 : clip((1 - u) / lead, 0, 1); f = (f * f * (3 - 2 * f) * 0.45 + f * 0.55) * (1 - crisp) + f * crisp;
       if (st === 'flame') f *= 0.72 + 0.28 * Math.abs(dm.sin(Math.PI * (2.5 * u + 0.25)));
@@ -145,13 +162,21 @@ export function contour(b, spin) {
     else if (st === 'arrow') { const v = Math.abs(u - 0.5); f = v < 0.09 ? 1 - v / 0.09 * 0.3 : v > 0.46 ? 0.7 - (v - 0.46) / 0.04 * 0.6 : 0.7 - 0.08 * dm.sin(Math.PI * (v - 0.09) / 0.37); }
     else if (st === 'scythe') f = u < 1 - steep ? 0.12 + 0.88 * dm.pow(u / (1 - steep), 2.6) : 0.12 + 0.88 * (1 - u) / steep;
     else if (st === 'drake') { const t = 1 - steep; f = u < 0.4 ? 0.1 + 0.52 * dm.pow(u / 0.4, 1.7) : u < 0.4 + steep ? 0.62 - 0.34 * (u - 0.4) / steep : u < t ? 0.28 + 0.72 * dm.pow((u - 0.4 - steep) / (t - 0.4 - steep), 1.9) : (1 - u) / steep; }       // a barb, then a long fang
+    else if (st === 'jag') f = saw3(u, [[0, 0], [.1, .5], [.1 + steep, .26], [.33, .8], [.33 + steep, .46], [.66, 1], [.66 + steep, .38], [.84, .66], [.84 + steep, .3], [1, 0]]);
+    else if (st === 'barb') f = saw3(u, [[0, 0], [.2, .34], [.2 + steep, .14], [.46, .62], [.46 + steep, .34], [.9 - steep, 1], [.9, .2], [1, 0]]);
+    else if (st === 'cleaver') f = saw3(u, [[0, 0], [.08, .7], [.3, .94], [.33, .72], [.37, .74], [.4, .96], [.72, 1], [.72 + steep, .3], [.86, .44], [.86 + steep, .1], [1, 0]]);
+    else if (st === 'antler') f = saw3(u, [[0, 0], [.13, .56], [.13 + steep, .24], [.3, .4], [.48, 1], [.48 + steep, .42], [.64, .5], [.76, .84], [.76 + steep, .2], [1, 0]]);
+    else if (st === 'rip') f = k % 2 ? saw3(u, [[0, 0], [.5, .26], [.95 - steep, .62], [.95, .04], [1, 0]]) : saw3(u, [[0, 0], [.3, .2], [.78, 1], [.78 + steep, .3], [.9, .22], [1, 0]]);
+    else if (st === 'rake3') f = saw3(u, [[0, 0], [.2, .74], [.2 + steep, .3], [.42, .9], [.42 + steep, .36], [.64, 1], [.64 + steep, .16], [.84, 0], [1, 0]]);
+    else if (st === 'bolt') f = saw3(u, [[0, .08], [.24, .66], [.3, .34], [.55, .9], [.6, .56], [.8, 1], [.8 + steep, .12], [1, .08]]);
     else if (st === 'petal') f = Math.sqrt(dm.sin(Math.PI * u));
-    r = b.R - b.depth * (1 - f * tall(k));
+    r = b.R - b.depth * (1 - f * (W ? W.h[k] : tall(k)));
     // small secondary teeth along the crown: each rises gently, then drops off a sharp corner on its leading side
     if (steps > 0 && f > 0.98) { const v = clip((u - a) / sp, 0, 0.9999) * (steps + 1), q = v - Math.floor(v); r -= cut * (1 - q); }
     if (b.heavy && k === 0) r += b.heavy * dm.ip(dm.sin(Math.PI * u), 2); else if (b.heavy) r -= b.heavy * 0.25;
     R[spin > 0 ? i : (N - i) % N] = r * MM;
   }
+  if (W) for (let q = 0; q < 6; q++) { let x = 0, y = 0, s2 = 0, m = 0; for (let i = 0; i < N; i++) { const a = i / N * TAU, v = R[i] * R[i] * R[i] / 3; x += v * dm.cos(a); y += v * dm.sin(a); s2 += R[i] * R[i]; } x *= 2 / s2; y *= 2 / s2; for (let i = 0; i < N; i++) { const a = i / N * TAU; R[i] -= x * dm.cos(a) + y * dm.sin(a); if (R[i] > m) m = R[i]; } const g = b.R * MM / m; for (let i = 0; i < N; i++) R[i] *= g; }
   return smooth(R, crisp > 0.6 ? 1 : crisp > 0.3 ? 2 : 3, crisp > 0.6 ? 1 : 2);                       // corner radius: about 0.2 mm when crisp, 0.5 mm when worn or cheaply cast
 }
 function smooth(R, w, times = 2) {
