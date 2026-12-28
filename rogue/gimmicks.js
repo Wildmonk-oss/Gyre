@@ -137,6 +137,10 @@ export class Gimmicks {
       if (r.broke === i && q.clicks < 2) { q.clicks++; q.lockPhi = q.clicks / 3; s.events.push({ type: 'click', t: s.t, a: q.id, n: q.clicks }); } else if (g > 0.25 && t < 0.05 && q.clicks) { q.clicks--; q.lockPhi = q.clicks / 3; }
       calm(q, 0.5); out.push((Math.abs(q.spin) - was) * 9.5493);
     });
+    // a clash won clearly leaves the loser reeling: less spin, a visible wobble, and a shove toward the rail
+    { const m = r.took[0] - r.took[1], i = r.broke >= 0 ? r.broke : m > 0 ? 0 : 1, gap = Math.abs(m); if (r.broke >= 0 || gap >= 0.05) { const q = [a, b][i], w = [a, b][1 - i], was = Math.abs(q.spin), big = r.broke >= 0 || gap >= 0.16; scaleSpin(q, 1 - clamp(gap * 0.45, 0.03, 0.12));
+      if (big) { const La = q.s[L] * q.s[A] + q.s[L + 1] * q.s[A + 1] + q.s[L + 2] * q.s[A + 2]; q.s[L] += La * 0.16 * -q.s[A + 2] * dy / l * (i ? 1 : -1); q.s[L + 1] += La * 0.16 * q.s[A + 2] * dx / l * (i ? 1 : -1); omega(q); const x = q.s[X] - w.s[X], y = q.s[X + 1] - w.s[X + 1], d = Math.hypot(x, y) + 1e-6; q.s[V] += x / d * 0.5; q.s[V + 1] += y / d * 0.5; }
+      out[i] += (Math.abs(q.spin) - was) * 9.5493; } }
     // the winner's pick: drain their spin, launch them at the rail, or take some back
     const P = r.pay; if (P) { const w = [a, b][P.i], q = [a, b][1 - P.i], spin = (t, k) => scaleSpin(t, Math.min(k, t.spin0 * 1.05 / (Math.abs(t.spin) || 1))), was = [Math.abs(a.spin), Math.abs(b.spin)];
       if (P.kind === 'drain') { scaleSpin(q, 0.86); spin(w, 1.07); } else if (P.kind === 'recover') { spin(w, 1.18); calm(w, 0.9); upright(w, 0.6); if (w.clicks) { w.clicks--; w.lockPhi = w.clicks / 3; } }
