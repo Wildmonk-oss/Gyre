@@ -1,5 +1,6 @@
 // Gyrebound's moving parts, run inside the physics. Each gimmick changes the actual top (its outline, tip, momentum or pieces);
 // nothing here decides a battle by itself. The same class spots the hits that are big enough to call the avatars out.
+import { pitOpen } from './stadiums.js';
 import { omega, frame, slope, RATE } from '../physics.js';
 import { N } from '../parts.js';
 import { ABILITIES, synergy } from './abilities.js';
@@ -86,7 +87,9 @@ export class Gimmicks {
       if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (s.t < 3 || this.early()) { const x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y), R = s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.05, o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6); if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= 1.5 * o * b.s[X + i] / r; if (this.early() && r > R * 0.75 && b.s[V + 2] > 0.35) b.s[V + 2] = 0.35; /* nor over the wall */ }
       // the rail: a fast top that catches the teeth is flung off the line at its rival
-      if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > 3.2) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.75 + 0.55 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; this.say(b, 'dash'); } }
+      if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > (s.arena.cfg.dashGap ?? 3.2)) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.75 + 0.55 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; if (s.arena.cfg.hop) b.s[V + 2] = s.arena.cfg.hop; this.say(b, 'dash'); } }
+      // the lowered centre: tops are drawn in, and the second rail round it flings them at each other
+      const pit = s.arena.cfg.pit; if (pit && k > 0.3 && pitOpen(pit, s.t)) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]) + 1e-6; if (r > pit.R) for (let j = 0; j < 2; j++) b.s[V + j] -= 1.3 * dt * b.s[X + j] / r; else if (r > pit.R * .55 && o.active && o.alive && s.t - (q.pitAt ?? -9) > 1.4) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.6 + 0.4 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.pitAt = s.t; this.say(b, 'dash'); } }
       if (q.has.has('barrier')) { if (!q.out && k > 0.55 && (b.railT > 0.02 || s.t > 1.2)) this.barrier(b, q, true); else if (q.out && k < 0.38) this.barrier(b, q, false); }
       if (q.has.has('coil')) { const sp = Math.hypot(b.s[V], b.s[V + 1]); q.charge = Math.min(1, q.charge + dt * (b.onRail > 0.5 ? 2.6 : sp * 0.55)); }
     }

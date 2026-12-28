@@ -859,7 +859,7 @@ export const ARENA_PRESETS = {
   oldschool: { name: 'Old School', note: 'No lid, three wide exits. Expect ring-outs.', shape: 'round', floor: 'bowl', rail: true, pockets: 3, wall: 42, depth: 1, rpm: 0 },
   sumo:      { name: 'Sumo Table', note: 'No walls, just a low kerb.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 0, kerb: 6, depth: 0.7, rpm: 0 },
 };
-const POCKETS = [[], [[-90, 46]], [[-90, 38], [90, 38]], [[-90, 44], [-28, 26], [-152, 26]], [[-90, 26], [0, 26], [90, 26], [180, 26]], [[-90, 62], [-37, 36], [-143, 36]], [[-90, 52], [30, 52], [150, 52]]];      // the last two: three exits along one side, and three walls with three gaps
+const POCKETS = [[], [[-90, 46]], [[-90, 38], [90, 38]], [[-90, 44], [-28, 26], [-152, 26]], [[-90, 26], [0, 26], [90, 26], [180, 26]], [[-90, 62], [-37, 36], [-143, 36]], [[-90, 52], [30, 52], [150, 52]], [[-90, 40], [-28, 26], [-152, 26], [28, 26]]];      // the last two: three exits along one side, and three walls with three gaps
 export function makeArena(cfg) {
   if (typeof cfg === 'string') cfg = ARENA_PRESETS[cfg]; const F = FLOORS[cfg.floor], K = [], dep = cfg.depth ?? 1; let h = 0;
   F.k.forEach(([r, s], i) => { const x = r * 1e-3, y = s * dep, n = F.k[i + 1]; K.push([x, h, y, n ? (n[1] * dep - y) / ((n[0] - r) * 1e-3) : 0]); if (n) h += (y + n[1] * dep) / 2 * (n[0] - r) * 1e-3; });
@@ -884,9 +884,9 @@ export function makeArena(cfg) {
   const railR = { bowlwide: 0.127, bowl: 0.098, ridge: 0.121, dish: 0.122, crater: 0.118, flat: 0.112, rail3: 0.166, small: 0.126, three: 0.155 }[cfg.floor];
   // A clear dome resting on the wall, with a round launch opening. Height above the wall: H (1 - (rho / R)^2).
   const lid = !open && cfg.lid ? { clip: cfg.clip ?? 25, H: (cfg.dome ?? 34) * 1e-3, ro: Math.min(R * 0.9, (cfg.hole ?? 170) * 5e-4), zt: hR + cfg.wall * 1e-3 } : null; if (lid) lid.z = r => lid.zt + lid.H * (1 - r * r / (R * R)), lid.zo = lid.z(lid.ro);
-  const rail = cfg.rail ? { R: railR, h: 0.005, gap: gap ? [[(-90 - (15 + 19 * (cfg.mouth ?? 1))) * deg, (30 + 38 * (cfg.mouth ?? 1)) * deg]] : null, guides: [] } : null;
+  const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? [[(-90 - (15 + 19 * (cfg.mouth ?? 1))) * deg, (30 + 38 * (cfg.mouth ?? 1)) * deg]] : null, guides: [] } : null;
   // where the rail stops for the main exit, two low dividers run out from its ends to the exit posts, so the outer shelf isn't a racetrack
-  if (rail && gap) { const g = rail.gap[0]; for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[k]; rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], k]); } }
+  if (rail && gap) rail.gap.forEach((g, i) => { for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[2 * i + k]; if (P) rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], 2 * i + k]); } });
   return {
     lid, cfg, R, tray, prof, rho, floor, gap, posts, polar, open, kerb: open && cfg.kerb ? hR + cfg.kerb * 1e-3 : 0, steep2: 0.0064, hR, outR: open ? R + 0.004 : R + 0.014, floorW: cfg.shape === 'round' ? (cfg.rpm || 0) * TAU / 60 : 0,
     wall: open ? null : { R, top: hR + cfg.wall * 1e-3, lip: hR + 0.008 }, rail,

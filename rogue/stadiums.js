@@ -5,8 +5,15 @@ const base = ARENA_PRESETS.tourney, over = ARENA_PRESETS.overdrive;
 ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
 ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
 ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };
-export const RAIL_ARENAS = [['xring', 'xtight', 'xring'], ['xline', 'xtight', 'xring'], ['xline', 'xtight', 'xline']];
-export const BOSS_ARENAS = ['xtight', 'xline', 'xline'];
+// Each of these borrows a gimmick from a real X stadium, at our tops' size.
+ARENA_PRESETS.xinf = { ...over, shape: 'oval', floor: 'bowlwide', name: 'Infinity Loop', note: 'Two exits, two rails. A dash comes back round twice as soon.', pockets: 2, mouth: .7, railGaps: [[-90, 46], [90, 46]], dashGap: 1.5 };
+ARENA_PRESETS.xdrop = { ...base, name: 'Drop Tower', note: 'The rail throws a dashing top into the air, to come down on its rival.', mouth: .75, hop: .55 };
+ARENA_PRESETS.xdouble = { ...base, name: 'Double Line', note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.', mouth: .75, pit: { R: .058, every: 9, open: 4, first: 4 } };
+ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9 };
+export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xinf', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xgates', 'xring'], ['xdrop', 'xdouble', 'xgates', 'xinf', 'xline']];
+export const BOSS_ARENAS = ['xinf', 'xdouble', 'xdrop'];
+// is the Double Line's centre down at this moment of the battle?
+export const pitOpen = (p, t) => t >= p.first && (t - p.first) % p.every < p.open;
 const T = (name, floor, body, line, rail, mat, sky, ink) => ({ name, ink, pal: { floor, body, line, rail, mat, sky, glass: '#eef4ff' } });
 export const THEMES = {
   cinderhorn: T('The Foundry', '#4a3a36', '#1d1412', '#ff6a1f', '#ff3b1f', '#5a1408', '#3a0d06', '#ffb347'),
