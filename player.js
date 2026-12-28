@@ -5,6 +5,11 @@ export class Player {
   constructor(cfg, arena) { this.cfg = cfg; this.defs = cfg.specs.map(s => build(s)); this.ch = []; this.ev = []; this.t = 0; this.len = 0; this.done = false; this.over = null; this.g = cfg.env?.g ?? 9.81; this.spinFloor = arena.floorW || 0; this.bodies = []; this.stats = []; this.tops = cfg.specs.length; this.evi = 0; this.broke = {}; this.wear = cfg.specs.map(() => []); }
   worn(i) { let o = null; for (const w of this.wear[i]) { if (w.t > this.t) break; o = w; } return o; }
   push(c) { if (c.W) for (const w of c.W) this.wear[w.i].push(w); this.ch.push(c); this.len = c.t1; for (const e of c.ev) { this.ev.push(e); if (e.type === 'shatter') this.broke[e.a] = e.t; } if (c.S.length) this.stats.push(c.S); if (c.done) { this.done = true; this.state = c.state; this.end = c.end; } if (c.over) this.over = c.over; }
+  // forget everything from t on: that part of the battle is being worked out again
+  cut(t) {
+    t -= 1e-6; this.ch = this.ch.filter(c => c.t0 < t); this.len = this.ch.length ? this.ch[this.ch.length - 1].t1 : 0; this.ev = this.ev.filter(e => e.t <= t); this.evi = Math.min(this.evi, this.ev.length); this.wear = this.wear.map(L => L.filter(w => w.t <= t));
+    this.stats = this.ch.map(c => c.S).filter(S => S.length); this.done = false; this.over = this.state = this.end = null; this.broke = {}; for (const e of this.ev) if (e.type === 'shatter') this.broke[e.a] = e.t; this.t = Math.min(this.t, this.len);
+  }
   // where round the blade top q was last struck, as a fraction of a turn
   lastHit(q, t) { const E = this.ev; let i = this._hi ?? 0; if (i >= E.length || (E[i] && E[i].t > t)) i = 0; while (i < E.length && E[i].t <= t) i++; this._hi = Math.max(0, i - 1); for (let k = i - 1, n = 0; k >= 0 && n < 60; k--, n++) { const e = E[k]; if (e.type === 'hit' && (e.a === q || e.b === q)) return e.a === q ? e.ia : e.ib; } return null; }
   find(t) { const C = this.ch; let a = 0, b = C.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (C[m].t0 <= t) a = m; else b = m - 1; } return a; }
