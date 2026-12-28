@@ -12,6 +12,7 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 - **Soft parts** go through `F.flesh([...])`: overlapping masses (`loft`, `ball`, `shell`) that Blender's voxel remesher fuses into one skin, so limbs grow out of the body. `marks` press grooves and folds into it; `paint` lays markings over it.
 - **Hard parts** (horn, claw, plate, feather) go through `F.add(...)` and stay crisp. They should overlap or sink into the skin, never hover next to it. `thin=.5` halves their triangles.
 - Colours are `main dark acc steel glow`: which of the fighter's five colours goes there. `steel` on a `horn()` is ridged horn (a thin one comes out as a smooth claw), on anything else metal.
+- A dark piece is leather unless you say otherwise: `.tress()` makes a `loft` a lock of hair, `forged([...])` makes plates blackened steel.
 - `on=` says what moves a piece. Soft regions, blended over the joints: `body neck head armL foreL tail wingL`. Or any single joint: `chest neck head halfL upL foL handL chain0.. wingL tipL` and whatever `hang` names.
 
 ## The rig

@@ -76,31 +76,29 @@ export const BLADES = {
 };
 
 // ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
-// body: a cross-section from body.js. h: millimetres of metal on top of half the real thickness. trim: the plastic on top, [style, count, height, sweep, width, reach, layers], stretched `tall` times.
-const L = (cls, body, h, tall, [style, n, th, sweep, width, reach = .86, layers = 2]) => ({ cls, body, h, tall, trim: { style, n, h: th, sweep, width, reach, layers } });
+// body: a cross-section from body.js. h: millimetres of metal on top of half the real thickness. tall: how thick the cover on top is.
+const L = (cls, body, h, tall) => ({ cls, body, h, tall });
 export const LOOKS = {
   // tanks: thick, armoured, drawn in toward the tip
-  rampart: L('heavy', 'bastion', 15, 2.2, ['shell', 6, 2.8, 0, 1]), bulwark: L('heavy', 'hull', 14.5, 2.2, ['scales', 4, 3, .1, 1]), anvilhead: L('heavy', 'anvil', 14, 1.9, ['gear', 4, 3.6, 0, .95]), gearwheel: L('heavy', 'tread', 14.5, 1.8, ['gear', 5, 3.4, 0, .85]), ironclad: L('heavy', 'dread', 15, 2, ['shell', 4, 3, 0, 1]),
-  twinhorn: L('heavy', 'boulder', 14, 2.2, ['crown', 2, 4.4, 0, 1]), mammoth: L('heavy', 'boulder', 15, 2, ['claws', 3, 4, .1, 1]), warhead: L('heavy', 'dread', 13.5, 2.3, ['crown', 3, 4.2, 0, 1]), siege: L('heavy', 'bastion', 14.5, 2.2, ['crown', 5, 4, 0, .9]),
+  rampart: L('heavy', 'bastion', 15, 2.2), bulwark: L('heavy', 'hull', 14.5, 2.2), anvilhead: L('heavy', 'anvil', 14, 1.9), gearwheel: L('heavy', 'tread', 14.5, 1.8), ironclad: L('heavy', 'dread', 15, 2),
+  twinhorn: L('heavy', 'boulder', 14, 2.2), mammoth: L('heavy', 'boulder', 15, 2), warhead: L('heavy', 'dread', 13.5, 2.3), siege: L('heavy', 'bastion', 14.5, 2.2),
   // quick ones: a knife edge, everything swept back
-  halo: L('sleek', 'razor', 6, .7, ['blossom', 5, 2.4, .5, .7]), scythe: L('sleek', 'whip', 7, .7, ['claws', 4, 2.8, 1, .55, .9, 1]), tempest: L('sleek', 'jet', 7, .7, ['wings', 3, 2.6, 1, .6, .8, 1]), ripsaw: L('sleek', 'whip', 7.5, .7, ['wings', 4, 3, .9, .6, .86]), razorwind: L('sleek', 'shuriken', 6.5, .7, ['flames', 5, 2.6, 1, .6, .92, 1]),
-  swallow: L('sleek', 'jet', 6.5, .7, ['flames', 3, 2.8, 1, .7, .9]), stiletto: L('sleek', 'shuriken', 7, .7, ['claws', 6, 2.6, .8, .45, .95, 1]), comet: L('sleek', 'delta', 7, .7, ['flames', 4, 3, 1, .55, .8, 1]), vector: L('sleek', 'delta', 7.5, .7, ['wings', 3, 2.8, .9, .5, .8]),
+  halo: L('sleek', 'razor', 6, .7), scythe: L('sleek', 'whip', 7, .7), tempest: L('sleek', 'jet', 7, .7), ripsaw: L('sleek', 'whip', 7.5, .7), razorwind: L('sleek', 'shuriken', 6.5, .7),
+  swallow: L('sleek', 'jet', 6.5, .7), stiletto: L('sleek', 'shuriken', 7, .7), comet: L('sleek', 'delta', 7, .7), vector: L('sleek', 'delta', 7.5, .7),
   // rough, all three weights
-  scrapjaw: L('heavy', 'wreck', 14.5, 2, ['gear', 5, 3.6, .1, .8, .84]), brokencrown: L('heavy', 'crag', 15, 2.3, ['crown', 4, 4.4, .1, .95, .84]), grinder: L('heavy', 'mauler', 15, 1.9, ['gear', 4, 3.4, .3, .8, .8]), executioner: L('heavy', 'wreck', 15, 2.3, ['claws', 3, 4.2, .3, .9, .84]),
-  shiv: L('sleek', 'splinter', 7, .75, ['claws', 3, 3, .9, .6, .8, 1]), chainfang: L('sleek', 'splinter', 7.5, .7, ['flames', 6, 2.8, .9, .6, .8, 1]), voltedge: L('sleek', 'volt', 7.5, .8, ['wings', 5, 3, .8, .5, .8, 1]), hailstorm: L('sleek', 'volt', 7, .75, ['crown', 7, 3, .6, .7, .82, 1]),
-  briar: L('mid', 'spine', 10.5, 1.9, ['claws', 6, 3.4, .5, .7, .84]), stag: L('mid', 'husk', 11, 2, ['crown', 4, 4, .2, .8, .82]), raptor: L('mid', 'husk', 10.5, 2, ['claws', 3, 4, .7, .8, .84]), faultline: L('mid', 'spine', 11, 2.1, ['flames', 6, 3.6, .4, .7, .82]),
+  scrapjaw: L('heavy', 'wreck', 14.5, 2), brokencrown: L('heavy', 'crag', 15, 2.3), grinder: L('heavy', 'mauler', 15, 1.9), executioner: L('heavy', 'wreck', 15, 2.3),
+  shiv: L('sleek', 'splinter', 7, .75), chainfang: L('sleek', 'splinter', 7.5, .7), voltedge: L('sleek', 'volt', 7.5, .8), hailstorm: L('sleek', 'volt', 7, .75),
+  briar: L('mid', 'spine', 10.5, 1.9), stag: L('mid', 'husk', 11, 2), raptor: L('mid', 'husk', 10.5, 2), faultline: L('mid', 'spine', 11, 2.1),
   // the dragon's
-  skyrend: L('drake', 'wyrm', 10.5, 1.5, ['flames', 3, 3.2, .8, .7, .56, 1]),
+  skyrend: L('drake', 'wyrm', 10.5, 1.5),
   // in between
-  talon: L('mid', 'claw', 10, 1.9, ['flames', 3, 3.8, .5, .9]), lotus: L('mid', 'bell', 10, 2.1, ['blossom', 5, 3.4, .2, .95]), undertow: L('mid', 'turbine', 11, 1.7, ['scales', 4, 3.4, .4, 1]), crescent: L('mid', 'claw', 10.5, 1.9, ['claws', 4, 3.6, .7, .8]), thorn: L('mid', 'gem', 10, 2.1, ['crown', 7, 3.6, .1, .8]), shatterglass: L('mid', 'gem', 10.5, 1.8, ['wings', 6, 3.2, .3, .7]),
+  talon: L('mid', 'claw', 10, 1.9), lotus: L('mid', 'bell', 10, 2.1), undertow: L('mid', 'turbine', 11, 1.7), crescent: L('mid', 'claw', 10.5, 1.9), thorn: L('mid', 'gem', 10, 2.1), shatterglass: L('mid', 'gem', 10.5, 1.8),
 };
 
-// The rough edge standing on each blade: [shape, how many, height, width, lean out]. `rough` is how uneven the plastic lobes are, 0 to 1. Both only drawn (upgrades.js).
-const J = { rampart: ['slab', 9, .42, .42], bulwark: ['slab', 11, .36, .36], anvilhead: ['slab', 8, .5, .5], gearwheel: ['slab', 12, .4, .3], ironclad: ['shard', 10, .4, .3], twinhorn: ['horn', 8, .8, .34], mammoth: ['horn', 9, .72, .32], warhead: ['shard', 9, .66, .28], siege: ['slab', 10, .6, .4],
-  halo: ['knife', 9, .26, .16], scythe: ['knife', 8, .4, .18], tempest: ['knife', 9, .42, .2], ripsaw: ['fang', 13, .34, .16], razorwind: ['knife', 10, .4, .18], swallow: ['knife', 6, .36, .22], stiletto: ['shard', 12, .4, .12], comet: ['fang', 8, .4, .2], vector: ['knife', 6, .5, .26], skyrend: ['horn', 9, .46, .2],
-  talon: ['fang', 9, .56, .26], lotus: ['scale', 10, .4, .34], undertow: ['scale', 12, .36, .32], crescent: ['fang', 8, .56, .24], thorn: ['shard', 14, .56, .17], shatterglass: ['shard', 13, .66, .22],
-  scrapjaw: ['slab', 11, .66, .4], brokencrown: ['shard', 12, .84, .3], grinder: ['fang', 16, .56, .28], executioner: ['slab', 9, .86, .46], shiv: ['shard', 10, .46, .18], chainfang: ['fang', 18, .36, .17], voltedge: ['knife', 11, .54, .2], hailstorm: ['shard', 15, .52, .15], briar: ['fang', 15, .56, .19], stag: ['horn', 11, .86, .25], raptor: ['fang', 11, .72, .28], faultline: ['shard', 15, .76, .23] };
-const EVEN = { rampart: .3, bulwark: .3, halo: .3, lotus: .3, ironclad: .3, gearwheel: .35, swallow: .3, undertow: .35 }; for (const k of Object.keys(LOOKS)) { LOOKS[k].jag = J[k]; LOOKS[k].trim.rough = EVEN[k] ?? .6; }
+// How much of the blade the plastic covers. On most it runs to the very edge; these keep a broad ring of bare metal outside it.
+const OPEN = { halo: .84, gearwheel: .82, anvilhead: .84, ironclad: .86, tempest: .84, vector: .82, stiletto: .8, grinder: .82, bulwark: .86 }; for (const k of Object.keys(LOOKS)) LOOKS[k].reach = OPEN[k] || .985;
+// The design of that plastic goes with the character, whatever blade it is on (cover.js)
+export const COVERS = { cinderhorn: 'horn', galewing: 'wing', palisade: 'shield', tidecoil: 'coil', stingshade: 'sting', duskmoth: 'moth', longwei: 'drake', riverjaw: 'tide', emberskink: 'flame', orchid: 'petal', kabuto: 'shell', hollowking: 'crown', vorhelm: 'slab', zephyrax: 'drake' };
 
 // ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----
 export const TRAITS = {

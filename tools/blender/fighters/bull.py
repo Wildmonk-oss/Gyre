@@ -23,7 +23,7 @@ def blur1(X, it):
     return X
 def lock(C, N, w, th=.13, col='dark', on='body', n=8, shape=(.62, 1, .92, .6, .05)):
     """A clump of hair along C: thick at the root, to a point."""
-    m = len(C); W = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(shape)), shape) * w; return loft(C, [(th * (.35 + .65 * x / w), x) for x in W], n, m, N[0], 'lens', cap=0, col=col, on=on)
+    m = len(C); W = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(shape)), shape) * w; return loft(C, [(th * (.35 + .65 * x / w), x) for x in W], n, m, N[0], 'lens', cap=0, col=col, on=on).tress()
 
 def build():
     F = Fighter('bull', dict(u=2.5, f=2.6, sh=[-.1, 2.6, 1.0], rest=[1.6, 5.0, -2.3], head=[1.15, 1.75], r0=1.05, r1=.82, r2=.92, tor=dict(w=2.3, d=1.7, h=3),
@@ -37,45 +37,45 @@ def build():
         loft([(.75, 1.15, -.3), (.6, 1.15, -1.2), (.4, .9, -2.1)], [.42, .4, .35]), *[ball((1.2 - i * .1, .37, -.42 - i * .62), (.33, .4, .36)) for i in range(3)]])
     neck = [loft([(-.9, 0, 1.9), (-.1, 0, 2.05), (.7, 0, 1.9), (1.45, 0, 1.75)], [(1.35, 1.5), (1.32, 1.4), (1.12, 1.18), (.85, .9)], 24, on='neck'),
         loft([(1.9, 0, .85), (1.75, 0, .35), (1.45, 0, -.1), (1.2, 0, -.7)], [(.35, .22), (.5, .2), (.5, .2), (.3, .14)], 14, up=X, on='neck')]                               # dewlap
-    # head: a fighting bull's, short and deep. Brow ridges fall steeply to the nose and hang over the eyes; cheekbone, jaw muscle and jowl make the planes
-    skull = [loft(hd((-.35, 0, .28), (.15, 0, .42), (.6, 0, .26), (1.0, 0, -.18), (1.38, 0, -.52), (1.68, 0, -.68)), [(.6, .75), (.72, .86), (.60, .72), (.50, .56), (.50, .68), (.44, .66)], 22, cap=.35, on='head')]
-    skull += pair([loft(hd((.0, .92, .84), (.5, .92, .70), (.95, .68, .34), (1.22, .34, -.04)), [.22, .27, .24, .17], on='head'),                                          # brow
-        loft(hd((.1, .82, .0), (.65, .84, -.14), (1.08, .60, -.40)), [.22, .23, .14], on='head'), ball(hd((.30, .66, -.50))[0], (.52, .32, .46), rot(0, 25, 0), on='head'),        # cheekbone, jaw muscle
-        loft(hd((.62, .56, -.62), (1.0, .56, -.98), (1.22, .52, -1.12), (1.5, .44, -.98)), [.26, .27, .22, .2], on='head'),                                                  # the lip, dragged down at the corner
-        ball(hd((1.70, .38, -.58))[0], (.27, .30, .25), rot(0, 20, 0), on='head'), loft(hd((-.1, .4, .55), (-.12, .8, .55), (-.12, 1.1, .56)), [.42, .42, .4], on='head')]); big(skull)
+    # head: a wedge of flat planes, broad between the horns and straight down the nose. The muzzle, the brow and the plate on the forehead are laid over it as pieces of their own
+    skull = [loft(hd((-.30, 0, .24), (.22, 0, .30), (.72, 0, .02), (1.20, 0, -.36), (1.62, 0, -.66)), [(.62, .78), (.74, .82), (.62, .66), (.50, .52), (.44, .50)], 24, cap=.3, sec='box', on='head')]
+    skull += pair([loft(hd((.0, .60, -.10), (.34, .62, -.52), (.80, .50, -.82)), [(.42, .34), (.48, .34), (.30, .26)], 16, on='head'), loft(hd((-.1, .4, .55), (-.12, .8, .55), (-.12, 1.1, .56)), [.42, .42, .4], on='head')]); big(skull)      # jaw muscle, root of the horn
     arm = pair([loft([F.sh + A(-.1, -.5, .2), F.sh + A(-.02, .1, .1), up((0, 0, .75))[0], up((0, 0, 1.6))[0], F.el], [1.0, 1.16, .98, .78, .7], on='armL'),
         loft(up([(-.42, .0, .6), (-.46, 0, 1.3), (-.28, 0, 2.1)]), [.5, .62, .38], on='armL'), loft(up([(.32, .15, .6), (.42, .1, 1.2), (.3, 0, 2.1)]), [.55, .6, .4], on='armL'),       # biceps in front, triceps behind
         loft([F.el, *fo([(0, 0, .7), (0, 0, 1.5), (0, 0, 2.2)]), F.ha], [.72, .92, .8, .62, .6], on='armL'), loft(fo([(-.15, .4, -.35), (-.2, .5, .5), (-.05, .3, 1.5)]), [.4, .55, .35], on='armL')])
     clench, knuck = fist(F, 1.72, wrist=(.33, .35)); clench = pair(clench)
     soft = body + neck + arm; S = Skin(F.flesh(soft + skull + clench, vox=.085, smooth=5, keep='geo')); face = Skin(F.flesh(skull, vox=.06, smooth=3, keep='geo')); H = lambda *P: (hd(*P) - F.hd) * 1.2 + F.hd                  # H: on the enlarged head
     cr = lambda L, w=.13, d=.09: both(crease(L, w, d * 1.4))
-    marks = [crease([(1.75, 0, .5), (1.6, 0, -.6), (1.4, 0, -1.8)], .12, .1), crease([(-2.0, 0, 1.6), (-1.6, 0, 0), (-1.0, 0, -2.2)], .2, .16),              # breastbone, spine
-        cr([(1.75, .15, -.12), (1.7, .9, -.1), (1.35, 1.7, .2), (1.1, 2.1, .6)], .12, .12), cr([(1.3, 1.75, 1.9), (1.45, 1.75, 1.2), (1.2, 2.0, .5)], .13, .12),                          # under the breast, breast from shoulder
-        cr(up([(.9, .7, .5), (.75, .9, 1.0), (.2, 1.0, 1.55), (-.4, .9, 1.3), (-.95, .5, .8)]), .12, .11), cr([(-1.5, 1.9, 1.7), (-1.6, 1.3, .9), (-1.7, .5, .5)], .14, .1),                        # edge of the deltoid, shoulder blade
-        *[cr([(1.7, .1, z), (1.45, .7, z + .05)], .1, .08) for z in (-.75, -1.35)]]
-    # the eye sits on the face under the ridge, slanting down to the nose
-    en = unit([.74, .66, .12]); E = face.out(H((.80, .30, .12))[0], en); et = A(.72, -.42, -.52); et = unit(et - en * et.dot(en)); eb = np.cross(en, et); eb = eb if eb[2] > 0 else -eb
-    def socket(P): Q = P * A(1, 0, 1) + np.outer(np.abs(P[:, 1]), A(0, 1, 0)) - E; return np.sqrt(((Q @ et) / 1.55) ** 2 + (Q @ eb) ** 2 + ((Q @ en) * .15) ** 2 + 9 * (np.abs(Q @ en) > .38))
-    on = lambda *P: np.array([face.near(p)[0] for p in H(*P)])
-    lines = [cr(on((1.86, .44, -.40), (1.62, .50, -.24), (1.34, .52, -.16), (1.12, .60, -.12)), .07, .08), cr(on((1.92, .50, -.56), (1.78, .68, -.52), (1.6, .72, -.62)), .06, .07), crease(H((2.05, 0, -.5), (2.05, 0, -1.1)), .05, .06),      # up from the nostril, round its wing, the split lip
-        *[crease(on((x - .10, -.36, z), (x, 0, z + .16), (x - .10, .36, z)), .05, .085) for x, z in ((.98, .18), (1.14, .02), (1.30, -.14))], cr(on((.72, .20, .92), (.95, .13, .62), (1.05, .10, .45)), .06, .08),                  # wrinkles over the bridge, frown
-        cr(on((1.42, .62, -.30), (1.18, .74, -.52), (.98, .84, -.86), (.84, .80, -1.20)), .075, .10), cr(on((.35, 1.0, -.32), (.70, .98, -.40), (.95, .86, -.50)), .08, .07), lambda P: -.13 * np.exp(-(socket(P) / .20) ** 2)]
+    marks = [crease([(1.75, 0, .5), (1.6, 0, -.6), (1.4, 0, -1.8)], .16, .10), cr([(1.75, .15, -.12), (1.7, .9, -.1), (1.35, 1.7, .2), (1.1, 2.1, .6)], .15, .13),              # breastbone, under the breast
+        cr(up([(.9, .7, .5), (.75, .9, 1.0), (.2, 1.0, 1.55), (-.4, .9, 1.3), (-.95, .5, .8)]), .15, .12)]                                                                  # edge of the deltoid
+    # the eye sits on the flat of the cheek under the brow, slanting down to the nose
+    en = unit([.62, .76, .16]); E = face.out(H((.74, .30, .02))[0], en); et = A(.74, -.36, -.50); et = unit(et - en * et.dot(en)); eb = np.cross(en, et); eb = eb if eb[2] > 0 else -eb
+    def socket(P): Q = P * A(1, 0, 1) + np.outer(np.abs(P[:, 1]), A(0, 1, 0)) - E; return np.sqrt(((Q @ et) / 1.7) ** 2 + (Q @ eb) ** 2 + ((Q @ en) * .15) ** 2 + 9 * (np.abs(Q @ en) > .38))
+    lines = [lambda P: -.10 * np.exp(-(socket(P) / .24) ** 2)]
+    burn = lambda k: ('dark', .44 * np.clip(k, 0, 1))                       # under half: the red hide darkens like singed fur, without an edge
     def paint(P, N):
-        return [('dark', step(.0, .15, P[:, 2] - 2.1) * step(2.75, 2.5, np.abs(P[:, 1])) * step(1.45, 1.25, P[:, 0])), ('dark', step(-2.35, -2.42, P[:, 2]) * (np.abs(P[:, 1]) < 2.2))]
+        Q = P * A(1, 0, 1) + np.outer(np.abs(P[:, 1]), A(0, 1, 0)); z = (Q - F.el) @ F.dF
+        return [burn(step(.5, 1.9, z) * (Q[:, 1] > 1.6)), burn(step(.4, 1.7, P[:, 2] - .55 * P[:, 0]) * step(2.6, 1.7, np.abs(P[:, 1]))), burn(step(-1.2, -2.2, P[:, 2]) * (Q[:, 1] < 2.2)), ('dark', step(-2.35, -2.42, P[:, 2]) * (np.abs(P[:, 1]) < 2.2))]
+    singe = lambda P, N: [burn(np.ones(len(P)))]
     def mask(P, N):
-        q = (P - F.hd) / 1.2; y, z = np.abs(q[:, 1]), q[:, 2]; nose = step(1.06, .94, np.sqrt(((q[:, 0] - 1.95) / .48) ** 2 + (y / .66) ** 2 + ((z + .58) / .36) ** 2)); _ = np.maximum(step(.42, .36, np.hypot(y * .85, (z + .66) * 1.25)), step(.25, .19, np.hypot(y - .44, (z + .56) * 1.25))) * step(1.15, 1.45, q[:, 0])
-        return [('dark', nose), ('dark', step(.235, .19, socket(P))), ('dark', step(2.45, 2.6, P[:, 2]) * step(1.35, 1.15, P[:, 0]))]
-    F.flesh(soft, vox=.07, smooth=5, tris=6700, marks=marks, paint=paint, soft=.2, wblur=2); F.flesh(skull, vox=.05, smooth=4, tris=4000, marks=lines, paint=mask, long=.5); F.flesh(clench, vox=.055, smooth=2, tris=5600, marks=knuck)
+        q = (P - F.hd) / 1.2; return [burn(step(.75, 1.45, q[:, 0] - .25 * q[:, 2])), burn(step(.50, .26, socket(P))), burn(step(.15, -.45, q[:, 0]))]
+    F.flesh(soft, vox=.07, smooth=7, tris=6700, marks=marks, paint=paint, soft=.2, wblur=2); F.flesh(skull, vox=.05, smooth=3, tris=3600, marks=lines, paint=mask, long=.5); F.flesh(clench, vox=.055, smooth=3, tris=5600, marks=knuck, paint=singe)
+    # muzzle: bare black hide, square and heavy, with embers in the nostrils
+    F.add(big([loft(hd((1.34, 0, -.50), (1.56, 0, -.62), (1.82, 0, -.78), (1.98, 0, -.88)), [(.42, .46), (.46, .56), (.42, .58), (.32, .48)], 28, 14, cap=.35, sec='box', col='dark', on='head')]))
+    nos = lambda P: hd(*[(2.10 + x, .30 + y, -.70 + z) for x, y, z in P]); F.add(pair(big([ring(nos([(-.11 * math.sin(t) - .05 * math.cos(t), .17 * math.cos(t), .12 * math.sin(t) + .05 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 15)[:-1]]), .06, 'dark', 'head', 7), ball(nos([(-.03, 0, 0)])[0], (.07, .13, .09), rot(0, -40, -16), 'glow', 'head', 12)])))
     # lower jaw: thrust out, two tusks up over the lip and a row of small teeth between
-    F.flesh(big([loft(hd((.25, 0, -.88), (.75, 0, -1.16), (1.2, 0, -1.34), (1.66, 0, -1.30)), [(.32, .52), (.28, .50), (.24, .46), (.20, .42)], 18, on='jaw')]), vox=.06, smooth=4, tris=900, paint=lambda P, N: [('dark', step(.3, .6, N[:, 2]))])
-    F.add(pair(big([horn(hd((1.46, .38, -1.28), (1.64, .58, -1.10), (1.74, .66, -.80), (1.70, .60, -.50)), .14, 9, 9, col='acc', on='jaw')] + [horn(hd((1.70, y, -1.24), (1.80, y, -1.06), (1.79, y, -.88)), .08, 6, 4, col='acc', on='jaw') for y in (.10, .27)])))
+    F.add(big([loft(hd((.20, 0, -.92), (.75, 0, -1.20), (1.25, 0, -1.38), (1.80, 0, -1.38)), [(.30, .54), (.27, .50), (.22, .48), (.17, .42)], 20, 14, cap=.4, sec='box', col='dark', on='jaw')]))
+    F.add(pair(big([horn(hd((1.52, .46, -1.32), (1.72, .72, -1.18), (1.84, .82, -.86), (1.82, .76, -.52)), .15, 10, 10, col='steel', on='jaw')] + [horn(hd((1.86, y, -1.30), (1.96, y, -1.14), (1.96, y, -.98)), .08, 6, 4, col='steel', on='jaw') for y in (.10, .28)])))
     # horns with a banded root, ears behind and under them, small hot eyes set deep, ring through the nose
     HP = ((-.12, .7, .56), (-.2, 1.5, .5), (.0, 2.2, .72), (.5, 2.55, 1.35), (.8, 2.42, 2.1)); F.add(pair(big([horn(hd(*HP), .47, 14, 20, sharp=2.4)])))
     hp = spline(H(*HP), 26); hr = lambda i: .47 * 1.2 * (1 - (i / 25) ** 2.4); F.add(pair([loft(hp[6:9], [hr(6) + .07, hr(7) + .08, hr(8) + .07], 18, 5, cap=.15, col='acc', on='head'), loft(hp[20:], [hr(i) + .02 for i in range(20, 25)] + [.02], 10, 9, cap=.2, col='glow', on='head')]))
     F.add(pair(big([loft(hd((.0, .75, .12), (.02, 1.25, .06), (-.08, 1.75, -.2), (-.2, 2.1, -.6)), [(.16, .22), (.15, .40), (.12, .34), (.03, .05)], 12, 12, up=X, sec='lens', on='head'), loft(hd((.12, .95, .06), (.13, 1.35, -.02), (.04, 1.75, -.25), (-.08, 1.98, -.5)), [(.07, .10), (.08, .24), (.07, .18), (.02, .03)], 10, 9, up=X, sec='lens', col='dark', on='head')])))
-    F.add(pair(ball(E - en * .05, (.28, .125, .17), np.array([et, eb, en]).T, 'glow', 'head', 14)))
-    F.add(pair(loft([E - et * .52 + eb * .25 - en * .08, E - et * .18 + eb * .235 + en * .0, E + et * .16 + eb * .19 + en * .02, E + et * .46 + eb * .11 - en * .08], [(.10, .14), (.12, .19), (.12, .19), (.08, .10)], 10, 9, up=eb, on='head')))      # the lid: a hard straight edge across the eye
-    a = np.linspace(.0, 2 * math.pi, 21)[:-1]; F.add(big([ring(hd(*[(1.98 - .08 * math.cos(t), .17 * math.sin(t), -.86 + .18 * math.cos(t)) for t in a]), .055, 'acc', 'head', 7)]))
+    F.add(pair(ball(E - en * .06, (.30, .13, .17), np.array([et, eb, en]).T, 'glow', 'head', 14)))
+    F.add(pair(loft([E - et * .66 + eb * .30 - en * .16, E - et * .28 + eb * .27 + en * .06, E + et * .14 + eb * .19 + en * .10, E + et * .54 + eb * .05 - en * .04], [(.12, .20), (.15, .26), (.14, .24), (.05, .08)], 12, 10, up=eb, sec='lens', col='dark', on='head')))      # the brow: a hard dark bar over the eye
+    # a plate from poll to nose, bent over the forehead, with a ridge down the middle
+    def chamfron(u, v): x = -.10 + 1.42 * v; w = .46 * (1 - .52 * v) * (1 - .45 * max(0, v - .72) / .28); p = face.out(H((x - .35, 0, .10 - .42 * v))[0], unit(A(.62, (u - .5) * 2 * w * 1.15, .80)), 4); return p + unit(A(.55, 0, .83)) * (.10 + .10 * (1 - abs(u - .5) * 2))
+    F.add(forged(shell(chamfron, 9, 9, .13, .055, 'acc', 'dark', 'head')), big([ball(hd((.42, 0, .98))[0], (.15, .11, .06), rot(0, 38, 0), 'glow', 'head', 12)]))
+    a = np.linspace(.0, 2 * math.pi, 21)[:-1]; F.add(big([ring(hd(*[(2.16 - .05 * math.cos(t), .19 * math.sin(t), -1.06 + .19 * math.cos(t)) for t in a]), .055, 'acc', 'head', 7)]))
     kd = KDTree(len(F.out[0]['v'])); [kd.insert(p, i) for i, p in enumerate(F.out[0]['v'])]; kd.balance()
     def worn(*gs):                                                          # what is strapped on moves exactly as the skin under it
         n = len(F.out); F.add(*gs)
@@ -88,13 +88,11 @@ def build():
             f = ((i + .5 * (k % 2) + .25) / (n - .5) - .5) * 2; t = f * wide; o = A(back, math.sin(t) * 1.0, math.cos(t)); p = S.out(c, o, 5); q, N = S.near(p); L = (2.2 - .5 * abs(f)) * rng.uniform(.75, 1.2); g = A(-.62 - .3 * (k > 1), .55 * np.sign(f) * abs(f) + rng.uniform(-.3, .3), -.35 - .6 * abs(f) - .16 * k); C, NN = [q - N * .05], [N]
             for j in range(1, 8): d = unit(g - N * (g @ N) * .9); q, N = S.near(q + d * L / 7); C.append(q + N * (.05 + .30 * math.sin(math.pi * j / 7 * .62) * (.7 + .05 * (6 - k)))); NN.append(N)
             F.add(lock(np.array(C), NN, .46 * rng.uniform(.85, 1.15), .24, on='neck' if k < 2 else 'body', n=6))
-    for y, x, L, e in ((.62, -.1, .95, .25), (-.6, -.1, .9, -.2), (.36, -.1, 1.2, -.06), (-.38, -.1, 1.3, .08), (.12, -.15, 1.55, .16), (-.14, -.15, 1.4, -.12), (0, -.3, 1.2, .02)):                              # forelock, falling on the brow
-        C, NN = face.drape(np.array([H((x + L * j / 7, y * (1 - .1 * j / 7) + e * (j / 7) ** 2, 1.2 - .1 * j))[0] for j in range(8)]), [.08, .24, .32, .32, .28, .2, .14, .1]); F.add(lock(C, NN, .34, .24, on='head'))
     # pauldron: three lames that follow the deltoid, the upper lip over the lower
     ap = lambda t: F.sh + A(-.05, -.35, .12) * (1 - t) + (up((0, 0, 1.5))[0] - F.sh) * t; ad = unit(ap(1) - ap(0)); top = A(0, .25, 1); top = unit(top - ad * top.dot(ad)); side = np.cross(ad, top)
     def lame(t0, t1, o0, o1, w, col, on):
         def f(u, v): b = (u - .5) * 2 * w * (1 - .10 * (1 - v)); t = t0 + (t1 - t0) * v * (1 - .22 * (abs(u - .5) * 2) ** 2); d = top * math.cos(b) + side * math.sin(b); return S.out(ap(t), d, 2.2, 1.1) + d * (o0 + (o1 - o0) * v ** 1.5)
-        return pair(shell(f, 14, 5, .14, .062, 'acc', col, on))
+        return pair(forged(shell(f, 14, 5, .14, .062, 'acc', col, on)))
     worn(lame(.42, 1.02, .10, .26, 1.5, 'dark', 'armL'), lame(-.30, .56, .14, .38, 1.7, 'dark', 'armL'))
     for b in (-.62, 0, .62): d = top * math.cos(b) + side * math.sin(b); p = S.out(ap(.2), d, 2.2, 1.1) + d * .2; worn(pair(horn([p, p + d * .42 + ad * .1, p + d * .85 - ad * .12], .24, 9, 7, on='armL')))
     # harness, bracers and belt
@@ -102,7 +100,7 @@ def build():
     q = S.out((0, 0, -.7), X, 4); F.add(lathe([(.1, -.12), (.52, -.10), (.58, .04), (.5, .14), (.38, .16), (.34, .1), (.05, .1)], q, (1, 0, -.25), 22, col='acc'), lathe([(.33, .06), (.3, .16), (.16, .25), (.02, .28)], q, (1, 0, -.25), 14, col='glow'))
     def sleeve(fr, z0, z1, o0, o1, col, on, rim=.07, n=20):
         def f(u, v): z = z0 + (z1 - z0) * v; q = fr((0, 0, z))[0]; b = u * 2 * math.pi; d = fr((math.cos(b), math.sin(b), z))[0] - q; return S.out(q, d, 1.6, .8) + d * (o0 + (o1 - o0) * v)
-        return shell(f, n, 4, .12, rim, 'acc', col, on, closed=True)
+        return forged(shell(f, n, 4, .12, rim, 'acc', col, on, closed=True))
     F.add(pair(sleeve(fo, 1.34, 2.24, .10, .12, 'dark', 'foL')))
     def belt(u, v): b = u * 2 * math.pi; z = -2.42 + .56 * v + .12 * math.cos(b); return S.out((0, 0, z), (math.cos(b), math.sin(b), 0), 2.4, 1.2) + A(math.cos(b), math.sin(b), 0) * .13
     F.add(shell(belt, 26, 4, .16, .065, 'acc', 'dark', 'body', closed=True), lathe([(.1, -.1), (.42, -.08), (.46, .06), (.36, .15), (.05, .2)], S.out((0, 0, -2.0), X, 4) + A(.16, 0, 0), X, 6, (1.05, 1), 'steel'))

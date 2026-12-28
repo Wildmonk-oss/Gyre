@@ -1,5 +1,5 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
-import { AVATARS, GIMMICKS, BLADES, LOOKS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS } from './data.js';
+import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS } from './data.js';
 import { readout, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng } from '../physics.js';
@@ -10,7 +10,7 @@ import { LAUNCHERS } from './launch.js';
 import { THEMES, RAIL_ARENAS, BOSS_ARENAS } from './stadiums.js';
 export const ROWS = 7, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-// ---- every part shows on the top: this list is what upgrades.js models ----
+// ---- every part shows on the fighter: this list is what gear.js models ----
 export function upgrades(o) {
   const L = [...(o.gm || []).map(k => 'g:' + k)], m = MATS[o.metal]?.rarity || 1, t = TIPR[o.tip]?.rarity || 1, c = CORER[o.core] || 1; if (m > 1) L.push('r:metal' + m); if (t > 1) L.push('r:tip' + t); if (c > 1) L.push('r:core' + c);
   for (const k of new Set(o.charms || [])) L.push('c:' + k); for (const k of o.techs || []) L.push('t:' + k); for (const k of o.items || []) L.push('i:' + k);
@@ -22,7 +22,7 @@ export function assemble(o) {
   // in the game every metal's weight is pulled toward the middle, so a light one is not simply shoved out
   const blade = { ...s, metal: o.metal, thick: 6, rho: Math.round(6600 * (rho / 6600) ** .3) }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
   const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; }
-  const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods, look: { ...LOOKS[o.blade], trim: { ...LOOKS[o.blade].trim, finish: t[3] || 'satin' }, up: upgrades(o) } };
+  const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods, look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', up: upgrades(o) } };
   // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
   const want = clamp(6 * (6600 / rho) ** .42, 3, 9.5); let best = null; for (const k of [1, .92, 1.08, .84, 1.16, .76, 1.26, .68]) { blade.thick = +clamp(want * k, 3, 10).toFixed(2); if (playable(spec, 2)) { best = blade.thick; break; } } blade.thick = best ?? +want.toFixed(2); spec.ok = best != null; return spec;
 }

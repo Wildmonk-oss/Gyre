@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
 import { build, N, METALS, RIMS, bore } from './parts.js';
-import { drawUpgrades, roofOf } from './upgrades.js';
+import { coverGeometry } from './cover.js';
 import { drawBody, drawBase, TEETH } from './body.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
@@ -148,42 +148,18 @@ function skin(spec, c) {                                        // planar textur
 }
 // moulded plastic: the physics' own surface with side walls, as one geometry per colour
 // Drawn looks are cut like stones. Each lobe of the plastic becomes one gem: a straight-sided outline, a flat table on top, and between them the crown of a
-// brilliant (stars, kites and girdle facets). gA and gB tell the shader where the stone sits, so the cut on its underside lines up with the one you see on top.
+// brilliant. The stones themselves are laid out in cover.js. gA and gB tell the shader where the stone sits, so the cut on its underside lines up with the one you see on top.
 const facet = o => { const q = o.toNonIndexed(); q.computeVertexNormals(); return q; };
 const seat = (o, x, y, ang, lx, ly) => { const n = o.attributes.position.count, A = new Float32Array(n * 3), B = new Float32Array(n * 2), E = new Float32Array(n * 3).fill(1); for (let i = 0; i < n; i++) { A.set([x, y, ang], i * 3); B.set([lx, ly], i * 2); } o.setAttribute('gA', new THREE.BufferAttribute(A, 3)); o.setAttribute('gB', new THREE.BufferAttribute(B, 2)); o.setAttribute('gE', new THREE.BufferAttribute(E, 3)); return o; };
-const GIRDLE = [[0, -.55], [.16, -1], [.5, -1], [.84, -1], [1, -.5], [1, .5], [.84, 1], [.5, 1], [.16, 1], [0, .55]];
-function stones(pats, layer, at, tkOf) {
-  const pos = [], ga = [], gb = [], ge = [];
-  for (const { layer: l, nu, nv, P, k = 0 } of pats) { if (l !== layer) continue; const tk = tkOf(k), w = nv + 1, m = GIRDLE.length;
-    const pt = (u, v) => { const a = nu * Math.acos(1 - 2 * u) / Math.PI, b = nv * Math.acos(-v) / Math.PI, i = Math.min(nu - 1, a | 0), j = Math.min(nv - 1, b | 0), f = a - i, g = b - j, q = t => { const o = c => P[c * 3 + t]; const n = i * w + j; return (o(n) * (1 - g) + o(n + 1) * g) * (1 - f) + (o(n + w) * (1 - g) + o(n + w + 1) * g) * f; }; return [q(0), q(1), q(2)]; };
-    let H = 0; for (let i = 2; i < P.length; i += 3) H = Math.max(H, P[i]); H *= S * tk;
-    const G = [], T = [], M = [], B = []; for (const [u, v] of GIRDLE) { const q = pt(u, v), z = at(q[0], q[1]); G.push([q[0] * S, q[1] * S, z + .34 * H]); B.push([q[0] * S, q[1] * S, z - .16]); const c = pt(.5 + (u - .5) * .60, v * .56); T.push([c[0] * S, c[1] * S, at(c[0], c[1]) + (.45 * H + .60 * c[2] * S * tk)]); }
-    // one flat table: the plane that fits those points best
-    const n = m, cx = T.reduce((t, q) => t + q[0], 0) / n, cy = T.reduce((t, q) => t + q[1], 0) / n, cz = T.reduce((t, q) => t + q[2], 0) / n; let xx = 1e-9, yy = 1e-9, xy = 0, xz = 0, yz = 0; for (const q of T) { const x = q[0] - cx, y = q[1] - cy, z = q[2] - cz; xx += x * x; yy += y * y; xy += x * y; xz += x * z; yz += y * z; }
-    const D = xx * yy - xy * xy || 1e-9, sx = (xz * yy - yz * xy) / D, sy = (yz * xx - xz * xy) / D; for (const q of T) q[2] = cz + sx * (q[0] - cx) + sy * (q[1] - cy);
-    for (let i = 0; i < m; i++) { const a = G[i], b = G[(i + 1) % m], c = T[i], d = T[(i + 1) % m]; M.push([0, 1, 2].map(t => (a[t] + b[t]) * .27 + (c[t] + d[t]) * .23 + (t === 2 ? .10 * H : 0))); }
-    const C = [cx, cy, cz], ang = Math.atan2(cy, cx), ca = Math.cos(ang), sa = Math.sin(ang); let lx = .05, ly = .05; for (const q of G) { const x = q[0] - cx, y = q[1] - cy; lx = Math.max(lx, Math.abs(x * ca + y * sa)); ly = Math.max(ly, Math.abs(y * ca - x * sa)); }
-    // e: which of the three sides are real edges, not just seams inside one flat face
-    const tri = (a, b, c, e) => { const u = [0, 1, 2].map(t => b[t] - a[t]), v = [0, 1, 2].map(t => c[t] - a[t]), nz = u[0] * v[1] - u[1] * v[0], mx = (a[0] + b[0] + c[0]) / 3 - cx, my = (a[1] + b[1] + c[1]) / 3 - cy, N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], nz]; let F = [0, 1, 2]; if (N[0] * mx + N[1] * my + N[2] * .3 * (lx + ly) < 0) F = [0, 2, 1]; const V = [a, b, c]; for (const f of F) { pos.push(...V[f]); ga.push(cx, cy, ang); gb.push(lx, ly); ge.push(...[0, 1, 2].map(t => t === f || !e[t] ? 1 : 0)); } };       // e[t]: the side opposite corner t
-    for (let i = 0; i < m; i++) { const h = (i + m - 1) % m, x = (i + 1) % m;
-      tri(C, T[i], T[x], [1, 0, 0]); tri(T[i], M[i], T[x], [1, 1, 1]); tri(T[i], M[h], G[i], [1, 0, 1]); tri(T[i], G[i], M[i], [1, 1, 0]); tri(M[i], G[i], G[x], [1, 1, 1]); tri(G[i], B[i], G[x], [0, 1, 0]); tri(G[x], B[i], B[x], [0, 0, 0]); }
-  }
-  if (!pos.length) return null; const o = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['gA', ga, 3], ['gB', gb, 2], ['gE', ge, 3]]) o.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); o.computeVertexNormals(); return o;
-}
-function trimMesh(spec, d, z1, plas, tall = 1, t = spec.trim, top = null, gem = false) {               // top: height of the metal's top face at a given angle and radius, when it is not flat
-  const at = (x, y) => top ? Math.min(z1, top(Math.atan2(y, x), Math.hypot(x, y) * S)) : z1, n = Math.min(12, t.n || 3), many = (u, v) => trimPatches(spec.blade, t, d.c.R, spec.spin, u, v), pat = gem ? many(18, 14) : trimPatches(spec.blade, t, d.c.R, spec.spin, n * (t.layers > 1 ? 2 : 1) > 6 ? 12 : 18, n * (t.layers > 1 ? 2 : 1) > 6 ? 10 : 16), g = new THREE.Group(), fin = t.finish || 'satin';
-  if (gem) {
-    const tkOf = k => tall * (t.rough ? 1 - t.rough * [0, .5, .2, .75, .35, .6, .1, .85][k % 8] : 1); for (let L = 0; L < 2; L++) { const o = stones(pat, L, at, tkOf); if (o) g.add(new THREE.Mesh(o, plas(spec.colors[L ? 2 : 0], .5, { side: THREE.DoubleSide }))); }
-    // what stands on the plastic measures its height from the points, and a cut stone has few of them: keep the old smooth surface for that
-    const p = []; for (const { P, k = 0 } of pat) { const tk = tkOf(k); for (let i = 0; i < P.length; i += 3) p.push(P[i] * S, P[i + 1] * S, at(P[i], P[i + 1]) + P[i + 2] * S * tk); } g.fine = new THREE.Object3D(); g.fine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g;
-  }
+function trimMesh(spec, d, z1, plas) {
+  const t = spec.trim, n = Math.min(12, t.n || 3), pat = trimPatches(spec.blade, t, d.c.R, spec.spin, n * (t.layers > 1 ? 2 : 1) > 6 ? 12 : 18, n * (t.layers > 1 ? 2 : 1) > 6 ? 10 : 16), g = new THREE.Group(), fin = t.finish || 'satin';
   for (let L = 0; L < 2; L++) {
     const pos = [], idx = [], uv = [], put = (x, y, z) => { pos.push(x * S, y * S, z); uv.push(x * S / 5.6 + .5, y * S / 5.6 + .5); return pos.length / 3 - 1; };
-    for (const { layer, nu, nv, P, k = 0 } of pat) { const tk = tall * (t.rough ? 1 - t.rough * [0, .5, .2, .75, .35, .6, .1, .85][k % 8] : 1);
-      if (layer !== L) continue; const w = nv + 1, base = pos.length / 3; for (let i = 0; i < P.length; i += 3) put(P[i], P[i + 1], at(P[i], P[i + 1]) + P[i + 2] * S * tk);
+    for (const { layer, nu, nv, P } of pat) {
+      if (layer !== L) continue; const w = nv + 1, base = pos.length / 3; for (let i = 0; i < P.length; i += 3) put(P[i], P[i + 1], z1 + P[i + 2] * S);
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = base + i * w + j, b = a + 1, c = a + w, e = c + 1; idx.push(a, c, e, a, e, b); }
       const loop = []; for (let j = 0; j < nv; j++) loop.push(j); for (let i = 0; i < nu; i++) loop.push(i * w + nv); for (let j = nv; j > 0; j--) loop.push(nu * w + j); for (let i = nu; i > 0; i--) loop.push(i * w);
-      const hi = [], bot = []; for (const k of [...loop, loop[0]]) { const x = P[k * 3], y = P[k * 3 + 1]; hi.push(put(x, y, at(x, y) + P[k * 3 + 2] * S * tk)); bot.push(put(x, y, at(x, y) - (top ? .16 : .05))); } for (let i = 0; i < loop.length; i++) idx.push(hi[i], bot[i + 1], bot[i], hi[i], hi[i + 1], bot[i + 1]);
+      const hi = [], bot = []; for (const k of [...loop, loop[0]]) { const x = P[k * 3], y = P[k * 3 + 1]; hi.push(put(x, y, z1 + P[k * 3 + 2] * S)); bot.push(put(x, y, z1 - .05)); } for (let i = 0; i < loop.length; i++) idx.push(hi[i], bot[i + 1], bot[i], hi[i], hi[i + 1], bot[i + 1]);
     }
     if (!idx.length) continue; const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setIndex(idx); o.computeVertexNormals();
     const col = spec.colors[L ? 2 : 0], m = plas(col, .5, { satin: { roughness: .5 }, matte: { roughness: .8, specularIntensity: .5 }, frosted: { roughness: .62, transparent: true, opacity: .74, kind: 'frosted' }, clear: { roughness: .16, transparent: true, opacity: .56, envMapIntensity: 1.1, kind: 'frosted' }, glossy: { roughness: .3, clearcoat: .35, clearcoatRoughness: .25 }, pearl: { roughness: .42, clearcoat: .3, clearcoatRoughness: .3, iridescence: .7, iridescenceIOR: 1.5, iridescenceThicknessRange: [180, 420] }, chrome: { roughness: .2, metalness: .95, envMapIntensity: 1.2 } }[fin] || {});
@@ -203,11 +179,11 @@ function emblem(k) {
   return s;
 }
 function badge(spec, z, plas, gem = false) {
-  const g = new THREE.Group(), c = spec.colors, r = .60, disc = new THREE.Mesh(new THREE.LatheGeometry([[r + .07, z - .22], [r + .07, z - .03], [r + .02, z + .02], [r - .04, z + .03], [r - .08, z], [0, z - (gem ? .07 : .005)]].map(q => new THREE.Vector2(...q)), gem ? 18 : 56), plas(c[1], .5, { side: THREE.DoubleSide })); disc.geometry.rotateX(Math.PI / 2); if (gem) disc.geometry = seat(facet(disc.geometry), 0, 0, 0, r, r);
+  const g = new THREE.Group(), c = spec.colors, r = .60, disc = new THREE.Mesh(new THREE.LatheGeometry([[r + .07, z - .22], [r + .07, z - .03], [r + .02, z + .02], [r - .04, z + .03], [r - .08, z], [0, z - (gem ? .07 : .005)]].map(q => new THREE.Vector2(...q)), gem ? 6 : 56), plas(c[1], .5, { side: THREE.DoubleSide })); disc.geometry.rotateX(Math.PI / 2); if (gem) disc.geometry = seat(facet(disc.geometry), 0, 0, 0, r, r);
   const e = new THREE.ExtrudeGeometry(emblem(((spec.emblem | 0) % 8 + 8) % 8), { depth: gem ? .2 : .11, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelOffset: -.05, bevelSegments: 2, curveSegments: 10 }); e.scale(r * .74, r * .74, r * .74); e.translate(0, 0, z - (gem ? .045 : .005));
   const l = new THREE.Color(c[1]), lum = v => { const q = new THREE.Color(v); return q.r * .3 + q.g * .6 + q.b * .1; }, face = Math.abs(lum(c[2]) - lum(c[1])) > Math.abs(lum(c[0]) - lum(c[1])) ? c[2] : c[0]; g.add(disc, new THREE.Mesh(e, plas(face, .38, gem ? { side: THREE.DoubleSide } : { roughness: .34, clearcoat: .25, clearcoatRoughness: .35 }))); return g;
 }
-// spec.look { body, h (mm), tall (times), trim }: draw the blade with a shaped body from body.js, taller than the simulator has it. The outline and the tip stay true.
+// spec.look { body, h (mm), tall (how thick the cover is), cover, reach }: draw the blade with a shaped body from body.js, taller than the simulator has it. The outline and the tip stay true.
 export const lookTop = (spec, d) => spec.look ? d.zlo + (d.zhi - d.zlo) * .5 + spec.look.h / 1000 : d.zhi;
 export function makeTopMesh(spec) {
   const d = build(spec), g = new THREE.Group(), [map, orm] = skin(spec, d.c), b = spec.blade, seg = N;                                             // drawn at the physics' own resolution, so dents, burrs and missing teeth are real geometry
@@ -218,17 +194,17 @@ export function makeTopMesh(spec) {
   const plas = (c, r = .52, o = {}) => { const { kind = 'plastic', ...k } = o; return surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c).lerp(new THREE.Color('#8b8780'), .02), roughness: Math.max(r * .72, .27), specularIntensity: 1, envMapIntensity: 1.05, ...k }), kind, age, seed); };
   // the coloured parts of a drawn blade: clear, dyed plastic cut like a gemstone
   const jewel = (c, r = .5, o = {}) => { const m = surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c), roughness: .05, specularIntensity: 1, ior: 1.5, envMapIntensity: .62, ...o }), 'jewel', age, seed); return m; };
-  const z0 = d.zlo * S, z1 = lookTop(spec, d) * S, look = spec.look, tall = look?.tall || 1, trim = look?.trim || spec.trim, bv = -Math.sin(b.bevel * Math.PI / 180) * (d.zhi - d.zlo) * S, ri = bore(b) / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
-  const blade = new THREE.Group(), tr = trimOn(trim), ring = (p, n, m) => ringMesh(p, d.c.R, n, m);
-  const shape = look && drawBody(look.body, { R: d.c.R, ri, z0, z1, lo, hi, n: d.lobes, dir: spec.spin < 0 ? -1 : 1, ring, metal, plas: jewel, colors: spec.colors }); if (shape) blade.add(shape.rim);
+  const z0 = d.zlo * S, z1 = lookTop(spec, d) * S, look = spec.look, tall = look?.tall || 1, trim = spec.trim, bv = -Math.sin(b.bevel * Math.PI / 180) * (d.zhi - d.zlo) * S, ri = bore(b) / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
+  const blade = new THREE.Group(), tr = look || trimOn(trim), ring = (p, n, m) => ringMesh(p, d.c.R, n, m);
+  const shape = look && drawBody(look.body, { R: d.c.R, ri, z0, z1, lo, hi, n: d.lobes, dir: spec.spin < 0 ? -1 : 1, ring, metal }); if (shape) blade.add(shape.rim);
   else blade.add(ringMesh([{ r: ri, z: z0 + .05 }, { d: .26 + lo, z: z0 }, { d: .05 + lo, z: z0 + .09 }, { d: .0 + lo * .8, z: z0 + .16 }, { d: 0 + hi * .8, z: z1 - .14 }, { d: .07 + hi, z: z1 - .05 }, { d: .22 + hi, z: z1 }, { d: .5 + hi, z: z1 - .015 }, { r: ri + .42, z: z1 - .07 }, { r: ri + .1, z: z1 + .03 }, { r: ri + .02, z: z1 - .1 }], d.c.R, seg, metal));
   const cap = new THREE.Mesh(new THREE.LatheGeometry([...(tr ? [[ri + .03, z1 - .12], [ri + .01, z1 + .005], [ri - .16, z1 + .015], [0, z1 + .015]] : [[ri + .03, z1 - .12], [ri + .01, z1 + .02], [ri - .16, z1 + .1], [ri - .42, z1 + .09], [.62, z1 + .16], [0, z1 + .16]])].map(p => new THREE.Vector2(...p)), 96), surface(new THREE.MeshPhysicalMaterial({ map, roughness: .5, envMapIntensity: .8 }), 'plastic', age, seed));
   { const hub = new THREE.Mesh(new THREE.LatheGeometry([...(look ? [[ri + .01, z1 - .1]] : []), [ri + .02, z0 + .1], [ri - .08, z0 + .2], [1.0, z0 + .24], [.2, z0 + .24]].map(q => new THREE.Vector2(...q)), 72), (look ? jewel : plas)(spec.colors[1], .5, { side: THREE.DoubleSide })); hub.geometry.rotateX(Math.PI / 2); blade.add(hub); }
   cap.geometry.rotateX(Math.PI / 2); { const q = cap.geometry.attributes, u = q.uv, p = q.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5.6 + .5, p.getY(i) / 5.6 + .5); } cap.material.side = THREE.DoubleSide; blade.add(cap);
-  const plastic = tr ? trimMesh(spec, d, z1, look ? jewel : plas, tall, trim, shape?.top, !!look) : null; if (plastic) blade.add(plastic);
-  const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); blade.add(badge(spec, zb, look ? jewel : plas, !!look));
-  if (look) { const post = new THREE.Mesh(new THREE.LatheGeometry([[.78, z1 - .05], [.70, z1 + .06], [.67, zb - .1]].map(q => new THREE.Vector2(...q)), 56), jewel(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post);
-    if (look.jag || look.up) blade.add(drawUpgrades(look, { R: d.c.R, ri, z0, z1, zb, foot: shape.foot, dir: spec.spin < 0 ? -1 : 1, roof: roofOf(plastic?.fine || plastic, (a, r) => r < ri + .05 ? z1 : shape.top(a, r)), colors: spec.colors, metal: METALS[b.metal].color, plas, jewel })); }
+  if (look) {                                                  // the character's own cover, over as much of this blade as its kind of top has plastic
+    const h = .2 + .07 * tall; coverGeometry(look.cover, { R: d.c.R, r0: .78, reach: look.reach, h, dir: spec.spin < 0 ? -1 : 1, at: (a, r) => r < ri + .05 ? z1 : Math.min(z1, shape.top(a, r)) }).forEach((o, i) => { if (o) blade.add(new THREE.Mesh(o, jewel(spec.colors[i], .5, { side: THREE.DoubleSide }))); });
+    const zb = z1 + h + .1, post = new THREE.Mesh(new THREE.LatheGeometry([[.76, z1 - .05], [.74, z1 + h * .7], [.62, zb - .1]].map(q => new THREE.Vector2(...q)), 56), jewel(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post, badge(spec, zb, jewel, true));
+  } else { if (tr) blade.add(trimMesh(spec, d, z1, plas)); blade.add(badge(spec, z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) : .24), plas)); }
   const low = new THREE.Group(), cz = d.pieces[1].zlo * S, ch = d.pieces[1].zhi * S;
   low.add(ringMesh([{ r: .3, z: cz }, { d: .1, z: cz }, { d: 0, z: cz + .08 }, { d: 0, z: ch - .3 }, { d: .12, z: ch - .2 }, { r: .7, z: ch }, { r: .62, z: ch }, { r: .58, z: ch - .12 }, { r: .02, z: ch - .12 }], d.pieces[1].c.R, 180, (look ? jewel : plas)(spec.colors[1], .36)));
   const tp = [[0, 0]], rg = d.tipRings.map(q => ({ rd: q.rd * S, rf: q.rf * S, z: q.z * S })), prof = [];
