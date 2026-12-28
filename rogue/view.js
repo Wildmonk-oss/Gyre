@@ -12,6 +12,7 @@ import { KITS } from './kits.js';
 const V3 = THREE.Vector3, C = c => new THREE.Color(c), TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const UV = 'varying vec2 u; varying vec3 p; void main(){ u=uv; p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const add = (u, f, o = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: UV, fragmentShader: 'varying vec2 u; varying vec3 p; ' + f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...o });
+export const LIVE = 190;
 const ZUP = new V3(0, 0, 1), V = new V3(), QZ = new THREE.Quaternion(), QT = new THREE.Quaternion();
 export class FightView {
   constructor(stage) {
@@ -179,18 +180,20 @@ export class FightView {
     if (o.ride) return; if (this.cam.fov !== 30) { this.cam.fov = 30; this.cam.updateProjectionMatrix(); } this.camera(dt, f, o); this.host?.update(dt, this.cam); const E = st.eye(); r.setRenderTarget(E); r.setClearColor('#0a0b18', 1); r.clear(); r.render(this.scene, this.cam); st.shade(E, this.cam); const ex = st.exposure; st.exposure = 1.18; st.finish(E); st.exposure = ex;
   }
   // ---- the live fight ----
-  // The fight's own flat space (x along the line between the two tops, y away from the camera, z up) is laid over the arena: O is its origin, th its turn. One arena centimetre is 1.22 of its units, which is the size the fighters were built for.
+  // The fight's own flat space (x along the line between the two tops, y away from the camera, z up) is laid over the arena: O is its origin, th its turn. LIVE of its units make a metre, so a bigger number means smaller fighters on the same tops.
   // B: the two bodies from the physics. Everything the fight draws, sparks and all, then works unchanged.
   live(dt, f, B, ar, o = {}) {
-    const [a, b] = B, S = 122, dx = b.s[0] - a.s[0], dy = b.s[1] - a.s[1], th = Math.atan2(dy, dx), mx = (a.s[0] + b.s[0]) / 2, my = (a.s[1] + b.s[1]) / 2, fl = this._fl ||= [0, 0, 0]; ar.floor(mx, my, fl); const L = this.lv ||= { O: new V3(), z: 0 }; L.z += (Math.max(-.01, fl[0]) - L.z) * (1 - Math.exp(-dt * 8)); L.O.set(mx * 100, my * 100, L.z * 100); L.th = th;
-    const c = this.cam, w = this.stage.cam; w.updateMatrixWorld(); c.position.copy(w.position).sub(L.O).multiplyScalar(1.22).applyAxisAngle(ZUP, -th); c.quaternion.copy(w.quaternion).premultiply(QZ.setFromAxisAngle(ZUP, -th)); c.fov = w.fov; c.aspect = this.stage.W / this.stage.H; c.near = 1; c.far = 400; c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.frame(dt, f, { k: o.k ?? 1, ride: { B, S, th, z: L.z, gone: o.gone } }); this.stage.over = src => this.overlay(src);
+    const [a, b] = B, s = f.flip ? -1 : 1, dx = (b.s[0] - a.s[0]) * s, dy = (b.s[1] - a.s[1]) * s, th = Math.atan2(dy, dx), mx = (a.s[0] + b.s[0]) / 2, my = (a.s[1] + b.s[1]) / 2, fl = this._fl ||= [0, 0, 0], K = LIVE / 100; ar.floor(mx, my, fl); const L = this.lv ||= { O: new V3(), z: 0 }, up = ((this.men[0].lift + this.men[1].lift) / 2 || 0) * (1 / 122 - 1 / LIVE); L.z += (Math.max(-.01, fl[0]) - L.z) * (1 - Math.exp(-dt * 8)); L.O.set(mx * 100, my * 100, (L.z + up) * 100);
+    if (this.wasFlip !== f.flip) { this.wasFlip = f.flip; for (const m of this.men) { if (m.yaw != null) m.yaw += Math.PI; m.offx = -(m.offx || 0); } }
+    const c = this.cam, w = this.stage.cam; w.updateMatrixWorld(); c.position.copy(w.position).sub(L.O).multiplyScalar(K).applyAxisAngle(ZUP, -th); c.quaternion.copy(w.quaternion).premultiply(QZ.setFromAxisAngle(ZUP, -th)); c.fov = w.fov; c.aspect = this.stage.W / this.stage.H; c.near = 1; c.far = 600; c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.frame(dt, f, { k: o.k ?? 1, ride: { B, th, z: L.z + up, gone: o.gone, off: o.off, s } }); this.stage.over = src => this.overlay(src);
   }
   rideOn(m, i, q, act, dt, R) {
-    const s = R.B[i].s, d = this.tops[i].userData.def, c = Math.cos(-R.th), n = Math.sin(-R.th), ax = s[19] * c - s[20] * n, ay = s[19] * n + s[20] * c, T = m.tilt ||= new V3(0, 0, 1); T.lerp(V.set(ax * .6, ay * .6, 1).normalize(), 1 - Math.exp(-dt * 12)).normalize(); q.D = this.D = Math.abs(q.x) * 2; const hop = m.hang = (m.hang || 0) + ((q.hang ? 1 : 0) - (m.hang || 0)) * (1 - Math.exp(-act * 11));
-    // always turned to the rival, with just enough toward the camera to show a face
-    const dir = i ? -1 : 1, goal = i ? Math.PI + .36 : -.36; m.yaw ??= goal; m.yaw += (goal - m.yaw) * (1 - Math.exp(-dt * 9)); m.root.rotation.set(0, 0, m.yaw); QT.setFromUnitVectors(ZUP, T); m.root.quaternion.premultiply(QT); V.set(0, 0, (m.lift || 0) + hop * 2.6).applyQuaternion(QT); m.root.position.set(q.x + V.x, V.y, (s[2] - d.zc - R.z) * R.S + V.z); m.root.visible = !(R.gone & (1 << i));
-    m.update(act, q, this.cam.position); this.tops[i].position.x = q.x; this.fl.x.value[i].set(q.x, 0, 1); const S = this.shield[i]; S.k = Math.max((S.k || 0) - dt * 3.2, q.st === 'guard' ? .55 : 0); S.o.visible = S.k > .02; if (S.o.visible) { S.o.position.set(q.x + dir * .6, -.4, 6.6 + m.root.position.z - (m.lift || 0)); S.o.rotation.set(Math.PI / 2, dir > 0 ? Math.PI : 0, 0); S.m.uniforms.k.value = S.k; }
+    const s = R.B[i].s, d = this.tops[i].userData.def, c = Math.cos(-R.th), n = Math.sin(-R.th), ax = s[19] * c - s[20] * n, ay = s[19] * n + s[20] * c, T = m.tilt ||= new V3(0, 0, 1), dir = q.dir, home = (i ? 1 : -1) * R.s * q.D0 / 2; T.lerp(V.set(ax * .6, ay * .6, 1).normalize(), 1 - Math.exp(-dt * 12)).normalize(); const hop = m.hang = (m.hang || 0) + ((q.hang ? 1 : 0) - (m.hang || 0)) * (1 - Math.exp(-act * 11));
+    // they stay on their tops, and leap across for the moment a blow lands. In a special the rules say where they are
+    const M = q.M[q.st], strike = M && !q.cock && q.f >= M.s - 1 && q.f <= M.s + M.a + 5, want = R.off ? q.x - home : strike ? dir * Math.max(0, q.D0 - 6.6) * .86 : q.st === 'hurt' || q.st === 'stun' ? -dir * .5 : 0; m.offx = (m.offx || 0) + (want - (m.offx || 0)) * (1 - Math.exp(-dt * (strike ? 34 : 13))); const x = home + m.offx; q.D = Math.max(5.6, q.D0 - Math.abs(m.offx));
+    let goal = (dir > 0 ? 0 : Math.PI) - dir * .36; m.yaw ??= goal; goal += Math.round((m.yaw - goal) / TAU) * TAU; m.yaw += (goal - m.yaw) * (1 - Math.exp(-dt * 11)); m.root.rotation.set(0, 0, m.yaw); QT.setFromUnitVectors(ZUP, T); m.root.quaternion.premultiply(QT); V.set(0, 0, m.lift || 0).multiplyScalar(LIVE / 122).applyQuaternion(QT); m.root.position.set(x + V.x, V.y, (s[2] - d.zc - R.z) * LIVE + V.z + hop * 2.6 + Math.min(2.4, Math.abs(m.offx) * .5)); m.root.visible = !(R.gone & (1 << i)); q.X = x;
+    m.update(act, q, this.cam.position); this.tops[i].position.x = x; this.fl.x.value[i].set(x, 0, 1); const S = this.shield[i]; S.k = Math.max((S.k || 0) - dt * 3.2, q.st === 'guard' ? .55 : 0); S.o.visible = S.k > .02; if (S.o.visible) { S.o.position.set(x + dir * .6, -.4, 6.6 + m.root.position.z - (m.lift || 0)); S.o.rotation.set(Math.PI / 2, dir > 0 ? Math.PI : 0, 0); S.m.uniforms.k.value = S.k; }
   }
   // drawn over the finished picture of the arena, with a depth of their own
   overlay(src) {

@@ -23,7 +23,7 @@ export function upright(b, k) {
 const SPIN = { first: 4.8, next: 1.4, keep: 0.7 };
 export class Gimmicks {
   constructor(sim, cfg) {
-    this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.drive = [0, 0]; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
+    this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.met = 0; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
     if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, left: ABILITIES[id].uses }))); this.ready = [0, 0]; this.think = 2.5;
     this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0 })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
@@ -61,13 +61,10 @@ export class Gimmicks {
     if (m.big === 3) { scaleSpin(b, .86); if (b.clicks < 2) { b.clicks++; b.lockPhi = b.clicks / 3; s.events.push({ type: 'click', t: s.t, a: b.id, n: b.clicks }); } }
     for (const q of this.g) q.was = 0; return true;
   }
-  // Between blows the avatars hold their tops at arm's length and square on: a soft tie that pulls them in from afar, lets them trade, and lets go while someone is flying.
+  // The tops are left to the physics. Only when they have missed each other for a while are they drawn together, gently, and harder the longer it goes on.
   footing(s, dt) {
-    const [a, b] = s.bodies; if (s.over || s.t < .35 || !a.active || !b.active || !a.alive || !b.alive || this.g[0].split || this.g[1].split) return; const dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, nx = dx / l, ny = dy / l, rx = b.s[V] - a.s[V], ry = b.s[V + 1] - a.s[V + 1], vr = rx * nx + ry * ny, vt = -rx * ny + ry * nx, loose = s.t < this.free, L0 = a.def.Rm + b.def.Rm + .013, [da, db] = this.drive, pull = da - db;
-    let ar = 0; if (!loose) { const e = l - L0; ar = -clamp(e * 60, -2.2, 3.6) - vr * (e > .05 ? 2.2 : 6); if (vr < -.75) ar += (-.75 - vr) * 14; } else ar = -vr * .6; const at = -vt * (loose ? 1.5 : 5);
-    for (const [q, g] of [[a, -.5], [b, .5]]) { q.s[V] += g * (ar * nx - at * ny) * dt; q.s[V + 1] += g * (ar * ny + at * nx) * dt; const c = loose ? 0 : .9; q.s[V] -= (q.s[X] * 6 + q.s[V] * c) * dt; q.s[V + 1] -= (q.s[X + 1] * 6 + q.s[V + 1] * c) * dt; }
-    // the player's own push along the line: walking, dashing, a lunge. Never fights a knock already under way
-    [[a, da, 0], [b, db, 1]].forEach(([q, d, i]) => { if (!d || s.t - this.kick[i] < .12) return; const v = q.s[V] * nx + q.s[V + 1] * ny, f = clamp((d - v) * 16, -9, 9) * dt; if (Math.sign(f) === Math.sign(d)) { q.s[V] += nx * f; q.s[V + 1] += ny * f; } });
+    const [a, b] = s.bodies; if (s.over || s.t < .6 || s.t < this.free || !a.active || !b.active || !a.alive || !b.alive || this.g[0].split || this.g[1].split) return; const w = s.t - Math.max(.4, this.met || 0) - .55; if (w <= 0) return;
+    const dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; if (l < a.def.Rm + b.def.Rm + .002) return; const dv = Math.min(4, .8 + 2.2 * w) * dt; for (const [q, g] of [[a, 1], [b, -1]]) { q.s[V] += g * dx / l * dv; q.s[V + 1] += g * dy / l * dv; }
   }
   effects(s, dt) {
     if (this.live) this.footing(s, dt);
@@ -135,7 +132,7 @@ export class Gimmicks {
   }
   foe(b) { const o = this.sim.bodies[b.id ? 0 : 1]; return o && o.active ? o : null; }
   hit(s, e) {
-    if (e.b < 0) return; const own = i => s.bodies[i]?.owner, ia = own(e.a), ib = own(e.b); if (ia === ib) return;
+    if (e.b < 0) return; if (e.peak > 40) this.met = s.t; const own = i => s.bodies[i]?.owner, ia = own(e.a), ib = own(e.b); if (ia === ib) return;
     for (const i of [ia, ib]) {
       const b = s.bodies[i], q = this.g[i], p = this.pre[i], o = s.bodies[i ? 0 : 1]; if (!q || !b.active || !b.alive || q.split) continue; if (e.peak > 180) q.hits++;
       for (const F of this.fx) if (F.id === 'tilt' && F.i === i && !F.done && s.t <= F.until && e.peak > 80 && o.active) { F.done = true; const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; o.s[V] += dx / l * 0.9; o.s[V + 1] += dy / l * 0.9; scaleSpin(o, 0.92); this.say(b, 'slam'); }
