@@ -61,3 +61,11 @@ body::after{content:none}
 .list button[data-r="2"],.moves button[data-r="2"],.tags span[data-r="2"]{border-color:#5b9bff}.list button[data-r="3"],.moves button[data-r="3"],.tags span[data-r="3"]{border-color:#ffc21a}
 .list em{font-style:normal;display:grid;justify-items:end;align-content:center;gap:5px}.moves .rar,.tags .rar{margin-left:8px}
 .list button[aria-pressed=true] .rar{color:#1d1511;text-shadow:none}
+/* the launch as film: black bars, a dark edge, the rival's name in the lower third */
+#cine{position:fixed;inset:0;pointer-events:none;overflow:hidden}#cine::before,#cine::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .7s cubic-bezier(.3,0,.1,1)}#cine::before{top:0;transform:translateY(-101%)}#cine::after{bottom:0;transform:translateY(101%)}.cine #cine::before,.cine #cine::after{transform:none}
+#cine{background:radial-gradient(ellipse at 45% 42%,#0000 45%,#000c 115%) no-repeat;background-size:0 0}.wind #cine,.arrive #cine{background-size:100% 100%}
+.side,#launch{transition:translate .55s cubic-bezier(.2,.8,.2,1),opacity .4s}.arrive .side.l,.wind .side.l{translate:-60px 0;opacity:0}.arrive .side.r,.wind .side.r{translate:60px 0;opacity:0}.arrive #launch{translate:0 70px;opacity:0}.go #launch{translate:0 40px;opacity:0;transition-duration:.25s}.arrive #ui,.hush #ui{pointer-events:none}.arrive #ui *,.hush #ui *{pointer-events:none}
+#intro{position:absolute;left:clamp(20px,6vw,90px);bottom:calc(9vh + 26px);color:#fff;display:grid;gap:4px;opacity:0;translate:-24px 0;transition:opacity .35s,translate .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}.arrive #intro{opacity:1;translate:0}
+#intro b{font:800 clamp(52px,9vw,120px)/.9 var(--rune);color:var(--sun);text-shadow:var(--drop)}#intro span{font:700 clamp(18px,2.2vw,28px)/1.2 var(--disp);text-shadow:2px 2px 0 #000}#intro small{font:500 clamp(15px,1.5vw,19px)/1.3 var(--disp);color:#e6d9c4;text-shadow:2px 2px 0 #000}
+/* a phone on its side: the minigame moves left and leaves the hand the rest of the picture */
+@media(max-height:520px) and (min-aspect-ratio:1/1){#launch.live{left:calc(10px + env(safe-area-inset-left));transform:none;width:44vw}}

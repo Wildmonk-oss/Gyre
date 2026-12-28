@@ -270,3 +270,4 @@ export class Avatar {
   pose_(n) { this.show = POSE[n] || POSE.idle; }
   dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }
+export { limb, ball, lathe, plate, horn, put };

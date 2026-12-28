@@ -1,7 +1,7 @@
 // The three launch minigames. Each draws itself into `el`, takes taps, and calls done(score) exactly once.
 // Timing runs on the wall clock, not on frames, so a slow machine plays the same game.
 import { LAUNCHERS } from './launch.js';
-export function launchGame(id, el, { sfx, wide, done }) {
+export function launchGame(id, el, { sfx, wide, done, hit }) {
   const L = LAUNCHERS[id], now = () => performance.now() / 1000; let raf = 0, over = false, tap;
   el.innerHTML = `<div class="lg ${L.style}"><div class="row" style="justify-content:space-between"><h3>${L.name}</h3><span class="lgmsg" aria-live="polite"></span></div><div class="track"></div><button class="go tap">${L.style === 'mash' ? 'Mash' : 'Tap'}</button><p class="sub">${L.style === 'timing' ? `Tap when the needle is in the red${L.hits > 1 ? `, ${L.hits} times` : ''}.` : L.style === 'mash' ? 'Tap as fast as you can. The clock starts on your first tap.' : 'Tap as each dot reaches the ring.'}${document.body.classList.contains('touch') ? '' : ' Space works too.'}</p></div>`;
   const track = el.querySelector('.track'), msg = el.querySelector('.lgmsg'), btn = el.querySelector('.tap');
@@ -24,6 +24,6 @@ export function launchGame(id, el, { sfx, wide, done }) {
     loop(t => { B.forEach((b, i) => { const x = 16 + (b.t - t) * 46; dots[i].style.left = x + '%'; dots[i].style.display = x > 102 || x < 0 ? 'none' : ''; if (b.s == null && t > b.t + win * 2) { b.s = 0; dots[i].className = 'miss'; } }); if (ticked < B.length && t >= B[ticked].t) { sfx.tone(900, 700, .06, .2, 'triangle'); ticked++; } if (t > B[B.length - 1].t + .45) { const s = score(); end(s, s > .9 ? 'Perfect launch' : s > .55 ? 'Good launch' : 'Off beat'); } });
     tap = () => { const t = now(); let best = null; for (const b of B) if (b.s == null && (!best || Math.abs(b.t - t) < Math.abs(best.t - t))) best = b; const d = best ? Math.abs(best.t - t) : 9; if (d > win * 2) { extra++; msg.textContent = 'Early'; return; } best.s = d < win ? 1 : .6; dots[B.indexOf(best)].className = d < win ? 'hit' : 'ok'; msg.textContent = d < win ? 'Perfect' : 'Good'; sfx.play('ui'); };
   }
-  btn.onpointerdown = e => { e.preventDefault(); if (!over) tap(); };
-  return { tap: () => { if (!over) tap(); }, stop: () => { over = true; cancelAnimationFrame(raf); }, style: L.style };
+  btn.onpointerdown = e => { e.preventDefault(); if (!over) { hit?.(); tap(); } };
+  return { tap: () => { if (!over) { hit?.(); tap(); } }, stop: () => { over = true; cancelAnimationFrame(raf); }, style: L.style };
 }
