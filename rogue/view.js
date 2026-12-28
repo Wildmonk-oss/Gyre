@@ -5,6 +5,7 @@ import { METALS } from '../parts.js';
 import { AVATARS } from './data.js';
 import { Avatar } from './avatar.js';
 import { Hand } from './hand.js';
+import { Host } from './host.js';
 import { dress } from './gear.js';
 import { Fx, EL } from './fx.js';
 import { KITS } from './kits.js';
@@ -40,7 +41,9 @@ export class FightView {
     const zig = new THREE.Shape([[-.2, -4.6], [.95, -.7], [.2, -.9], [1.15, 2.6], [.3, 2.3], [1, 5.4], [-.9, 1.3], [-.1, 1.5], [-1, -1.9], [-.25, -1.6]].map(q => new THREE.Vector2(...q))), g3 = new THREE.ExtrudeGeometry(zig, { depth: .3, bevelSize: .06, bevelThickness: .08 }); g3.rotateX(Math.PI / 2);
     this.gm = { storm: g3, feather: g1, blade: g2, dust: new THREE.IcosahedronGeometry(2.6, 3), pearl: new THREE.IcosahedronGeometry(1, 2), wave: new THREE.TorusGeometry(2.4, .75, 10, 24, Math.PI), orb: new THREE.IcosahedronGeometry(1, 2) }; this.shot = []; this.shield = [0, 1].map(() => { const m = add({ c: { value: C('#9fd0ff') }, k: { value: 0 }, t: this.bg.t }, 'uniform vec3 c; uniform float k,t; void main(){ vec2 q=u*vec2(7.,9.); q.x+=.5*mod(floor(q.y),2.); vec2 f=abs(fract(q)-.5); float e=smoothstep(.36,.48,max(f.x*.9+f.y*.5,f.y)); float r=length((u-.5)*2.); gl_FragColor=vec4(c*(.5+1.9*e),k*(.18+.6*e)*(1.-smoothstep(.82,1.,r))); }'), o = new THREE.Mesh(new THREE.SphereGeometry(4.3, 28, 18, -.9, 1.8, .7, 1.7), m); o.visible = false; s.add(o); return { o, m }; });
   }
-  clear() { this.fx.clear(); this.stage.hold(); if (this.auras) for (const a of this.auras) { a.o.visible = false; a.surge = 0; } for (const m of this.men) { this.scene.remove(m.root); m.dispose(this.stage.r); } for (const t of this.tops) { this.scene.remove(t); disposeTree(t); } this.men = []; this.tops = []; for (const s of this.shot) this.scene.remove(s); this.shot = []; for (const d of this.sd) d.l = 0; for (const L of [this.rings, this.stars, this.arcs]) for (const q of L) { q.l = 0; q.o.visible = false; } }
+  // the bound, behind whoever is alone in the ring
+  gather(kind, cast, skip, fog, own) { this.host ||= new Host(this.scene, this.stage.r); this.host.fog.value.set(fog); this.host.stand(kind, cast, skip, own); }
+  clear() { this.host?.clear(); this.fx.clear(); this.stage.hold(); if (this.auras) for (const a of this.auras) { a.o.visible = false; a.surge = 0; } for (const m of this.men) { this.scene.remove(m.root); m.dispose(this.stage.r); } for (const t of this.tops) { this.scene.remove(t); disposeTree(t); } this.men = []; this.tops = []; for (const s of this.shot) this.scene.remove(s); this.shot = []; for (const d of this.sd) d.l = 0; for (const L of [this.rings, this.stars, this.arcs]) for (const q of L) { q.l = 0; q.o.visible = false; } }
   // list of {spec, avatar}: two for a fight, one for a portrait
   load(L, pal) {
     // the same two, not yet fought with: keep them, building a top takes a while
@@ -172,7 +175,7 @@ export class FightView {
     // effects
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), X = new V3(1, 0, 0), v = new V3(), P = new V3(), Z = new V3(); for (let i = 0; i < this.N; i++) { const d = this.sd[i]; if (d.l <= 0) { if (!d.off) { M.makeScale(0, 0, 0); this.sp.setMatrixAt(i, M); d.off = 1; } continue; } d.off = 0; d.l -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 60 * dt; const g = Math.exp(-dt * 3.4); d.vx *= g; d.vy *= g; d.vz *= g; if (d.z < .1) { d.z = .1; d.vz = Math.abs(d.vz) * .4; } const k = Math.max(0, d.l / d.m); v.set(d.vx, d.vy, d.vz); const sp = v.length() + .01; Q.setFromUnitVectors(X, v.divideScalar(sp)); M.compose(P.set(d.x, d.y, d.z), Q, Z.set(Math.max(.15, sp * .055 * d.s) * k, d.s * k * 1.2, d.s * k * 1.2)); this.sp.setMatrixAt(i, M); } this.sp.instanceMatrix.needsUpdate = true;
     for (const q of this.rings) if (q.l > 0) { q.l -= dt; const k = 1 - Math.max(0, q.l) / q.m0; q.o.scale.setScalar(q.s * (.25 + .75 * (1 - (1 - k) ** 3))); q.m.uniforms.k.value = 1 - k; if (q.flat) q.o.rotation.set(0, 0, 0); else q.o.quaternion.copy(this.cam.quaternion); if (q.l <= 0) q.o.visible = false; } for (const q of this.stars) if (q.l > 0) { q.l -= dt; const k = 1 - Math.max(0, q.l) / q.m0; q.o.scale.setScalar(q.s * 1.25); q.m.uniforms.k.value = k < .25 ? .6 + k * 1.6 : 1 - (k - .25) / .75; q.o.quaternion.copy(this.cam.quaternion); if (q.l <= 0) q.o.visible = false; } for (const q of this.arcs) if (q.l > 0) { q.l -= act; const k = 1 - Math.max(0, q.l) / q.m0; q.o.rotation.set(Math.PI / 2, 0, 0); q.o.rotateZ((q.tilt + (q.tilt < -1 ? 1 : -1) * k * 2.2) * 1); q.m.uniforms.k.value = 1 - k; if (q.l <= 0) q.o.visible = false; }
-    this.camera(dt, f, o); const E = st.eye(); r.setRenderTarget(E); r.setClearColor('#0a0b18', 1); r.clear(); r.render(this.scene, this.cam); st.shade(E, this.cam); const ex = st.exposure; st.exposure = 1.18; st.finish(E); st.exposure = ex;
+    this.camera(dt, f, o); this.host?.update(dt, this.cam); const E = st.eye(); r.setRenderTarget(E); r.setClearColor('#0a0b18', 1); r.clear(); r.render(this.scene, this.cam); st.shade(E, this.cam); const ex = st.exposure; st.exposure = 1.18; st.finish(E); st.exposure = ex;
   }
   // Both fighters, live, floating in front of the split backdrop: they slide in with a full turn, then bob and sway while their tops keep spinning.
   duo(dt) {
