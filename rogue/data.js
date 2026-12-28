@@ -33,30 +33,43 @@ export const GIMMICKS = {
 // ---- blades: only the shape. Thickness follows from the metal so the weight stays playable ----
 const B = (name, rarity, note, s) => ({ name, rarity, note, s: { depth: 1.2, rake: 0, edge: 1.1, inner: 15, bevel: 0, span: .6, heavy: 0, rim: 'bare', ...s } });
 export const BLADES = {
-  talon: B('Talon', 1, 'Three raked claws.', { lobes: 3, R: 24.6, depth: 2.6, rake: .62, edge: 1.5, bevel: 8, span: .74 }),
+  talon: B('Talon', 1, 'Three raked claws.', { lobes: 3, R: 24.6, depth: 2.6, rake: .62, edge: 1.5, bevel: 8, span: .74, wild: .25, seed: 3 }),
   rampart: B('Rampart', 1, 'Six low steps, nearly round.', { lobes: 6, R: 23.8, depth: .8, rake: -.35, inner: 14, bevel: -4 }),
   halo: B('Halo', 1, 'Weight pushed out to the rim.', { lobes: 9, R: 25, depth: .45, rake: -.6, inner: 16.5, span: .5 }),
   undertow: B('Undertow', 1, 'Rubber edge, spins left, steals spin.', { lobes: 4, R: 24.2, depth: .6, rake: -.5, rim: 'rubber', span: .72, left: 1 }),
-  ripsaw: B('Ripsaw', 1, 'Eight chattering teeth.', { lobes: 8, R: 24.2, depth: 1.6, rake: .9, edge: 1.3, inner: 14, bevel: 5, span: .5, style: 'saw' }),
+  ripsaw: B('Ripsaw', 1, 'Eight chattering teeth.', { lobes: 8, R: 24.2, depth: 1.6, rake: .9, edge: 1.3, inner: 14, bevel: 5, span: .5, style: 'saw', wild: .3, seed: 2 }),
   lotus: B('Lotus', 1, 'Five soft petals.', { lobes: 5, R: 24.4, depth: 1.4, rake: -.15, bevel: 3, style: 'petal' }),
   twinhorn: B('Twinhorn', 2, 'Two enormous lobes.', { lobes: 2, R: 25, depth: 3.2, rake: .35, edge: 1.4, inner: 14.5, bevel: 12, span: .8 }),
   scythe: B('Scythe', 2, 'Four long hooks that drag.', { lobes: 4, R: 25, depth: 2.4, rake: .7, edge: 1.6, inner: 14.5, bevel: 4, span: .5, style: 'scythe' }),
-  thorn: B('Thorn', 2, 'Seven spikes.', { lobes: 7, R: 24.6, depth: 2, rake: .4, edge: 2, inner: 14, span: .4, style: 'spike' }),
+  thorn: B('Thorn', 2, 'Seven spikes.', { lobes: 7, R: 24.6, depth: 2, rake: .4, edge: 2, inner: 14, span: .4, style: 'spike', wild: .4, seed: 4 }),
   gearwheel: B('Gearwheel', 2, 'Square teeth that lock on contact.', { lobes: 10, R: 24.4, depth: 1.3, edge: 1.3, inner: 14.5, span: .5, style: 'gear' }),
-  tempest: B('Tempest', 2, 'Three swept wings.', { lobes: 3, R: 25.4, depth: 2.2, rake: .5, edge: 1.5, inner: 15, bevel: 10, span: .6, style: 'wing' }),
-  shatterglass: B('Shardline', 3, 'Jagged random cuts.', { lobes: 6, R: 25, depth: 2.3, rake: .3, edge: 1.8, inner: 14, span: .5, style: 'shard', seed: 17 }),
-  crescent: B('Crescent', 3, 'Four moons, wide open notches.', { lobes: 4, R: 25.4, depth: 2.5, rake: .55, edge: 1.7, inner: 14, bevel: -8, span: .5, style: 'cusp' }),
+  tempest: B('Tempest', 2, 'Three swept wings.', { lobes: 3, R: 25.4, depth: 2.2, rake: .5, edge: 1.5, inner: 15, bevel: 10, span: .6, style: 'wing', wild: .3, seed: 5 }),
+  shatterglass: B('Shardline', 3, 'Jagged random cuts.', { lobes: 6, R: 25, depth: 2.3, rake: .3, edge: 1.8, inner: 14, span: .5, style: 'shard', seed: 17, wild: .5 }),
+  crescent: B('Crescent', 3, 'Four moons, wide open notches.', { lobes: 4, R: 25.4, depth: 2.5, rake: .55, edge: 1.7, inner: 14, bevel: -8, span: .5, style: 'cusp', wild: .35, seed: 12 }),
   warhead: B('Warhead', 3, 'Arrow points with one heavy lobe.', { lobes: 3, R: 25, depth: 2.7, rake: .3, edge: 1.6, inner: 14, bevel: -6, span: .6, heavy: .3, style: 'arrow' }),
   bulwark: B('Bulwark', 1, 'Eight blunt armour plates.', { lobes: 8, R: 24, depth: .9, inner: 14, span: .6, style: 'bump' }),
   anvilhead: B('Anvilhead', 1, 'Four square shoulders.', { lobes: 4, R: 24.2, depth: 1.3, rake: -.2, inner: 14, span: .8 }),
-  razorwind: B('Razorwind', 1, 'Five hooked knives.', { lobes: 5, R: 24.6, depth: 1.7, rake: .75, edge: 1.6, inner: 14.5, bevel: 4, span: .45, style: 'hook' }),
-  swallow: B('Swallow', 1, 'Three slim wings, swept right back.', { lobes: 3, R: 24.8, depth: 1.8, rake: .6, edge: 1.4, inner: 15, span: .5, style: 'wing' }),
+  razorwind: B('Razorwind', 1, 'Five hooked knives.', { lobes: 5, R: 24.6, depth: 1.7, rake: .75, edge: 1.6, inner: 14.5, bevel: 4, span: .45, style: 'hook', wild: .35, seed: 6 }),
+  swallow: B('Swallow', 1, 'Three slim wings, swept right back.', { lobes: 3, R: 24.8, depth: 1.8, rake: .6, edge: 1.4, inner: 15, span: .5, style: 'wing', wild: .3, seed: 9 }),
   ironclad: B('Ironclad', 2, 'A rolling hull, no way in.', { lobes: 12, R: 24.4, depth: .6, inner: 14, span: .6, style: 'wave' }),
   mammoth: B('Mammoth', 2, 'Big lobe, small lobe, big lobe.', { lobes: 6, R: 25, depth: 2, edge: 1.3, inner: 14, bevel: 6, span: .7, style: 'duo' }),
   stiletto: B('Stiletto', 2, 'Six pairs of needle points.', { lobes: 6, R: 24.8, depth: 1.9, rake: .5, edge: 2.1, inner: 14.5, span: .3, style: 'twin' }),
-  comet: B('Comet', 2, 'Four tongues of fire.', { lobes: 4, R: 25, depth: 2, rake: .6, edge: 1.5, inner: 14.5, bevel: 5, span: .5, style: 'flame' }),
+  comet: B('Comet', 2, 'Four tongues of fire.', { lobes: 4, R: 25, depth: 2, rake: .6, edge: 1.5, inner: 14.5, bevel: 5, span: .5, style: 'flame', wild: .35, seed: 7 }),
   siege: B('Siege Engine', 3, 'Five battering rams.', { lobes: 5, R: 25.2, depth: 2.2, edge: 1.4, inner: 14, bevel: 8, span: .75, style: 'arrow' }),
-  vector: B('Vector', 3, 'Three edges and nothing else.', { lobes: 3, R: 25.4, depth: 2.5, rake: .75, edge: 1.8, inner: 14.5, bevel: 5, span: .5, style: 'scythe' }),
+  vector: B('Vector', 3, 'Three edges and nothing else.', { lobes: 3, R: 25.4, depth: 2.5, rake: .75, edge: 1.8, inner: 14.5, bevel: 5, span: .5, style: 'scythe', wild: .3, seed: 15 }),
+  // ---- the rough lot: no two teeth alike, all of them balanced ----
+  scrapjaw: B('Scrapjaw', 1, 'Five torn plates, welded back on.', { lobes: 5, R: 24.8, depth: 2.6, inner: 13.5, bevel: 4, style: 'cleaver', wild: .5, seed: 3 }),
+  brokencrown: B('Broken Crown', 1, 'What is left of something bigger.', { lobes: 4, R: 24.8, depth: 2.6, inner: 13, bevel: -4, style: 'jag', wild: .55, seed: 11 }),
+  briar: B('Briar', 1, 'Barbs on barbs.', { lobes: 6, R: 24.8, depth: 2.2, inner: 13.5, bevel: 3, style: 'barb', wild: .4, seed: 5 }),
+  shiv: B('Shiv', 1, 'Snapped, not sharpened.', { lobes: 3, R: 24.8, depth: 2.5, inner: 13.5, bevel: 5, style: 'jag', wild: .4, seed: 23 }),
+  chainfang: B('Chainfang', 2, 'Twelve uneven teeth. It does not cut so much as chew.', { lobes: 12, R: 24.8, depth: 1.9, inner: 13.5, bevel: 4, style: 'rip', wild: .3, seed: 8 }),
+  voltedge: B('Voltedge', 2, 'Five forks of lightning.', { lobes: 5, R: 25.2, depth: 2.5, inner: 13.5, bevel: 6, style: 'bolt', wild: .4, seed: 14 }),
+  stag: B('Stagbreaker', 2, 'Four antlers, none of them the same.', { lobes: 4, R: 25.2, depth: 2.9, inner: 13, bevel: 6, style: 'antler', wild: .45, seed: 9 }),
+  grinder: B('Bonegrinder', 2, 'Built for a quarry. Escaped.', { lobes: 8, R: 25, depth: 2.1, inner: 13, bevel: 7, style: 'rip', wild: .5, seed: 31 }),
+  raptor: B('Raptor', 3, 'Three feet, three claws on each.', { lobes: 3, R: 25.4, depth: 2.8, inner: 13.5, bevel: 8, style: 'rake3', wild: .3, seed: 6 }),
+  faultline: B('Faultline', 3, 'It cracked once and nobody fixed it.', { lobes: 6, R: 25.4, depth: 2.8, inner: 13, bevel: 4, style: 'jag', wild: .7, seed: 42 }),
+  executioner: B('Executioner', 3, 'Three cleavers and a grudge.', { lobes: 3, R: 25.4, depth: 3.0, inner: 13, bevel: 9, style: 'cleaver', wild: .45, seed: 19 }),
+  hailstorm: B('Hailstorm', 3, 'Seven barbs flung out at random.', { lobes: 7, R: 25.4, depth: 2.5, inner: 13.5, bevel: 5, style: 'barb', wild: .7, seed: 27 }),
   // only: never drawn at random. You take it off the dragon.
   skyrend: B('Skyrend', 3, 'Three dragons, three fangs. Only Zephyrax carries one.', { lobes: 3, R: 25.4, depth: 2.6, rake: .6, edge: 1.8, inner: 14.5, bevel: 7, span: .55, style: 'drake', only: 1 }),
 };
@@ -71,11 +84,22 @@ export const LOOKS = {
   // quick ones: a knife edge, everything swept back
   halo: L('sleek', 'razor', 6, .7, ['blossom', 5, 2.4, .5, .7]), scythe: L('sleek', 'whip', 7, .7, ['claws', 4, 2.8, 1, .55, .9, 1]), tempest: L('sleek', 'jet', 7, .7, ['wings', 3, 2.6, 1, .6, .8, 1]), ripsaw: L('sleek', 'whip', 7.5, .7, ['wings', 4, 3, .9, .6, .86]), razorwind: L('sleek', 'shuriken', 6.5, .7, ['flames', 5, 2.6, 1, .6, .92, 1]),
   swallow: L('sleek', 'jet', 6.5, .7, ['flames', 3, 2.8, 1, .7, .9]), stiletto: L('sleek', 'shuriken', 7, .7, ['claws', 6, 2.6, .8, .45, .95, 1]), comet: L('sleek', 'delta', 7, .7, ['flames', 4, 3, 1, .55, .8, 1]), vector: L('sleek', 'delta', 7.5, .7, ['wings', 3, 2.8, .9, .5, .8]),
+  // rough, all three weights
+  scrapjaw: L('heavy', 'wreck', 14.5, 2, ['gear', 5, 3.6, .1, .8, .84]), brokencrown: L('heavy', 'crag', 15, 2.3, ['crown', 4, 4.4, .1, .95, .84]), grinder: L('heavy', 'mauler', 15, 1.9, ['gear', 4, 3.4, .3, .8, .8]), executioner: L('heavy', 'wreck', 15, 2.3, ['claws', 3, 4.2, .3, .9, .84]),
+  shiv: L('sleek', 'splinter', 7, .75, ['claws', 3, 3, .9, .6, .8, 1]), chainfang: L('sleek', 'splinter', 7.5, .7, ['flames', 6, 2.8, .9, .6, .8, 1]), voltedge: L('sleek', 'volt', 7.5, .8, ['wings', 5, 3, .8, .5, .8, 1]), hailstorm: L('sleek', 'volt', 7, .75, ['crown', 7, 3, .6, .7, .82, 1]),
+  briar: L('mid', 'spine', 10.5, 1.9, ['claws', 6, 3.4, .5, .7, .84]), stag: L('mid', 'husk', 11, 2, ['crown', 4, 4, .2, .8, .82]), raptor: L('mid', 'husk', 10.5, 2, ['claws', 3, 4, .7, .8, .84]), faultline: L('mid', 'spine', 11, 2.1, ['flames', 6, 3.6, .4, .7, .82]),
   // the dragon's
   skyrend: L('drake', 'wyrm', 10.5, 1.5, ['flames', 3, 3.2, .8, .7, .56, 1]),
   // in between
   talon: L('mid', 'claw', 10, 1.9, ['flames', 3, 3.8, .5, .9]), lotus: L('mid', 'bell', 10, 2.1, ['blossom', 5, 3.4, .2, .95]), undertow: L('mid', 'turbine', 11, 1.7, ['scales', 4, 3.4, .4, 1]), crescent: L('mid', 'claw', 10.5, 1.9, ['claws', 4, 3.6, .7, .8]), thorn: L('mid', 'gem', 10, 2.1, ['crown', 7, 3.6, .1, .8]), shatterglass: L('mid', 'gem', 10.5, 1.8, ['wings', 6, 3.2, .3, .7]),
 };
+
+// The rough edge standing on each blade: [shape, how many, height, width, lean out]. `rough` is how uneven the plastic lobes are, 0 to 1. Both only drawn (upgrades.js).
+const J = { rampart: ['slab', 9, .42, .42], bulwark: ['slab', 11, .36, .36], anvilhead: ['slab', 8, .5, .5], gearwheel: ['slab', 12, .4, .3], ironclad: ['shard', 10, .4, .3], twinhorn: ['horn', 8, .8, .34], mammoth: ['horn', 9, .72, .32], warhead: ['shard', 9, .66, .28], siege: ['slab', 10, .6, .4],
+  halo: ['knife', 9, .26, .16], scythe: ['knife', 8, .4, .18], tempest: ['knife', 9, .42, .2], ripsaw: ['fang', 13, .34, .16], razorwind: ['knife', 10, .4, .18], swallow: ['knife', 6, .36, .22], stiletto: ['shard', 12, .4, .12], comet: ['fang', 8, .4, .2], vector: ['knife', 6, .5, .26], skyrend: ['horn', 9, .46, .2],
+  talon: ['fang', 9, .56, .26], lotus: ['scale', 10, .4, .34], undertow: ['scale', 12, .36, .32], crescent: ['fang', 8, .56, .24], thorn: ['shard', 14, .56, .17], shatterglass: ['shard', 13, .66, .22],
+  scrapjaw: ['slab', 11, .66, .4], brokencrown: ['shard', 12, .84, .3], grinder: ['fang', 16, .56, .28], executioner: ['slab', 9, .86, .46], shiv: ['shard', 10, .46, .18], chainfang: ['fang', 18, .36, .17], voltedge: ['knife', 11, .54, .2], hailstorm: ['shard', 15, .52, .15], briar: ['fang', 15, .56, .19], stag: ['horn', 11, .86, .25], raptor: ['fang', 11, .72, .28], faultline: ['shard', 15, .76, .23] };
+const EVEN = { rampart: .3, bulwark: .3, halo: .3, lotus: .3, ironclad: .3, gearwheel: .35, swallow: .3, undertow: .35 }; for (const k of Object.keys(LOOKS)) { LOOKS[k].jag = J[k]; LOOKS[k].trim.rough = EVEN[k] ?? .6; }
 
 // ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----
 export const TRAITS = {
@@ -87,6 +111,10 @@ export const MATS = Object.fromEntries([
   M('zinc', 1, 'none', 'The standard casting. Honest and forgiving.'), M('aluminium', 1, 'light', 'Thick, light and stiff.'), M('steel', 1, 'none', 'Tough, takes a dent well.'), M('brass', 1, 'none', 'Rings beautifully. Middling at everything.'), M('oak', 1, 'light', 'It is wood.'), M('castiron', 1, 'hard', 'Rough and stubborn.'), M('copper', 1, 'hard', 'Grabs on contact.'), M('lead', 1, 'dense', 'Heavy and very soft.'),
   M('titanium', 2, 'burn', 'White sparks.'), M('magnesium', 2, 'light', 'Barely there. Quick to spin up.'), M('silver', 2, 'rich', 'Soft, heavy, pretty.'), M('bell', 2, 'hard', 'Stiff bronze that will not stop ringing.'), M('magnet', 2, 'pull', 'Pulls iron tops out of their orbit. Brittle.'), M('gallium', 2, 'eat', 'Soaks into aluminium and rots it.'), M('superball', 2, 'bounce', 'Gives back nearly everything it is given.'), M('carbonf', 2, 'light', 'Stiff and feather light.'), M('ice', 2, 'slick', 'No friction. No toughness either.'), M('marble', 2, 'glass', 'Stone. It will break one day.'), M('ferro', 2, 'burn', 'A lighter flint the size of a fist.'), M('concrete', 2, 'glass', 'Grinds whatever it touches.'),
   M('tungsten', 3, 'dense', 'Dense enough to ignore most rivals.'), M('gold', 3, 'rich', 'Absurdly heavy, absurdly soft.'), M('nitinol', 3, 'heal', 'Remembers its shape.'), M('glassy', 3, 'hard', 'Metallic glass. Bounces blows straight back.'), M('diamond', 3, 'glass', 'The hardest edge there is, until it cracks.'), M('osmium', 3, 'dense', 'The densest thing you can hold.'), M('uranium', 3, 'glow', 'Depleted. Mostly.'), M('carbide', 3, 'dense', 'Tool steel fears it.'),
+  // coloured ones
+  M('redbrass', 1, 'none', 'Dark red bronze. Casts well, looks like trouble.'), M('blued', 1, 'none', 'Spring steel, heated until it went deep blue.'), M('verdigris', 1, 'eat', 'Old bronze gone green. The crust comes off on whoever it hits.'), M('damascus', 1, 'hard', 'Two steels folded into one.'),
+  M('cobalt', 2, 'hard', 'Bright blue, hard, and slow to wear.'), M('rosegold', 2, 'rich', 'Pink, dense and worth something.'), M('shakudo', 2, 'pull', 'Copper and gold, pickled purple.'), M('niobium', 2, 'light', 'Anodised violet. Quick on its feet.'), M('jade', 2, 'glass', 'Green stone. Tough, for a stone.'), M('obsidian', 2, 'glass', 'Black volcanic glass with an edge no steel can match.'),
+  M('chromium', 3, 'slick', 'A mirror. Nothing gets a grip on it.'), M('tantalum', 3, 'dense', 'Blue-grey and very heavy.'), M('ruby', 3, 'glass', 'Grown in a furnace. Red all the way through.'),
 ]);
 const T = (rarity, note) => ({ rarity, note });
 export const TIPR = { ball: T(1), needle: T(1), flat: T(1), taper: T(1), orb: T(2), dash: T(2), rubber: T(2), bearing: T(3) };
@@ -103,9 +131,9 @@ export const TECHS = {
 };
 
 export const STARTERS = [
-  { id: 'redline', avatar: 'cinderhorn', name: 'Redline', gimmick: 'coil', blade: 'talon', metal: 'zinc', core: 'tri', tip: 'flat', colors: ['#e8402a', '#1b1d22', '#ffc247'], trim: ['flames', 3, 3.8], line: 'Rides the wall, winds the spring, hits like a door.' },
+  { id: 'redline', avatar: 'cinderhorn', name: 'Redline', gimmick: 'coil', blade: 'talon', metal: 'redbrass', core: 'tri', tip: 'flat', colors: ['#e8402a', '#1b1d22', '#ffc247'], trim: ['flames', 3, 3.8], line: 'Rides the wall, winds the spring, hits like a door.' },
   { id: 'tailwind', avatar: 'galewing', name: 'Tailwind', gimmick: 'flip', blade: 'ripsaw', metal: 'aluminium', core: 'quad', tip: 'taper', colors: ['#12a5b8', '#10242b', '#f6f1e1'], trim: ['wings', 4, 4.2], line: 'Choose your angle before every launch.' },
-  { id: 'ironrow', avatar: 'palisade', name: 'Iron Row', gimmick: 'barrier', blade: 'rampart', metal: 'zinc', core: 'quad', tip: 'ball', colors: ['#2f6fd0', '#e9edf2', '#ffd12e'], trim: ['shell', 6, 2.8], line: 'Let them come to you.' },
+  { id: 'ironrow', avatar: 'palisade', name: 'Iron Row', gimmick: 'barrier', blade: 'rampart', metal: 'blued', core: 'quad', tip: 'ball', colors: ['#2f6fd0', '#e9edf2', '#ffd12e'], trim: ['shell', 6, 2.8], line: 'Let them come to you.' },
   { id: 'backwash', avatar: 'tidecoil', name: 'Backwash', gimmick: 'jaw', blade: 'undertow', metal: 'zinc', core: 'penta', tip: 'orb', colors: ['#5b2fae', '#17131f', '#57e0c8'], trim: ['scales', 4, 3.4], line: 'Spins the wrong way on purpose.' },
   { id: 'nightshift', avatar: 'stingshade', name: 'Night Shift', gimmick: 'twist', blade: 'lotus', metal: 'zinc', core: 'penta', tip: 'ball', colors: ['#2a2230', '#b4123c', '#ff8d3a'], trim: ['claws', 5, 3.4], line: 'Patient until it is hurt.' },
   { id: 'lamplight', avatar: 'duskmoth', name: 'Lamplight', gimmick: 'canopy', blade: 'halo', metal: 'zinc', core: 'penta', tip: 'needle', colors: ['#e9b8c9', '#3b2340', '#fff3d2'], trim: ['blossom', 5, 3], line: 'Stays up long after everyone else has fallen over.' },

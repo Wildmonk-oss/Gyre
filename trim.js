@@ -41,7 +41,7 @@ export function trimPatches(blade, trim, contourR, spin = 1, nu = 14, nv = 10) {
       let f = a / TAU; f = (f - Math.floor(f)) * N; const i0 = f | 0, g = f - i0, Rc = contourR[i0 % N] * (1 - g) + contourR[(i0 + 1) % N] * g, r1 = r0 + (Rc - .0009 - r0) * rk, r = r0 + (r1 - r0) * u, du = Math.min(u, 1 - u) * (r1 - r0) / bevU, ed = Math.min(1, du), ev = Math.min(1, (1 - ab(v)) / bevV), e = Math.sqrt(1 - (1 - ed) * (1 - ed)) * Math.sqrt(1 - (1 - ev) * (1 - ev));
       P[q++] = r * dm.cos(a); P[q++] = r * dm.sin(a); P[q++] = hk * Math.max(.12, ht(u, v)) * (.52 + .48 * e);
     }
-    out.push({ layer: L, nu, nv, P, share: tier ? .45 : 1 });        // a second tier stands on the first: count only what sticks out
+    out.push({ layer: L, k, nu, nv, P, share: tier ? .45 : 1 });        // a second tier stands on the first: count only what sticks out
   }
   return out;
 }
