@@ -19,8 +19,8 @@ export function ringModes(b) {                                // [frequency Hz, 
 }
 class Mode {
   constructor(f, q, g, fs, n = 0) { this.f = f; this.q = q; this.g = g; this.n = n; this.fs = fs; this.y1 = this.y2 = 0; this.set(f, q); }
-  set(f, q = this.q, k = 1) { const w = TAU * Math.min(f, this.fs * .46) / this.fs, r = Math.exp(-w / (2 * q)); this.a1 = 2 * r * Math.cos(w); this.a2 = -r * r; this.b = f > this.fs * .45 ? 0 : this.g * k * Math.sin(w); }
-  run(x, o, n) { let { y1, y2 } = this; const { a1, a2, b } = this; for (let i = 0; i < n; i++) { const y = a1 * y1 + a2 * y2 + b * x[i]; y2 = y1; y1 = y; o[i] += y; } this.y1 = Math.abs(y1) < 1e-9 ? 0 : y1; this.y2 = Math.abs(y2) < 1e-9 ? 0 : y2; }
+  set(f, q = this.q, k = 1) { f = Math.max(20, Math.abs(f)); const w = TAU * Math.min(f, this.fs * .46) / this.fs, r = Math.exp(-w / (2 * q)); this.a1 = 2 * r * Math.cos(w); this.a2 = -r * r; this.b = f > this.fs * .45 ? 0 : this.g * k * Math.sin(w); }
+  run(x, o, n) { let { y1, y2 } = this; const { a1, a2, b } = this; for (let i = 0; i < n; i++) { const y = a1 * y1 + a2 * y2 + b * x[i]; y2 = y1; y1 = y; o[i] += y; } if (!(Math.abs(y1) < 1e4)) y1 = y2 = 0; this.y1 = Math.abs(y1) < 1e-9 ? 0 : y1; this.y2 = Math.abs(y2) < 1e-9 ? 0 : y2; }
 }
 export class Sound {
   constructor() { this.on = false; this.vol = .8; this.tops = []; this.room = 'room'; this.hrtf = false; this.solved = null; this.rattle = 1; }
@@ -30,7 +30,7 @@ export class Sound {
       const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.fs = c.sampleRate; const g = this.g = c.createGain(), k = c.createDynamicsCompressor(); k.threshold.value = -10; k.ratio.value = 3; k.attack.value = .002; k.release.value = .12;
       // a small room: a handful of early reflections, then a short decay that loses its highs first
       this.bus = c.createGain(); const rv = c.createConvolver();
-      rv.normalize = false; const wet = this.wet = c.createGain(); this.rv = rv; this.setRoom(this.room); { const hs = c.createBiquadFilter(), pk = c.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 4500; pk.type = 'peaking'; pk.frequency.value = 480; pk.Q.value = 1.4; this.lf = [hs, pk]; this.pre = this.bus; this.bus = c.createGain(); this.pre.connect(hs); hs.connect(pk); pk.connect(this.bus); this.lid(this.lidOn); } this.bus.connect(g); this.bus.connect(rv); rv.connect(wet); wet.connect(g); g.gain.value = this.vol; g.connect(k); this.end = k; k.connect(c.destination); this.at = 0; this.on = true; if (this.specs) this.setup(this.specs, this.arena);
+      rv.normalize = false; const wet = this.wet = c.createGain(); this.rv = rv; this.setRoom(this.room); { const hs = c.createBiquadFilter(), pk = c.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 4500; pk.type = 'peaking'; pk.frequency.value = 480; pk.Q.value = 1.4; this.lf = [hs, pk]; this.pre = this.bus; this.bus = c.createGain(); this.pre.connect(hs); hs.connect(pk); pk.connect(this.bus); this.lid(this.lidOn); } this.bus.connect(g); this.bus.connect(rv); rv.connect(wet); wet.connect(g); g.gain.value = this.vol; g.connect(k); this.end = k; const lim = this.out = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08; lim.connect(c.destination); /* one limiter for the battle, the clash and the menus together */ k.connect(lim); this.at = 0; this.on = true; if (this.specs) this.setup(this.specs, this.arena);
     } catch { this.on = false; }
   }
   // age: battles fought, longest crack in metres. Grime and cracks damp the ring, scuffed edges rub louder.
@@ -65,7 +65,7 @@ export class Sound {
   setup(specs, arena) {
     this.specs = specs; this.arena = arena; if (!this.fs) return; const fs = this.fs, rnd = i => { const x = Math.sin(i * 91.7) * 4375.5; return x - Math.floor(x); };
     this.tops = specs.map((s, i) => {
-      const b = s.blade, m = METALS[b.metal], eta = (LOSS[b.metal] || .01) + .0014 + (b.rim === 'rubber' ? .10 : b.rim === 'nylon' ? .03 : 0), mass = (b.R ** 2 - bore(b) ** 2) * Math.PI * b.thick * m.rho * (b.fill ?? .78) * 1e-9, g = .05 / mass * .62, free = LOSS[b.metal] + .0015, ring = [];
+      const b = s.blade, m = METALS[b.metal], eta = (LOSS[b.metal] || .01) + .0014 + (b.rim === 'rubber' ? .10 : b.rim === 'nylon' ? .03 : 0), mass = (b.R ** 2 - bore(b) ** 2) * Math.PI * b.thick * (b.rho ?? m.rho) * (b.fill ?? .78) * 1e-9, g = .05 / mass * .62, free = (LOSS[b.metal] || .01) + .0015, ring = [];
       const sv = this.solved && this.solved[i], add = (f, n, w, sg, sh) => { const o = new Mode(f, 1 / eta, w * g * f / (f + 1800) * .00032, fs, sg * n); o.f0 = f; o.free = 1 / free; o.held = 1 / eta; o.sh = sh; o.k = 1; ring.push(o); };
       if (sv) for (const m of sv) { if (m.f > 17000) continue; const a = m.plane ? m.rad : m.ax; let s2 = 0; for (const v of a) s2 += v * v; const rm = Math.sqrt(s2 / a.length) || 1, sh = Float32Array.from(a, v => Math.min(2, Math.abs(v) / rm)); for (const sg of [-1, 1]) add(m.f, m.n, (m.plane ? 1 : .55) / Math.max(1, m.n - 1) * .6, sg, sh); }
       else ringModes(b).forEach(([f, n, w]) => { for (const sg of [-1, 1]) add(f * (1 + sg * .0035), n, w, sg, null); });

@@ -125,8 +125,11 @@ acts.take = i => { run.take(run.d.offer[+i]); sfx.play('get'); done(); map(); };
 // ---------- before the launch ----------
 let stance = 'sweep', score = .5, lg = null;
 // While the player looks at the match-up and pulls the cord, build that ring and get its shaders ready, so the loading screen has little left to do.
+// fast tapping must never zoom the page
+for (const k of ['dblclick', 'gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchend', e => { if (lg && e.cancelable) e.preventDefault(); }, { passive: false });
 let ringFor = null; async function ringUp() {
-  const f = foe; if (ringFor === f) return; const me = warming = {}, stop = () => warming !== me || mode !== 'prep' || foe !== f; await new Promise(q => setTimeout(q, 60)); if (stop()) return;
+  const f = foe; if (ringFor === f) return; const me = warming = {}, stop = () => lg || warming !== me || mode !== 'prep' || foe !== f; await new Promise(q => setTimeout(q, 60)); if (stop()) return;
   try { const ar = arena(f.arena, f.theme); await stage.settled(); if (stop()) { arenaKey = ''; return; } ringFor = f; stage.setTops([run.spec, assemble(f.build)]); stage.cam.position.set(10, -50, 45); stage.cam.lookAt(0, 0, 1); stage.cam.updateMatrixWorld(); await stage.prime(); if (!stop()) await stage.warm(stop); if (stop() || lg) return;
     // rehearse one whole frame of the battle, and paint the match-up back over it before anyone can see
     const o = [0, 0, 0], bodies = stage.tops.map((t, i) => { const s = new Float64Array(31), d = t.main.userData.def; s[0] = i ? .05 : -.05; ar.floor(s[0], 0, o); s[2] = o[0] + d.zc + .012; s[9] = 1; s[21] = 1; return { s, spin: 300, active: true, def: d, owner: i, id: i, piece: null }; });
@@ -138,7 +141,7 @@ function prep() {
 }
 acts.stance = k => { stance = k; document.querySelectorAll('[data-a^=stance]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'stance:' + k)); }; acts.flip = k => { run.d.build.flip = k; save(); prep(); }; acts.gear = id => { run.d.launcher = id; save(); document.querySelectorAll('[data-a^=gear]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'gear:' + id)); };
 acts.rip = () => {
-  if (mode !== 'prep' || lg) return; const box = $('#launch'); document.activeElement?.blur();
+  if (mode !== 'prep' || lg) return; const box = $('#launch'); box.style.minHeight = box.offsetHeight + 'px'; box.classList.add('live'); /* the panel keeps its size through the minigame */ document.activeElement?.blur();
   lg = launchGame(run.d.launcher, box, { sfx, wide: run.has('metronome'), done: v => { if (mode !== 'prep') return; score = v; sfx.play('rip'); call(v > .9 ? 'Perfect launch' : v > .55 ? 'Good launch' : 'Sloppy launch', '', 800); setTimeout(battle, 420); } });
 };
 
