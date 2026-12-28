@@ -12,7 +12,7 @@ function splat(g, x, y, r, color) {
 function paint(text, sub, a, b, size, maxW) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), font = s => `${s}px ${FONT}, cursive`; g.font = font(size);
   let lines = [text]; const words = text.split(' ');
-  if (g.measureText(text).width > maxW && words.length > 1) { const k = Math.ceil(words.length / 2); lines = [words.slice(0, k).join(' '), words.slice(k).join(' ')]; }
+  if (words.length > 1) { const k = Math.ceil(words.length / 2); lines = [words.slice(0, k).join(' '), words.slice(k).join(' ')]; }
   const widest = () => Math.max(...lines.map(l => g.measureText(l).width)); if (widest() > maxW) size *= maxW / widest(); g.font = font(size);
   const w = widest() + size * 1.6, h = size * (lines.length * .98 + 1.6), dpr = Math.min(2, devicePixelRatio || 1);
   c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -27,17 +27,17 @@ function paint(text, sub, a, b, size, maxW) {
     if (i === lines.length - 1) for (let k = 0; k < 6; k++) { const x = cx + rnd(-half, half) * .9, top = y + size * .3, len = size * rnd(.18, .62), t = size * rnd(.028, .055); g.strokeStyle = k % 2 ? a : b; g.fillStyle = g.strokeStyle; g.lineCap = 'round'; g.lineWidth = t; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + len); g.stroke(); g.beginPath(); g.arc(x, top + len, t * .85, 0, 6.2832); g.fill(); }
   });
   if (sub) { const s = Math.max(20, size * .4), y = y0 + lines.length * size * .98 + s * .25; g.font = font(s); g.lineWidth = s * .34; g.strokeStyle = INK; g.strokeText(sub, cx, y); g.fillStyle = '#fff'; g.fillText(sub, cx, y); }
-  return { c, w, h };
+  return { c, w, h, tw: w - size * 1.6 };
 }
 
 export function clearTag() { cancelAnimationFrame(raf); cv?.remove(); cv = null; until = bigUntil = 0; }
 
-export function tag(text, sub, a, b, big = true) {
+export function tag(text, sub, a, b, big = true, side = 0) {
   const now = performance.now(); if (!big && now < bigUntil) return;
   clearTag(); const W = innerWidth, H = innerHeight, tall = W < H, dpr = Math.min(1.5, devicePixelRatio || 1), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   cv = document.createElement('canvas'); cv.id = 'tag'; cv.width = W * dpr; cv.height = H * dpr; document.querySelector('#call').before(cv); const g = cv.getContext('2d');
-  const size = Math.min(tall ? W * .21 : W * .11, H * .2) * (big ? 1 : .74), art = paint(text, sub, a, b, size, W * (tall ? .84 : .66)), dur = big ? 1400 : 1000;
-  const x = W / 2, y = H * (tall ? .64 : .73), tilt = rnd(-.11, -.04), cols = [a, b, '#fff', '#ffe25a'];
+  const size = Math.min(tall ? W * .19 : W * .1, H * .18) * (big ? 1 : .74), art = paint(text, sub, a, b, size, W * (tall ? .58 : .34)), dur = big ? 1400 : 1000;
+  const edge = Math.max(14, W * .03) + art.tw / 2, x = side ? W - edge : edge, y = H * (tall ? .6 : .5), tilt = (side ? 1 : -1) * rnd(.05, .12), /* yours on the left, the rival's on the right */ cols = [a, b, '#fff', '#ffe25a'];
   const P = calm ? [] : Array.from({ length: big ? 150 : 70 }, () => { const q = rnd(0, 6.2832), v = rnd(.35, 1.25) * Math.max(W, H) * (big ? 1 : .7); return { x: Math.cos(q) * art.w * .22, y: Math.sin(q) * size * .45, vx: Math.cos(q) * v, vy: Math.sin(q) * v * .7, life: rnd(.3, .85), t: rnd(2.5, big ? 10 : 6), c: cols[Math.random() * cols.length | 0] }; });
   const t0 = now; until = now + dur; if (big) bigUntil = now + dur * .8;
   const step = () => {
