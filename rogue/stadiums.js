@@ -10,7 +10,16 @@ ARENA_PRESETS.xinf = { ...over, shape: 'oval', floor: 'bowlwide', name: 'Infinit
 ARENA_PRESETS.xdrop = { ...base, name: 'Drop Tower', note: 'The rail throws a dashing top into the air, to come down on its rival.', mouth: .75, hop: .55 };
 ARENA_PRESETS.xdouble = { ...base, name: 'Double Line', note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.', mouth: .75, pit: { R: .058, every: 9, open: 4, first: 4 } };
 ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9 };
-export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xinf', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xgates', 'xring'], ['xdrop', 'xdouble', 'xgates', 'xinf', 'xline']];
+// A round table with nothing beyond it. The wall is twelve panels, and every knock wears one thinner until it is gone.
+ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
+export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xsumo', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates'], ['xdrop', 'xdouble', 'xsumo', 'xinf', 'xline']];
+// The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
+export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
+// Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
+export function finishOf(over, ar) {
+  if (!over || over.winner < 0) return null; const h = over.how; if (h === 'Burst' || h === 'Shattered') return 'burst'; if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
+  if (h === 'Ring out' && ar.gap && over.p) { const a = Math.atan2(over.p[1], over.p[0]), T = Math.PI * 2; let best = 0, d = 9; ar.gap.forEach((g, i) => { let q = a - (g[0] + g[1] / 2); q -= Math.round(q / T) * T; q = Math.max(0, Math.abs(q) - g[1] / 2); if (q < d) { d = q; best = i; } }); return best === 0 ? 'xtreme' : 'over'; } return 'over';
+}
 export const BOSS_ARENAS = ['xinf', 'xdouble', 'xdrop'];
 // is the Double Line's centre down at this moment of the battle?
 export const pitOpen = (p, t) => t >= p.first && (t - p.first) % p.every < p.open;
