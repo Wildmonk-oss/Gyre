@@ -11,7 +11,7 @@ h3,.panel h3{color:#ff6a4d;font-weight:700}
 button,.btn,.go,.quiet,#abs button{clip-path:none;border:3px solid #000;border-radius:0;color:var(--text);font-family:var(--disp);font-weight:700;letter-spacing:.02em;background:#44362c;box-shadow:inset 3px 3px 0 #8c7759,inset -3px -3px 0 #1d1511;text-shadow:2px 2px 0 #000}
 button:hover,.btn:hover{background:#5d4a3a;filter:none;border-color:var(--sun)}button:active,.btn:active{box-shadow:inset 3px 3px 0 #1d1511,inset -3px -3px 0 #8c7759;transform:translateY(2px)}
 button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.go,.go:hover{font:800 29px/1 var(--rune);color:#fff1a8;background:#b30f16;box-shadow:inset 3px 3px 0 #ff5a48,inset -3px -3px 0 #5c0306;min-height:48px}.go:hover{background:#d3161c}
+.go{font:800 29px/1 var(--rune);min-height:48px}.go,.go:hover{color:#fff1a8;background:#b30f16;box-shadow:inset 3px 3px 0 #ff5a48,inset -3px -3px 0 #5c0306}.go:hover{background:#d3161c}
 .quiet{background:#0000;box-shadow:none;border-color:#0000;color:var(--dim)}.quiet:hover{background:#ffffff14;border-color:var(--line)}
 .tabs button[aria-pressed=true],.seg button[aria-pressed=true],.moves button[aria-pressed=true],.list button[aria-pressed=true],.parts button[aria-pressed=true]{color:#fff1a8;border-color:var(--sun);background:#8e1015;box-shadow:inset 3px 3px 0 #d8463a,inset -3px -3px 0 #4a0306;text-shadow:2px 2px 0 #000}
 
@@ -52,6 +52,12 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2p
 /* no scan lines: they read as a tape filter over everything */
 body::after{content:none}
 
-@media(max-width:820px),(max-aspect-ratio:1/1){h2,.panel h2{font-size:30px}.go,.go:hover{font-size:24px}.panel>.end .go{font-size:22px}.panel>.end button:not(.go){font-size:15px}.tabs button,.panel .tabs button{font-size:16px}.bar::after{font-size:12px}}
+@media(max-width:820px),(max-aspect-ratio:1/1){h2,.panel h2{font-size:30px}.go{font-size:24px}.panel>.end .go{font-size:22px}.panel>.end button:not(.go){font-size:15px}.tabs button,.panel .tabs button{font-size:16px}.bar::after{font-size:12px}}
 /* the draft shows all three cards at once on an upright phone */
 @media(max-aspect-ratio:1/1){.panel.draft{height:max(64%,500px)}.panel.draft .item{padding:8px 10px}.panel.draft .item span{font-size:15px;line-height:1.2}}
+/* rarity in the workshop: a coloured word, and an edge in the same colour */
+.rar{display:inline-block;font:700 12px/1 var(--disp);font-style:normal;letter-spacing:0;padding:3px 6px;background:#d9cbb4;color:#1d1511;text-shadow:none;white-space:nowrap}.rar[data-r="2"]{background:#5b9bff;color:#04122b}.rar[data-r="3"]{background:#ffc21a;color:#2c1c00}
+.list button[data-r="2"]:not([aria-pressed=true]),.moves button[data-r="2"]:not([aria-pressed=true]){background:#14315c}.list button[data-r="3"]:not([aria-pressed=true]),.moves button[data-r="3"]:not([aria-pressed=true]){background:#5a3c06}
+.list button[data-r="2"],.moves button[data-r="2"],.tags span[data-r="2"]{border-color:#5b9bff}.list button[data-r="3"],.moves button[data-r="3"],.tags span[data-r="3"]{border-color:#ffc21a}
+.list em{font-style:normal;display:grid;justify-items:end;align-content:center;gap:5px}.moves .rar,.tags .rar{margin-left:8px}
+.list button[aria-pressed=true] .rar{color:#1d1511;text-shadow:none}
