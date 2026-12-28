@@ -1,5 +1,6 @@
 // Fighting moves. Every run starts with the basic string and smash; the rest are found, bought or won, then slotted in.
 // Frames at 60 a second: s startup, a active, r recovery. `pose` borrows an existing animation and stretches it to fit.
+import { KITS } from './kits.js';
 const L = (s, a, r, reach, dmg, x = {}) => ({ s, a, r, reach, dmg, hs: 17, bs: 11, kb: .13, gd: 9, m: 9, ...x });
 const H = (s, a, r, reach, dmg, x = {}) => ({ s, a, r, reach, dmg, hs: 32, bs: 19, kb: .62, gd: 42, m: 18, big: 2, step: .16, pose: 'h', ...x });
 export const MOVE_LIST = {
@@ -36,7 +37,10 @@ export const MOVE_LIST = {
 export const SLOTS = [['light', 'Light (J)'], ['heavy', 'Heavy (K)'], ['skill', 'Skill (I)'], ['special', 'Special (L)']];
 export const DEFAULT_MOVES = { light: 'jab', heavy: 'smash', skill: null, special: null };
 // the frame table a fighter actually uses
-export function moveTable(m = DEFAULT_MOVES) {
-  const t = {}, l = MOVE_LIST[m.light || 'jab'].f; l.forEach((q, i) => t['l' + (i + 1)] = { ...q, next: i < l.length - 1 ? 'l' + (i + 2) : undefined });
-  t.h = MOVE_LIST[m.heavy || 'smash'].f; if (m.skill) t.sk = { ...MOVE_LIST[m.skill].f, id: m.skill, cd: MOVE_LIST[m.skill].cd }; return t;
+// Every avatar has its own basic string and heavy (kits.js). 'jab' and 'smash' stand for those.
+export const moveName = (id, av) => id === 'jab' && KITS[av] ? KITS[av].light[0] : id === 'smash' && KITS[av] ? KITS[av].heavy[0] : MOVE_LIST[id].name;
+export function moveTable(m = DEFAULT_MOVES, av) {
+  const K = KITS[av], own = (s, d) => K && (m[s] || d) === d;
+  const t = {}, l = own('light', 'jab') ? K.light[1] : MOVE_LIST[m.light || 'jab'].f; l.forEach((q, i) => t['l' + (i + 1)] = { ...q, next: i < l.length - 1 ? 'l' + (i + 2) : undefined });
+  t.h = own('heavy', 'smash') ? K.heavy[1] : MOVE_LIST[m.heavy || 'smash'].f; if (m.skill) t.sk = { ...MOVE_LIST[m.skill].f, id: m.skill, cd: MOVE_LIST[m.skill].cd }; return t;
 }

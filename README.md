@@ -30,11 +30,14 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
-1. Pick one of eleven tops, including a dragon, a river hellbender, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick.
-2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss. Three acts, three lives.
+1. Pick one of eleven tops, including a dragon, a river hellbender, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick. Drag the fighter (or use the arrow keys) to turn it all the way round.
+2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss drawn at random from five. Three acts, three lives.
 3. Launch with a minigame: timing, mash or rhythm, depending on your launcher (common, rare or prize).
 4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
 5. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
+   Every avatar has its own string, heavy, animations and signature: Cinderhorn stokes a fire by walking you down, Orchid chains on the beat, Kabuto digs in and charges, Longwei throws a pearl that comes back.
+   Quick time events stop the clock: power up your special, brace against theirs, win a blade lock, punish a stunned rival.
+   From the second clash of a battle on, the ring changes the rules. Tough rivals have a fighting style, and every boss has a trick of its own.
 6. The result goes back into the physics as lost spin, knockback and lock clicks.
 7. Win parts (41 metals, 37 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques), fighting moves, launchers and abilities on the way.
 
@@ -68,7 +71,12 @@ On a touch screen, tap the on-screen buttons.
 | `rogue/moves.js`, `rogue/abilities.js`, `rogue/launch.js` | fighting moves, spin abilities, launchers. `rogue/launchui.js` is the minigames |
 | `rogue/stadiums.js`, `rogue/art.js` | rail stadiums and their art |
 | `rogue/fight.js` | fighting rules, frame data and the rival's brain |
+| `rogue/kits.js`, `rogue/signature.js` | what makes each avatar play differently: strings, heavies, signature rules, rival styles, boss tricks, clash rules |
+| `rogue/qte.js` | quick time events |
+| `rogue/anim.js`, `rogue/fx.js` | each avatar's attack animations, and its element: fire, water, petals, lightning |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
+| `rogue/models/`, `tools/blender/` | the sculpted avatars, and the Blender scripts that make them ([how to](tools/blender/README.md)) |
+| `rogue/gear.js` | what each part puts on the avatar, and the armour that grows through a run |
 | `rogue/game.js`, `rogue/game.css`, `rogue/icons.js`, `rogue/sfx.js` | screens, input, pictures, sound |
 
 Small hooks were added to `baker.js`, `parts.js` and `physics.js`. The Gyre checks still pass.
@@ -79,6 +87,7 @@ Small hooks were added to `baker.js`, `parts.js` and `physics.js`. The Gyre chec
 npm run check                 # Gyre's 16 physics checks
 node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
 node tools/clash.mjs          # avatar balance over thousands of fights
+node tools/kits.mjs           # every kit, style, rule and quick time event, all combinations
 node tools/run.mjs 3 .75 1    # bots play whole runs
 ```
 

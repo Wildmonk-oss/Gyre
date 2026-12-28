@@ -30,7 +30,7 @@ const MAKE = {
   shoe: () => round(new THREE.TorusGeometry(.4, .16, 7, 14, Math.PI)), cord: () => round(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [.1, .3, .3], [-.1, .7, .2], [.15, 1.1, .5], [0, 1.4, .95]].map(q => new THREE.Vector3(...q))), 24, .07, 6)),
   tail: () => { const R = []; for (let k = 0; k < 7; k++) { const a = -.5 + k * .42; R.push(poly(6, 0, -.62 * Math.cos(a) + .55, .62 * Math.sin(a) + .3, .19 - k * .017 - (k % 2) * .035, .19 - k * .017 - (k % 2) * .035)); } return loft(R, [0, 1.35, .62]); },
 };
-const LIB = {}, shape = k => LIB[k] ||= MAKE[k]();
+const LIB = {}; export const shape = k => LIB[k] ||= MAKE[k]();
 
 // What each class builds with: its spike, its plate, and how high and how far back things stand
 const KIT = {
@@ -125,9 +125,9 @@ export function drawUpgrades(look, c) {
   }
 
   // ---- one mesh per material. All of them share one shader, so nothing new has to be compiled ----
-  const [c0, c1, c2] = c.colors, D = { side: THREE.DoubleSide }, shine = (r, x = {}) => ({ ...D, metalness: 1, envMapIntensity: 1.5, ...x }), lit = (col, k) => ({ ...D, emissive: new THREE.Color(col), emissiveIntensity: k }), warm = lum(c2) > .12 ? c2 : c0;
-  const MAT = { main: [c0, .5, D], dark: [c1, .55, D], acc: [c2, .48, D], metal: [c.metal, .5, shine()], chrome: ['#e9eef6', .5, shine()], gold: ['#f0b63a', .5, shine()], black: ['#15141b', .5, { ...D, metalness: .6 }], red: ['#d3163c', .46, lit('#5a0010', .7)], green: ['#2fa84f', .5, D], slime: ['#7be03a', .46, lit('#1f5a00', .8)], glow: [warm, .5, lit(warm, 1.5 + pow)], aura: ['#7fe9ff', .5, lit('#2fc4ff', 1.6)] };
-  const g = new THREE.Group(); for (const [k, b] of Object.entries(bins)) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.add(new THREE.Mesh(o, c.plas(...MAT[k]))); } return g;
+  const [c0, c1, c2] = c.colors, D = { side: THREE.DoubleSide }, shine = (r, x = {}) => ({ ...D, metalness: 1, envMapIntensity: 1.5, kind: 'plated', ...x }), lit = (col, k) => ({ ...D, emissive: new THREE.Color(col), emissiveIntensity: k }), warm = lum(c2) > .12 ? c2 : c0;
+  const GEM = new Set(['main', 'dark', 'acc', 'red', 'green', 'slime', 'glow', 'aura']), MAT = { main: [c0, .5, D], dark: [c1, .55, D], acc: [c2, .48, D], metal: [c.metal, .5, shine()], chrome: ['#e9eef6', .5, shine()], gold: ['#f0b63a', .5, shine()], black: ['#15141b', .5, { ...D, metalness: .6 }], red: ['#d3163c', .46, lit('#5a0010', .7)], green: ['#2fa84f', .5, D], slime: ['#7be03a', .46, lit('#1f5a00', .8)], glow: [warm, .5, lit(warm, 1.5 + pow)], aura: ['#7fe9ff', .5, lit('#2fc4ff', 1.6)] };
+  const g = new THREE.Group(); for (const [k, b] of Object.entries(bins)) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.add(new THREE.Mesh(o, (GEM.has(k) && c.jewel || c.plas)(...MAT[k]))); } return g;
 }
 const lum = c => { const q = new THREE.Color(c); return q.r * .3 + q.g * .6 + q.b * .1; };
 
