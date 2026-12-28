@@ -45,10 +45,29 @@ export function makeMap(act, r) {
 // each style's common launcher, handed out two to a starter so every run can try all three
 const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank', jadecrown: 'ripcord', deepwater: 'clicker', wildfire: 'crank', blossom: 'clicker', hornbreaker: 'ripcord' };
 const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
+export const DRAFT = [{ title: 'Pick your blade', kinds: ['blade'] }, { title: 'Pick a gimmick', kinds: ['gimmick'] }, { title: 'Pick a metal', kinds: ['metal'] }, { title: 'Pick what it stands on', kinds: ['tip', 'core', 'tip'] }, { title: 'Pick an edge to start with', kinds: ['move', 'item', 'charm', 'launcher'] }];
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
       build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: [], map: makeMap(0, r), stage: 'map' });
+  }
+  // ---- the opening draft: five picks of three, each rolled with its own rarity. The starter's own part is always the one you can keep. ----
+  draftRoll() {
+    const d = this.d, b = d.build, q = d.draft, R = DRAFT[q.i], r = this.rnd(), out = [], T = { blade: BLADES, gimmick: GIMMICKS, metal: MATS, tip: TIPR, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])), item: ABILITIES, move: MOVE_LIST, charm: CHARMS, launcher: LAUNCHERS };
+    const owned = (k, id) => k === 'item' ? d.items.includes(id) : k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : k === 'charm' ? b.charms.includes(id) : k === 'gimmick' ? b.gm.includes(id) : b[k] === id;
+    for (let n = 0; n < 200 && out.length < 3; n++) {
+      const k = R.kinds[(out.length + (n >> 5)) % R.kinds.length], x = r() * 100, want = x < 9 ? 3 : x < 38 ? 2 : 1, all = Object.keys(T[k]).filter(i => !T[k][i].s?.only && !owned(k, i) && !out.some(o => o.k === k && o.id === i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; if (!L.length) continue;
+      const id = pick(r, L); if (['blade', 'metal', 'tip', 'core'].includes(k) && !assemble({ ...b, [k]: id }).ok) continue; out.push({ k, id, rarity: T[k][id].rarity });
+    }
+    q.offer = out;
+  }
+  // take card j, or keep what the starter came with (j < 0)
+  draftPick(j) {
+    const d = this.d, b = d.build, q = d.draft, c = q.offer[j];
+    if (c) { const { k, id } = c;
+      if (k === 'gimmick') b.gm = [id]; else if (k === 'item') { d.items.push(id); b.items = [b.items[0], id]; } else if (k === 'move') { d.moves.push(id); b.moves[MOVE_LIST[id].slot] = id; } else if (k === 'launcher') { d.launchers.push(id); d.launcher = id; } else if (k === 'charm') this.take(c); else b[k] = id;
+    }
+    if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics
   constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; d.build.items ||= d.items.slice(0, 2); this.lair(); }

@@ -7,7 +7,7 @@ import { Sound } from '../audio.js';
 import { statsOf } from '../random.js';
 import { FightView } from './view.js';
 import { Fight, Brain, NONE } from './fight.js';
-import { Run, assemble, fighter, ROWS, clamp } from './run.js';
+import { Run, assemble, fighter, ROWS, clamp, DRAFT } from './run.js';
 import { STANCES } from './bake.js';
 import { AVATARS, GIMMICKS, STARTERS, ACTS, EVENTS, METALS, MATS, BLADES, TRAITS } from './data.js';
 import { icon, info, card } from './icons.js';
@@ -69,9 +69,15 @@ function choose(i) {
   sel = +i; mode = 'menu'; const s = STARTERS[sel], r = Run.start(s.id, 7), A = AVATARS[s.avatar], G = GIMMICKS[s.gimmick]; run = null; show([{ spec: r.spec, avatar: s.avatar }], { solo: 1 });
   ui.innerHTML = `<div class="panel pick" data-s="${sel}"><div class="tabs">${STARTERS.map((q, k) => `<button data-a="choose:${k}" aria-pressed="${k === sel}"><i style="--a:${q.colors[0]};--b:${q.colors[1]};--c:${q.colors[2]}"></i>${q.name}</button>`).join('')}</div><div><h2>${s.name}</h2><p class="lead sub">${s.line}</p></div>${bars(r.spec, r.d.build)}<div class="fact"><h3>Avatar: ${A.name}, ${A.role.toLowerCase()}</h3><p>${A.note}</p><p><b>${A.special}.</b> ${A.sp}</p></div><div class="fact"><h3>Gimmick: ${G.name}</h3><p>${G.sim}</p><p><b>In a clash:</b> ${G.clash}</p></div><div class="row end"><button class="go" data-a="begin">Start run</button><button class="quiet" data-a="title">Back</button></div></div>`;
 }
-acts.choose = choose; acts.begin = () => { run = Run.start(STARTERS[sel].id, 1 + Math.floor(Math.random() * 1e6)); save(); map(); }; acts.cont = () => { const d = store.get('run'); if (!d) return title(); run = new Run(d); resume(); };
+acts.choose = choose; acts.begin = () => { run = Run.start(STARTERS[sel].id, 1 + Math.floor(Math.random() * 1e6)); run.d.draft = { i: 0 }; run.draftRoll(); pend('draft'); draft(); };
+// the opening draft, one pick to a screen; saved like every other choice, so a reload shows the same three
+function draft() {
+  mode = 'menu'; beside(); const q = run.d.draft, R = DRAFT[q.i];
+  ui.innerHTML = `<div class="panel"><div><h2>${R.title}</h2><p class="sub">Draft ${q.i + 1} of ${DRAFT.length}. Gold cards are prize finds, blue are rare.</p></div><div class="cards">${q.offer.map((c, i) => card(c, `data-a="draft:${i}"`)).join('')}</div><div class="row end"><button class="quiet" data-a="draft:-1">Keep the stock part</button></div></div>`;
+}
+acts.draft = i => { const more = run.draftPick(+i); sfx.play('get'); if (more) { pend('draft'); draft(); } else { pend(null); map(); } }; acts.cont = () => { const d = store.get('run'); if (!d) return title(); run = new Run(d); resume(); };
 // a run is always saved between choices, so picking it up again lands on the same decision
-const resume = () => { const p = run.d.pend; if (!p) return map(); ({ reward: () => reward(), shop: () => shop(), rest: () => rest(), event: () => event(p.id), prep: () => prep(), learn: () => learn(p.back), booster: () => booster(), act: () => actEnd() })[p.k]?.() ?? 0; };
+const resume = () => { const p = run.d.pend; if (!p) return map(); ({ draft: () => draft(), reward: () => reward(), shop: () => shop(), rest: () => rest(), event: () => event(p.id), prep: () => prep(), learn: () => learn(p.back), booster: () => booster(), act: () => actEnd() })[p.k]?.() ?? 0; };
 const pend = (k, o = {}) => { run.d.pend = k ? { k, ...o } : null; save(); };
 
 // ---------- map ----------
