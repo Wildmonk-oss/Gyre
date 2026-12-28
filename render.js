@@ -3,6 +3,7 @@ import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
 import { build, N, METALS, RIMS, bore } from './parts.js';
 import { drawBody, drawBase, TEETH } from './body.js';
+import { drawCrest, drawHead, hasHead } from './rogue/crests.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -167,7 +168,11 @@ export function makeTopMesh(spec) {
   const cap = new THREE.Mesh(new THREE.LatheGeometry([...(tr ? [[ri + .03, z1 - .12], [ri + .01, z1 + .005], [ri - .16, z1 + .015], [0, z1 + .015]] : [[ri + .03, z1 - .12], [ri + .01, z1 + .02], [ri - .16, z1 + .1], [ri - .42, z1 + .09], [.62, z1 + .16], [0, z1 + .16]])].map(p => new THREE.Vector2(...p)), 96), surface(new THREE.MeshPhysicalMaterial({ map, roughness: .5, envMapIntensity: .8 }), 'plastic', age, seed));
   { const hub = new THREE.Mesh(new THREE.LatheGeometry([...(look ? [[ri + .01, z1 - .1]] : []), [ri + .02, z0 + .1], [ri - .08, z0 + .2], [1.0, z0 + .24], [.2, z0 + .24]].map(q => new THREE.Vector2(...q)), 72), plas(spec.colors[1], .5, { side: THREE.DoubleSide })); hub.geometry.rotateX(Math.PI / 2); blade.add(hub); }
   cap.geometry.rotateX(Math.PI / 2); { const q = cap.geometry.attributes, u = q.uv, p = q.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5.6 + .5, p.getY(i) / 5.6 + .5); } cap.material.side = THREE.DoubleSide; blade.add(cap);
-  if (tr) blade.add(trimMesh(spec, d, z1, plas, tall, trim, shape?.top)); const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); blade.add(badge(spec, zb, plas));
+  const crest = shape && spec.crest; if (tr) blade.add(trimMesh(spec, d, z1, plas, crest ? tall * .35 : tall, trim, shape?.top));   // under a crest the moulded plastic is only a flat colour base
+  const made = {}, mats = k => made[k] ||= k === 'm' ? surface(new THREE.MeshStandardMaterial({ color: new THREE.Color(mt.color).lerp(new THREE.Color('#ffffff'), .18), metalness: mt.solid ? 0 : 1, roughness: mt.solid ? .6 : .3, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'plastic', age, seed) : k === 'g' ? plas(spec.colors[2], .46, { emissive: new THREE.Color(spec.colors[2]), emissiveIntensity: .7, side: THREE.DoubleSide }) : plas(spec.colors[k], .46, { side: THREE.DoubleSide, clearcoat: .3, clearcoatRoughness: .3 });
+  if (crest) { blade.add(drawCrest(spec, { R: d.c.R, lobes: d.lobes, dir: spec.spin < 0 ? -1 : 1, top: (a, r) => shape.top(a, r) + .1, mats })); }
+  const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); const head = shape && hasHead(spec.crest?.who), disc = badge(spec, zb, plas); blade.add(disc);
+  if (head) { disc.remove(disc.children[1]); disc.scale.set(1.45, 1.45, 1); const face = drawHead(spec.crest.who, mats, 1); face.position.z = zb; blade.add(face); }
   if (look) { const post = new THREE.Mesh(new THREE.LatheGeometry([[.78, z1 - .05], [.70, z1 + .06], [.67, zb - .1]].map(q => new THREE.Vector2(...q)), 56), plas(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post); }
   const low = new THREE.Group(), cz = d.pieces[1].zlo * S, ch = d.pieces[1].zhi * S;
   low.add(ringMesh([{ r: .3, z: cz }, { d: .1, z: cz }, { d: 0, z: cz + .08 }, { d: 0, z: ch - .3 }, { d: .12, z: ch - .2 }, { r: .7, z: ch }, { r: .62, z: ch }, { r: .58, z: ch - .12 }, { r: .02, z: ch - .12 }], d.pieces[1].c.R, 180, plas(spec.colors[1], .36)));
