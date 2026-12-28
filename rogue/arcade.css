@@ -2,7 +2,7 @@
 :root{--ink:#000;--pane:#16100ef5;--up:#2b201b;--line:#8a6a33;--dim:#c3b08c;--text:#f6ecd4;--spirit:#ffd23c;--hex:#d3161c;--sun:#ffd23c;--hot:#d3161c;--disp:"Chakra Petch","Arial Narrow",system-ui,sans-serif;--rune:"Grenze Gotisch",Georgia,serif;
  --gold:linear-gradient(180deg,#fff6b0 0 34%,#ffc21a 34% 66%,#e2620c 66%);--drop:3px 0 0 #000,-3px 0 0 #000,0 3px 0 #000,0 -3px 0 #000,5px 5px 0 #000}
 html,body{font-family:var(--disp)}
-#gl{image-rendering:pixelated}
+body.pixels #gl{image-rendering:pixelated}
 h1,h2,#veil h2,.side h2,.card b,#call,#veil>b,#combo,.lg .lgmsg,#pay h2,.nums b,#boot{font-family:var(--rune);font-style:normal;letter-spacing:0}
 h2,.panel h2{font-size:42px;line-height:1.05;font-weight:800;color:var(--sun);text-shadow:var(--drop)}
 h3,.panel h3{color:#ff6a4d;font-weight:700}

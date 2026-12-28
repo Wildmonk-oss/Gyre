@@ -1,25 +1,86 @@
 // The avatars, built from scratch out of lathed and extruded shapes with a toon shader and ink outlines. No model files.
 // Each one is a chest, a head, two-bone arms solved by reach, and a whirl of air where legs would be: they stand on their tops.
 import * as THREE from 'three';
-const V3 = THREE.Vector3, TAU = Math.PI * 2, C = c => new THREE.Color(c);
+const V3 = THREE.Vector3, a3 = new V3(), TAU = Math.PI * 2, C = c => new THREE.Color(c);
 // ---- materials ----
-const VS = `varying vec3 vN; varying vec3 vP; varying vec3 vL; void main(){ vL=position; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FS = `precision highp float; varying vec3 vN; varying vec3 vP; varying vec3 vL; uniform vec3 base,rim; uniform float metal,flash,glow,ghost; uniform vec3 eye;
-void main(){ vec3 n=normalize(vN), v=normalize(eye-vP), l=normalize(vec3(-.45,-.75,.8)); if(!gl_FrontFacing) n=-n; float d=dot(n,l), up=n.z*.5+.5;
- float b=smoothstep(-.06,.0,d-.02), b2=smoothstep(.0,.05,d-.62); vec3 sh=base*vec3(.30,.26,.46)+vec3(.012,.008,.035), c=mix(sh,base,b); c=mix(c,base*1.28+.05,b2*.75);
- float s=pow(max(dot(reflect(-l,n),v),0.),mix(18.,46.,metal)); c+=smoothstep(.45,.55,s)*mix(.18,.9,metal)*mix(vec3(1.),base+.35,.4); if(metal>.5){ float h=reflect(-v,n).z; c=mix(c,base*1.5+.12,smoothstep(.02,.10,h)*(1.-smoothstep(.34,.42,h))*.55); }
- float f=pow(1.-max(dot(n,v),0.),2.6); c+=rim*smoothstep(.34,.60,f*(.55+.6*up))*.95; c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+// Every shape carries a note in `det` on what it is, so the shader can work detail into it: 1 a horn (how far along, spare), 2 a flat plate (half its depth, its
+// bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff.
+export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2, scorpion: 3, moth: 7, dragon: 2, hellbender: 6, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4 };
+const VS = `attribute vec3 det; varying vec3 vN,vP,vL,vD; void main(){ vL=position; vD=det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
+export const DETAIL = `
+float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+// overlapping rows; x: height, y: how close to the edge of its scale
+vec2 scale(vec2 q,float len){ for(int i=1;i>-2;i--){ float r=floor(q.y)+float(i), o=.5*mod(r,2.); vec2 c=vec2(floor(q.x+o)+.5-o,r), d=q-c; d.y/=len; float l=length(d); if(l<.6||i<0) return vec2(clamp(1.-l*1.25+(-d.y)*.35,0.,1.),smoothstep(.40,.58,l)); } return vec2(0.); }
+// what the surface does here: x height, y tone, z gloss
+vec3 hide(float k,vec2 q,float cell){                             // q: surface position in body units, round and along
+  float px=max(length(dFdx(q)),length(dFdy(q)));
+  if(k<.5) return vec3(0.,1.,.3);
+  if(k<1.5){ float s=n2(vec2(q.x*9.+n2(q*1.5)*3.,q.y*1.7)), t=n2(vec2(q.x*20.,q.y*3.+5.)), f=1.-smoothstep(.03,.09,px); return vec3((s*.7+t*.3*f)*.035,.86+.26*mix(.5,s,f),.15); }
+  if(k<2.5){ vec2 s=scale(q*vec2(cell,3.4),1.); float f=1.-smoothstep(.06,.16,px); return vec3(s.x*.05*f,mix(1.,1.08-.42*s.y,f),.55); }
+  if(k<3.5){ float g=abs(fract(q.y*1.15+.1*sin(q.x*2.))-.5), p=smoothstep(.74,.84,n2(q*7.)), f=1.-smoothstep(.04,.12,px); return vec3(smoothstep(0.,.05,g)*.04-p*.02*f,1.-.35*(1.-smoothstep(.0,.035,g))-.14*p*f+.10*(n2(q*2.)-.5),.95); }
+  if(k<4.5){ float f=1.-smoothstep(.03,.09,px), g=abs(fract(q.y*.9+.28)-.5), b=n2(vec2(q.x*2.,q.y*34.)); vec2 v=vec2(fract(q.x*1.6)-.5,(g-.13)*1.1); float rv=1.-smoothstep(.055,.085,length(v)); return vec3(smoothstep(0.,.03,g)*.04+rv*.05,1.-.45*(1.-smoothstep(.0,.028,g))+.18*rv+.10*(b-.5)*f,.8); }
+  if(k<5.5){ vec2 s=scale(q*vec2(cell*.8,1.9),1.25); float f=1.-smoothstep(.07,.18,px), v=.5+.5*sin((q.y*1.9+abs(fract(q.x*cell*.8)-.5)*1.4)*26.); return vec3(s.x*.05*f,mix(1.,1.08-.40*s.y+.05*v,f),.2); }
+  if(k<6.5){ float a=n2(q*2.3), b=n2(q*5.5+9.); return vec3(b*.03,1.-.30*smoothstep(.56,.64,a)+.22*smoothstep(.70,.76,b),1.); }
+  float s=n2(vec2(q.x*13.,q.y*4.)), t=n2(q*3.); return vec3((s*.6+t*.4)*.06,.84+.30*(s*.6+t*.4),.05); }
+vec3 bump(vec3 n,float h){ vec3 sx=dFdx(vP), sy=dFdy(vP), r1=cross(sy,n), r2=cross(n,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); vec3 o=abs(det)*n-g; float m=dot(o,o); return m>1e-20?o*inversesqrt(m):n; }`;
+export const LIGHT = `
+vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){
+ vec3 l=normalize(vec3(-.45,-.75,.8)); float d=dot(n,l), up=n.z*.5+.5, e=dot(n0,l);
+ float b=smoothstep(-.05,.07,d-.01), b2=smoothstep(.0,.16,d-.58); vec3 sh=base*vec3(.32,.27,.46)+vec3(.012,.008,.035); sh+=base*rim*.55*max(-n.z,0.);
+ vec3 c=mix(sh,base*(.88+.16*smoothstep(0.,.8,d)),b); c+=base*base*.42*exp(-pow((d-.01)/.13,2.)); c=mix(c,base*1.26+.045,b2*.7);
+ vec3 r=reflect(-v,n); float s=max(dot(r,l),0.);
+ if(metal>.5){ float h=r.z; float env=.20+.34*smoothstep(-.7,.0,h)+1.05*smoothstep(.02,.14,h)*(1.-smoothstep(.36,.58,h))+.55*smoothstep(.72,.92,h); c=base*env*(.62+.5*b)+smoothstep(.40,.62,pow(s,40.))*.9*mix(vec3(1.),base+.35,.4); }
+ else c+=(smoothstep(.42,.60,pow(s,22.+30.*gloss))*(.10+.42*gloss)+pow(s,5.)*.07*gloss)*mix(vec3(1.),base+.35,.4);
+ float f=pow(clamp(1.-dot(n0,v),0.,1.),2.6); c+=rim*smoothstep(.32,.62,f*(.55+.6*up))*.95; return c; }`;
+const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
+${DETAIL} ${LIGHT}
+void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=-n0; float K=floor(vD.x+.5); vec3 t=vec3(0.,1.,metal>.5?.8:.3), B=base;
+ if(glow<.01){
+  if(K==1.){ float u=vD.y, w=u*u*.35+u*.65, g=abs(fract(w*13.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*13.)); t=vec3(smoothstep(.0,.3,g)*.035*f*(1.-u),1.-.30*(1.-smoothstep(.02,.20,g))*f*(1.-u*.8),.7); B=mix(B*.62,min(B*1.18+.05,vec3(1.)),smoothstep(.0,.85,u)); }
+  else if(K==2.){ float z=(abs(vL.z)-vD.y)/max(vD.z,.001), e=smoothstep(.05,.35,z)*(1.-smoothstep(.80,.99,z)); t.y=1.+.30*e; if(skin>4.5&&skin<5.5&&metal<.5){ float q=(vL.x*.8+abs(vL.y)*1.1)*9., f=1.-smoothstep(.2,.6,fwidth(q)); t.y-=(.16*smoothstep(.3,.5,abs(fract(q)-.5)))*f; t.x=abs(fract(q)-.5)*.02*f; } else { float s=n2(vL.xy*vec2(1.3,9.)); t.y+=(s-.5)*.12; if(skin>5.5&&skin<6.5) t.y-=.16*smoothstep(.55,.62,n2(vL.xy*2.6)); } }
+  else if(K==3.){ float a=atan(vL.y,vL.x), g=max(vD.y,.2), N=max(5.,floor(6.2832*g*2.6)); vec2 q=vec2(a*g,vL.z); t=hide(metal>.5?0.:skin,q,N/(6.2832*g)); if(metal>.5){ float s=n2(vec2(q.x*2.5,q.y*26.)); t=vec3(0.,.92+.16*s,.8); } }
+ }
+ vec3 n=t.x!=0.?bump(n0,t.x):n0, c=lit(B*t.y,n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+// A sculpted fighter (tools/sculpt.mjs): one mesh a limb, painted by the same five colours, with the light that reaches each fold worked out beforehand.
+const VM = `attribute vec4 color,_det; varying vec3 vN,vP,vL; varying vec4 vC,vD; void main(){ vL=position; vC=color; vD=_det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
+const FM = `precision highp float; varying vec3 vN,vP,vL; varying vec4 vC,vD; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin;
+${DETAIL} ${LIGHT}
+void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=clamp(1.-k.x-k.y-k.z-k.w,0.,1.), top=max(max(max(k.x,k.y),max(k.z,k.w)),dk); vec3 q3=vD.w>.5?vL.yzx:vL; float R=max(length(q3.xy),.35), a=atan(q3.y,q3.x); vec2 q=vec2(a*R,q3.z);
+ vec3 t, B; float metal=0., g=0.;
+ if(k.w>=top){ B=cA; t=vec3(0.,1.,.3); g=2.6; }
+ else if(k.z>=top){ B=cS; if(vD.y>.004){ float u=vD.y, w=u*u*.35+u*.65, e=abs(fract(w*15.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*15.)); t=vec3(smoothstep(.0,.3,e)*.03*f*(1.-u),1.-.26*(1.-smoothstep(.02,.20,e))*f*(1.-u*.8),.7); B=mix(B*.5,min(B*1.25+.06,vec3(1.)),smoothstep(.0,.9,u)); } else { metal=1.; t=vec3(0.,1.,.8); } }
+ else if(k.y>=top){ B=cA; t=vec3(0.,.94+.12*n2(vec2(q.x*2.,q.y*26.)),.75); }
+ else if(k.x>=top){ B=cM; t=hide(skin,q,3.); B=mix(B,B*vec3(1.12,1.02,.86)+.02,smoothstep(.2,.9,n0.x)*.35); }
+ else { B=cD; float s=n2(vec2(q.x*7.,q.y*1.6)); t=vec3(s*.02,.88+.24*s,.45); }
+ vec3 n=t.x!=0.?bump(n0,t.x):n0; float ao=vD.x, ed=(vD.z-.5)*2.; vec3 c=lit(B*t.y*(1.+.35*max(-ed,0.)),n0,n,v,t.z,metal);
+ c*=mix(vec3(.30,.22,.34),vec3(1.),smoothstep(.0,.85,ao)); c*=1.-.45*smoothstep(.15,.7,ed); c+=B*g;
+ c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
+export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); SCULPT[look] = o; }
 const OV = `uniform float w; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); p.xyz+=n*w*clamp(-p.z/34.,.5,1.6); gl_Position=projectionMatrix*p; }`;
 export class Kit {
-  constructor(colors, metal) { this.eye = { value: new V3(0, -40, 8) }; this.flash = { value: 0 }; this.ghost = { value: 0 }; this.rim = { value: C(colors[2]).multiplyScalar(.55) }; const m = (c, o = {}) => new THREE.ShaderMaterial({ uniforms: { base: { value: C(c) }, rim: this.rim, metal: { value: o.metal || 0 }, glow: { value: o.glow || 0 }, flash: this.flash, eye: this.eye, ghost: this.ghost }, vertexShader: VS, fragmentShader: FS, side: o.two ? THREE.DoubleSide : THREE.FrontSide });
+  constructor(colors, metal, skin = 0) { this.skin = { value: skin }; this.eye = { value: new V3(0, -40, 8) }; this.flash = { value: 0 }; this.ghost = { value: 0 }; this.rim = { value: C(colors[2]).multiplyScalar(.55) }; const m = (c, o = {}) => new THREE.ShaderMaterial({ uniforms: { base: { value: C(c) }, rim: this.rim, metal: { value: o.metal || 0 }, glow: { value: o.glow || 0 }, flash: this.flash, eye: this.eye, ghost: this.ghost, skin: this.skin }, vertexShader: VS, fragmentShader: FS, side: o.two ? THREE.DoubleSide : THREE.FrontSide });
     const dk = C(colors[1]), lum = dk.r * .3 + dk.g * .6 + dk.b * .1; if (lum < .02) dk.lerp(C('#5a6490'), .16); this.main = m(colors[0]); this.dark = m(dk); this.acc = m(colors[2]); this.steel = m(metal || '#b8bfca', { metal: 1 }); this.glow = m(colors[2], { glow: 2.6 }); this.main2 = m(colors[0], { two: 1 }); this.dark2 = m(dk, { two: 1 }); this.acc2 = m(colors[2], { two: 1 }); this.ink = new THREE.ShaderMaterial({ uniforms: { w: { value: .085 } }, vertexShader: OV, fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }', side: THREE.BackSide }); this.C = colors; }
+  get clay() { return this.clay_ ||= new THREE.ShaderMaterial({ uniforms: { cM: this.main.uniforms.base, cD: this.dark.uniforms.base, cA: this.acc.uniforms.base, cS: this.steel.uniforms.base, rim: this.rim, eye: this.eye, flash: this.flash, ghost: this.ghost, skin: this.skin }, vertexShader: VM, fragmentShader: FM }); }
 }
 // ---- shapes ----
-const lathe = (pts, n = 20) => { if (pts.at(-1)[1] < pts[0][1]) pts = [...pts].reverse(); const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(Math.max(p[0], .0001), p[1])), n); g.rotateX(Math.PI / 2); return g; };           // [radius, height], along +z
-const limb = (r0, r1, l, bulge = 0) => lathe([[0, -r0 * .7], [r0 * .75, -r0 * .5], [r0, 0], [(r0 + r1) / 2 + bulge, l * .4], [r1, l * .92], [r1 * .7, l + r1 * .4], [0, l + r1 * .55]], 14);
-const ball = (r, n = 18) => new THREE.SphereGeometry(r, n, Math.ceil(n * .7)), cone = (r, l, n = 12) => { const g = new THREE.ConeGeometry(r, l, n); g.rotateX(Math.PI / 2); g.translate(0, 0, l / 2); return g; };
-const plate = (pts, d, bev = .1) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2 }); g.translate(0, 0, -d / 2); return g; };
-const horn = (pts, r, n = 20) => { const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), g = new THREE.TubeGeometry(c, n, r, 10, false), P = g.attributes.position, q = new V3(); for (let i = 0; i <= n; i++) { c.getPointAt(i / n, q); const k = Math.max(.02, 1 - (i / n) ** 1.6); for (let j = 0; j <= 10; j++) { const o = i * 11 + j; P.setXYZ(o, q.x + (P.getX(o) - q.x) * k, q.y + (P.getY(o) - q.y) * k, q.z + (P.getZ(o) - q.z) * k); } } g.computeVertexNormals(); return g; };
+// The same shape is asked for many times over (scales, teeth, tail joints), so each is made once.
+const MADE = new Map(), once = f => (...a) => { const k = f.name + JSON.stringify(a); let g = MADE.get(k); if (!g) { if (MADE.size > 900) MADE.clear(); MADE.set(k, g = f(...a)); } return g; };
+const note = (g, f) => { const n = g.attributes.position.count, d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(f(i), i * 3); g.setAttribute('det', new THREE.BufferAttribute(d, 3)); return g; };
+// round off a profile: a curve through its points, eased into tight corners so lips and rims survive
+const flow = pts => { const P = pts.map(p => new THREE.Vector2(Math.max(p[0], .0001), p[1])), o = [], n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)], l = b.distanceTo(c), m = l > .9 ? 5 : l > .4 ? 4 : l > .15 ? 3 : 1, t = (p, q, r) => { const w = Math.min(1, l / Math.max(.001, p.distanceTo(q)), l / Math.max(.001, q.distanceTo(r))); return new THREE.Vector2().subVectors(r, p).multiplyScalar(.42 * w); }, u = t(a, b, c), v = t(b, c, d); if (!i) u.set(l * .9, 0); if (i === n - 2 && c.x < .01) v.set(-l * .9, 0); for (let j = 0; j < m; j++) { const q = j / m, q2 = q * q, q3 = q2 * q; o.push(new THREE.Vector2(Math.max(.0001, (2 * q3 - 3 * q2 + 1) * b.x + (q3 - 2 * q2 + q) * u.x + (3 * q2 - 2 * q3) * c.x + (q3 - q2) * v.x), (2 * q3 - 3 * q2 + 1) * b.y + (q3 - 2 * q2 + q) * u.y + (3 * q2 - 2 * q3) * c.y + (q3 - q2) * v.y)); } } o.push(P[n - 1]); return o; };
+const sides = r => Math.round(Math.min(38, 13 + r * 13)), lathe = once(function lathe(pts, n = 20) { if (pts.at(-1)[1] < pts[0][1]) pts = [...pts].reverse(); const g = new THREE.LatheGeometry(flow(pts), sides(Math.max(...pts.map(p => p[0])))); g.rotateX(Math.PI / 2); const R = Math.max(...pts.map(p => p[0])); return note(g, () => [3, R, 0]); });           // [radius, height], along +z
+const limb = (r0, r1, l, bulge = 0) => lathe([[0, -r0 * .7], [r0 * .75, -r0 * .5], [r0, 0], [Math.max(r0, r1) * .5 + (r0 + r1) * .27 + bulge, l * .36], [(r0 + r1 * 2) / 3, l * .7], [r1, l * .92], [r1 * .7, l + r1 * .4], [0, l + r1 * .55]], 14);
+const ball = once(function ball(r, n = 18) { n = sides(r) - 4; const g = new THREE.SphereGeometry(r, n, Math.ceil(n * .7)); g.rotateX(Math.PI / 2); return note(g, () => [3, r, 0]); }), cone = once(function cone(r, l, n = 12) { const m = 4, k = 9, g = new THREE.ConeGeometry(r, l, k, m); g.rotateX(Math.PI / 2); g.translate(0, 0, l / 2); const p = g.attributes.position; return note(g, i => [1, Math.max(0, p.getZ(i) / l), 0]); });
+// a flat piece with its corners eased and its bevel shaded round
+const plate = once(function plate(pts, d, bev = .1) {
+  const n = pts.length, s = new THREE.Shape(), ease = n > 24 ? 0 : .22; pts.forEach((p, i) => { const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), t = Math.min(.24, la * ease, lb * ease), q = (z, l) => [p[0] + (z[0] - p[0]) * t / (l || 1), p[1] + (z[1] - p[1]) * t / (l || 1)], u = q(a, la), v = q(b, lb); i ? s.lineTo(...u) : s.moveTo(...u); if (t > .01) s.quadraticCurveTo(...p, ...v); }); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, curveSegments: 3, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: bev < .07 ? 1 : 2 }); g.translate(0, 0, -d / 2);
+  const P = g.attributes.position, N = g.attributes.normal, m = new Map(), key = i => `${Math.round(P.getX(i) * 500)},${Math.round(P.getY(i) * 500)},${Math.round(P.getZ(i) * 500)}`, v = new V3(), w = new V3(); for (let i = 0; i < P.count; i++) { const k = key(i); (m.get(k) || m.set(k, []).get(k)).push([N.getX(i), N.getY(i), N.getZ(i)]); }
+  const out = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.set(N.getX(i), N.getY(i), N.getZ(i)); w.set(0, 0, 0); for (const q of m.get(key(i))) if (q[0] * v.x + q[1] * v.y + q[2] * v.z > .45) w.add(a3.fromArray(q)); w.normalize().toArray(out, i * 3); } N.array.set(out); return note(g, () => [2, d / 2, bev]);
+});
+const horn = once(function horn(pts, r, n = 20) { const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), J = r > .3 ? 14 : r > .15 ? 10 : 7, g = new THREE.TubeGeometry(c, n, r, J, false), P = g.attributes.position, q = new V3(); for (let i = 0; i <= n; i++) { c.getPointAt(i / n, q); const k = Math.max(.02, 1 - (i / n) ** 1.6); for (let j = 0; j <= J; j++) { const o = i * (J + 1) + j; P.setXYZ(o, q.x + (P.getX(o) - q.x) * k, q.y + (P.getY(o) - q.y) * k, q.z + (P.getZ(o) - q.z) * k); } } g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i <= n; i++) { const a = i * (J + 1), b = a + J; q.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, q.x, q.y, q.z); N.setXYZ(b, q.x, q.y, q.z); } return note(g, i => [1, Math.floor(i / (J + 1)) / n, 0]); });
 const put = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s); return o; };
 
 // ---- poses: lean, twist, chest x, chest z, right hand xyz, left hand xyz, head pitch ----
@@ -34,23 +95,26 @@ const POSE = {
 const KEY = { l1: [['l1w', 3], ['l1', 9], ['idle', 99]], l2: [['l2w', 3], ['l2', 9], ['idle', 99]], l3: [['l3w', 6], ['l3', 18], ['idle', 99]], h: [['hw', 16], ['h', 30], ['idle', 99]] };
 const SPK = { cinderhorn: [['crouch', 14], ['charge', 46], ['idle', 99]], galewing: [['spread', 14], ['sweep', 40], ['idle', 99]], palisade: [['raise', 22], ['slam', 44], ['idle', 99]], tidecoil: [['spread', 14], ['claw', 48], ['idle', 99]], stingshade: [['crouch', 22], ['idle', 99]], duskmoth: [['raise', 12], ['spread', 34], ['idle', 99]], hollowking: [['raise', 26], ['spread', 98], ['idle', 200]], zephyrax: [['spread', 22], ['claw', 38], ['spread', 60], ['idle', 99]], longwei: [['raise', 18], ['claw', 62], ['idle', 99]], riverjaw: [['raise', 22], ['slam', 48], ['idle', 99]], emberskink: [['crouch', 13], ['claw', 52], ['idle', 99]], orchid: [['crouch', 9], ['l1', 16], ['l2', 23], ['l3', 30], ['l1', 40], ['idle', 99]], kabuto: [['crouch', 15], ['charge', 34], ['l3', 56], ['idle', 99]] };
 
-const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), a1 = new V3(), a2 = new V3(), a3 = new V3(), dir = new V3(), el = new V3();
+const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), a1 = new V3(), a2 = new V3(), dir = new V3(), el = new V3();
 const BASE = { l1: 16, l2: 17, l3: 29, h: 43 };   // length in frames of the moves the poses were drawn for
 // three.js forgets a shader when the last material using it goes, and the next fighter would have to build it again. Keep one of each kind.
 const KEPT = new Map(), shed = (m, r) => { const k = [m.vertexShader, m.fragmentShader, m.side, m.transparent, m.blending].join('|'); if (!KEPT.has(k) && r.properties.get(m).currentProgram) KEPT.set(k, m); if (KEPT.get(k) !== m) m.dispose(); };
+const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15 } };
 export class Avatar {
   constructor(look, colors, metal, size = 1) {
-    this.look = look; this.k = new Kit(colors, metal); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.pose = [...POSE.idle]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
+    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.pose = [...POSE.idle]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
   }
   add(p, g, m, ...x) { const o = put(new THREE.Mesh(g, m), ...x), e = new THREE.Mesh(g, this.k.ink); o.add(e); p.add(o); return o; }
   arm(side, o = {}) {
-    const { u = 2.5, f = 2.5, r0 = .72, r1 = .55, r2 = .82, up = 'dark', fore = 'main' } = o, A = { side, u, f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(o.sx || 0, side * (o.sy || 2), o.sz ?? 1.3), lag: o.lag || 0, off: o.off || [0, 0, 0] }; this.body.add(A.up, A.fo, A.hand); this.add(A.up, limb(r0, r1, u, .06), this.k[up]); this.add(A.fo, limb(r1, r2, f * .92, .12), this.k[fore]); this.add(A.fo, ball(r1 * 1.12), this.k.steel); this.arms.push(A); return A;
+    const { u = 2.5, f = 2.5, r0 = .72, r1 = .55, r2 = .82, up = 'dark', fore = 'main' } = o, A = { side, u, f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(o.sx || 0, side * (o.sy || 2), o.sz ?? 1.3), lag: o.lag || 0, off: o.off || [0, 0, 0] }; this.body.add(A.up, A.fo, A.hand); this.add(A.up, limb(r0, r1, u, .06), this.k[up]); this.add(A.fo, limb(r1, r2, f * .92, .12), this.k[fore]); this.add(A.fo, ball(r1 * 1.12), this.k.steel); this.add(A.up, ball(r0 * 1.16), this.k[up], 0, 0, .05, 0, 0, 0, [1, 1, 1.25]); this.add(A.fo, lathe([[r1 * .9, -.16], [r1 * 1.22, -.08], [r1 * 1.24, .14], [r1 * 1.02, .3]], 18), this.k.acc, 0, 0, .12); this.add(A.fo, lathe([[r2 * .8, -.2], [r2 * 1.08, -.12], [r2 * 1.1, .1], [r2 * .84, .2]], 18), this.k.steel, 0, 0, f * .86); this.arms.push(A); return A;
   }
   fist(A, s = 1, spikes = 0) { const k = this.k; this.add(A.hand, ball(.78 * s), k.dark, .25 * s, 0, 0, 0, 0, 0, [1.05, 1, .95]); for (let i = 0; i < 4; i++) this.add(A.hand, limb(.23 * s, .2 * s, .42 * s), k.steel, .62 * s, (i - 1.5) * .37 * s, .22 * s, 0, Math.PI / 2 + .5, 0); this.add(A.hand, limb(.24 * s, .2 * s, .5 * s), k.steel, .3 * s, -A.side * .72 * s, .1 * s, 0, 1.2, 0); this.add(A.hand, lathe([[.62 * s, -.35 * s], [.95 * s, -.28 * s], [1.0 * s, .1 * s], [.8 * s, .28 * s]], 16), k.acc, -.55 * s, 0, 0, 0, Math.PI / 2, 0); for (let i = 0; i < spikes; i++) this.add(A.hand, cone(.2 * s, .75 * s, 6), k.steel, .75 * s, (i - (spikes - 1) / 2) * .5 * s, .35 * s, 0, 1.1, 0); }
   claws(A, s = 1, n = 3, l = 1.8) { const k = this.k; this.add(A.hand, ball(.58 * s), k.dark, .1, 0, 0); for (let i = 0; i < n; i++) { const y = (i - (n - 1) / 2) * .42 * s; this.add(A.hand, horn([[0, 0, 0], [l * .5 * s, y * .35, .32 * s], [l * s, y * .5, -.12 * s]], .19 * s), k.steel, .3 * s, y, .05); } this.add(A.hand, horn([[0, 0, 0], [.5 * s, -A.side * .35 * s, -.1], [1 * s, -A.side * .25 * s, -.35]], .17 * s), k.steel, .1, -A.side * .4 * s, -.15); }
   torso(w, d, h, o = {}) {        // V-shaped chest, belly plates, collar
     const k = this.k, c = this.chest; this.add(c, lathe([[0, -h * .62], [w * .46, -h * .6], [w * .55, -h * .35], [w * .86, h * .05], [w, h * .32], [w * .82, h * .55], [w * .36, h * .68], [0, h * .7]], 24), k.dark, 0, 0, 0, 0, 0, 0, [d / w, 1, 1]);
     for (const s of [-1, 1]) this.add(c, plate([[0, -.75], [.95, -.55], [1.35, .1], [1.15, .72], [.1, .85]].map(p => [p[0] * w * .6, p[1] * h * .52]), .28, .14), k[o.plate || 'main'], d * .80, s * .1, h * .22, Math.PI / 2, Math.PI / 2 + s * .26, 0, [s, 1, 1]);
+    this.add(c, lathe([[w * .62, -.3], [w * .44, .1], [w * .34, .45], [w * .3, .95]], 20), k.dark, d * .12, 0, h * .56, 0, .22, 0, [d / w * 1.1, 1, 1]);      // neck and the slope of the shoulders
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.add(c, ball(w * (.2 - i * .02), 12), k.dark, d * (.62 - i * .10), s * w * (.44 - i * .03), -h * (.10 + i * .15), 0, 0, s * .3, [.75, 1, .62]);      // ribs
     for (let i = 0; i < 3; i++) this.add(c, lathe([[.1, -.16], [w * (.5 - i * .05), -.12], [w * (.54 - i * .05), .06], [w * (.44 - i * .05), .2]], 20), k[i % 2 ? 'main' : 'steel'], .1, 0, -h * .58 - i * .42, 0, .08, 0, [d / w * 1.05, 1, 1]);
     this.gem = this.add(c, new THREE.OctahedronGeometry(.42), k.glow, d * 1.03, 0, h * .24, 0, 0, 0, [.6, 1, 1.25]);
   }
@@ -59,8 +123,14 @@ export class Avatar {
     if (kind === 'spike') { this.add(g, ball(1.15 * s), k.main, 0, 0, .1, 0, 0, 0, [1.05, 1, .85]); for (const a of [-.5, .3, 1.1]) this.add(g, cone(.3 * s, 1.3 * s, 8), k.steel, 0, side * Math.sin(a) * .8 * s, Math.cos(a) * .8 * s, -side * a, 0, 0); } if (kind === 'fin') for (let i = 0; i < 3; i++) this.add(g, plate([[-.5, -.2], [.9, -.35], [1.0, .15], [-1.3 - i * .35, 1.25 - i * .3]], .16, .08), k[i % 2 ? 'acc' : 'main'], 0, side * (.1 + i * .34), .35 - i * .36, Math.PI / 2, 0, 0, s * 1.05); return g;
   }
   eyes(x, y, z, w = .5, h = .16, tilt = .3) { for (const s of [-1, 1]) this.add(this.head, plate([[-w / 2, -h], [w / 2, -h * .4], [w / 2, h * .6], [-w / 2, h]], .08, .03), this.k.glow, x, s * y, z, Math.PI / 2, 0, Math.PI / 2 - s * .45, [s, 1, 1]).rotation.set(Math.PI / 2 + 0, s * tilt * 0 + Math.PI / 2 - s * .5, 0); }
+  // a sculpted fighter hangs on the same joints as a built one, so every move still fits
+  clay(o) {
+    const { u, f, sy, sz, hx, hz, fist = 1 } = o.rig, G = o.geo, m = this.k.clay; put(this.head, hx, 0, hz); this.add(this.chest, G.chest, m); this.add(this.head, G.head, m);
+    for (const s of [-1, 1]) { const A = { side: s, u, f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(0, s * sy, sz), lag: 0, off: [0, 0, 0] }; this.body.add(A.up, A.fo, A.hand); for (const [p, g] of [[A.up, G.upper], [A.fo, G.fore], [A.hand, G.hand]]) this.add(p, g, m, 0, 0, 0, 0, 0, 0, p === A.hand ? [fist, fist * s, fist] : [1, s, 1]); this.arms.push(A); }
+  }
   build() {
     const k = this.k, H = this.head, L = this.look;
+    if (SCULPT[L]) { this.clay({ geo: SCULPT[L], rig: RIG[L] }); return; }
     if (L === 'bull') {
       this.torso(2.35, 1.75, 3); put(H, .95, 0, 2.15); this.add(H, lathe([[0, -.9], [.6, -.85], [.82, -.3], [.95, .45], [.6, 1.0], [0, 1.1]], 16), k.main, 0, 0, .1, 0, .25, 0, [1.1, .92, 1]); this.add(H, lathe([[0, 0], [.62, .05], [.66, .5], [.5, .95], [0, 1]], 14), k.dark, .5, 0, -.35, 0, Math.PI / 2 + .35, 0, [.85, 1, 1]); this.add(H, new THREE.TorusGeometry(.3, .08, 8, 18), k.steel, 1.42, 0, -.95, .2, Math.PI / 2, 0);
       for (const s of [-1, 1]) { this.add(H, horn([[0, 0, 0], [.1, s * 1.3, .1], [.5, s * 2.0, .9], [1.3, s * 1.9, 1.9]], .42), k.steel, -.05, s * .6, .72); this.add(H, lathe([[.4, 0], [.52, .1], [.5, .35], [.4, .45]], 14), k.acc, 0, s * .85, .74, -s * 1.5, 0, 0); this.shoulder(s, 2.75, 1.35, 'dome', 1.28); const A = this.arm(s, { sy: 2.75, sz: 1.0, r0: .92, r1: .75, r2: 1.18, u: 2.35, f: 2.4 }); this.fist(A, 1.5); } this.eyes(.86, .42, .32, .55, .15); this.add(H, plate([[-.5, 0], [.4, -.1], [.1, 1.2], [-1.3, 1.1]], .22, .1), k.acc, -.25, 0, .95, Math.PI / 2, 0, 0); this.mantle(2.2, 6, 'dark2', 1.6);
@@ -196,5 +266,5 @@ export class Avatar {
   }
   aim(g, a, b, pole, st) { const z = new V3().subVectors(b, a).normalize(), x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(), y = new V3().crossVectors(z, x); m4.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(m4); g.position.copy(a); g.scale.set(1, 1, st); }
   pose_(n) { this.show = POSE[n] || POSE.idle; }
-  dispose(r) { this.root.traverse(o => { o.geometry?.dispose(); }); for (const m of [...Object.values(this.k), this.wh]) if (m?.isMaterial) shed(m, r); }
+  dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }
