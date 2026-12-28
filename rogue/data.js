@@ -103,7 +103,7 @@ const EVEN = { rampart: .3, bulwark: .3, halo: .3, lotus: .3, ironclad: .3, gear
 
 // ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----
 export const TRAITS = {
-  none: '', dense: 'Heavies hit 25% harder, but you move 8% slower.', light: 'You move 12% faster.', pull: 'Your heavies drag the rival in.', burn: 'Every third light hit sets them alight.', glass: 'You hit 30% harder and have 20 less spirit.',
+  none: '', dense: 'Heavies hit 25% harder, but you move 4% slower.', light: 'You move 5% faster.', pull: 'Your heavies drag the rival in.', burn: 'Every third light hit sets them alight.', glass: 'You hit 16% harder and have 12 less spirit.',
   slick: 'Dashes go further and recover sooner.', hard: 'Your guard recovers twice as fast.', heal: 'Dents close up between battles, and you regain 4 spirit after each clash.', bounce: 'Every hit knocks them further.', eat: 'Your hits wear their guard down twice as fast.', glow: 'Rivals lose spirit just by standing close.', rich: 'Win 40% more scrap.',
 };
 const M = (k, rarity, t, note) => [k, { k, rarity, t, note, name: METALS[k].name }];

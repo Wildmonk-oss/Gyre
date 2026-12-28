@@ -18,7 +18,8 @@ export function upgrades(o) {
 // ---- a build (part ids) becomes a top the engine understands ----
 export function assemble(o) {
   const B = BLADES[o.blade], rho = METALS[o.metal].rho, s = clone(B.s), left = s.left; delete s.left; delete s.only; const gm = o.gm || [];
-  const blade = { ...s, metal: o.metal, thick: 6 }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
+  // in the game every metal's weight is pulled toward the middle, so a light one is not simply shoved out
+  const blade = { ...s, metal: o.metal, thick: 6, rho: Math.round(6600 * (rho / 6600) ** .3) }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
   const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; }
   const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods, look: { ...LOOKS[o.blade], trim: { ...LOOKS[o.blade].trim, finish: t[3] || 'satin' }, up: upgrades(o) } };
   // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
@@ -29,7 +30,7 @@ export const traitOf = o => MATS[o.metal]?.t || 'none';
 export function fighter(o, spec, extra = {}) {
   const A = AVATARS[o.avatar], q = statsOf(spec), t = traitOf(o), T = new Set(o.techs || []), C = new Set(o.charms || []), G = new Set(o.gm || []);
   let pow = A.st.pow * (.84 + .28 * q.bite + .16 * q.weight), spd = A.st.spd * (1.08 - .2 * q.weight + .12 * q.grip), hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14, grd = A.st.grd * (.8 + .45 * q.burst);
-  if (t === 'dense') spd *= .92; if (t === 'light') spd *= 1.12; if (t === 'glass') { pow *= 1.3; hp -= 20; } if (T.has('wind')) hp += 20; if (T.has('bulwark')) grd *= 1.4; hp += o.hpMod || 0;
+  if (t === 'dense') spd *= .96; if (t === 'light') spd *= 1.05; if (t === 'glass') { pow *= 1.16; hp -= 12; } if (T.has('wind')) hp += 20; if (T.has('bulwark')) grd *= 1.4; hp += o.hpMod || 0;
   return { avatar: o.avatar, name: A.name, pow: pow * (extra.pow || 1), spd, max: Math.round(hp * (extra.hp || 1)), grd, trait: t, tech: [...T], charm: [...C], gm: [...G], flip: o.flip || 'upper', moves: { ...DEFAULT_MOVES, ...o.moves } };
 }
 // ---- map ----
