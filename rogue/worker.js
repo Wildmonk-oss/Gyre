@@ -1,5 +1,23 @@
+// Works out a whole stretch of the battle in one go, from a launch or a clash to the next clash or the end, while the loading screen is up. Playing it back
+// then costs no physics at all. An ability fired during playback rewinds to that moment and works out the rest of the stretch again.
 import { RogueBaker } from './bake.js';
-// The sim runs only a little ahead of the picture, so an ability fired now takes effect almost at once.
-let cur = 0, b = null, id = 0, until = 0, idle = false; const ch = new MessageChannel(); let next = null; ch.port1.onmessage = () => next && next();
-const go = () => { const me = cur; next = () => { if (me !== cur || !b) return; if (b.sim.t >= until) { idle = true; return; } const c = b.chunk(0.1); postMessage({ id, chunk: c }, [c.F.buffer, c.S.buffer, ...c.A.filter(Boolean).map(a => a.buffer)]); if (!c.done && !b.hold) ch.port2.postMessage(0); }; next(); };
-onmessage = e => { const m = e.data; try { if (m.fn === 'bake') { cur++; id = m.id; until = 0.45; idle = false; b = new RogueBaker(m.cfg); go(); } else if (m.fn === 'resolve' && b && m.id === id) { const d = b.resolve(m.r); postMessage({ id, resolved: d }); go(); } else if (m.fn === 'play' && b && m.id === id) { until = m.t + (m.ahead || 0.32); if (idle) { idle = false; go(); } } else if (m.fn === 'use' && b && m.id === id) { postMessage({ id, used: m.ab, ok: b.hook.use(0, m.ab) }); } else if (m.fn === 'stop') { cur++; b = null; } } catch (x) { postMessage({ id, err: String(x && x.stack || x) }); } };
+import { save, load } from './rewind.js';
+let b = null, id = 0, back = [], queued = false, skip = 0; const ch = new MessageChannel(), more = () => { if (!queued) { queued = true; ch.port2.postMessage(0); } };
+const trip = x => { b = null; postMessage({ id, err: String(x && x.stack || x) }); };
+ch.port1.onmessage = () => {
+  queued = false; if (!b || b.done || b.hold) return;
+  try { if (back.length < 100 || ++skip % 4 === 0) back.push([b.sim.t, save(b)]); const c = b.chunk(0.1); postMessage({ id, chunk: c }, [c.F.buffer, c.S.buffer, ...c.A.filter(Boolean).map(a => a.buffer)]); if (!c.done && !b.hold) more(); } catch (x) { trip(x); }
+};
+// t: where the picture is. lead: how much later the ability may land, which is the head start the new version gets.
+function use(m) {
+  const now = [b.sim.t, save(b)], live = !b.done && !b.hold; let k = back.findIndex(q => q[0] >= m.t + m.lead); if (k < 0 && !live) k = back.findLastIndex(q => q[0] > m.t + 0.02);
+  if (k < 0 && !live) return postMessage({ id, used: m.ab, ok: false });
+  if (k >= 0) load(back[k][1]); const at = b.sim.t, ok = b.hook.use(0, m.ab); if (!ok) load(now[1]); else if (k >= 0) back.length = k;
+  postMessage({ id, used: m.ab, ok, cut: ok ? at : null }); if (ok) more();
+}
+onmessage = e => {
+  const m = e.data; try {
+    if (m.fn === 'bake') { id = m.id; back = []; b = null; b = new RogueBaker(m.cfg); more(); } else if (!b || m.id !== id) return;
+    else if (m.fn === 'resolve') { back = []; postMessage({ id, resolved: b.resolve(m.r) }); more(); } else if (m.fn === 'use') use(m); else if (m.fn === 'stop') { b = null; back = []; }
+  } catch (x) { trip(x); }
+};

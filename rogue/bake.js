@@ -9,6 +9,7 @@ export class RogueBaker extends Baker {
   constructor(cfg) {
     super(cfg); const r = rng(cfg.seed * 7919 + 13), s = this.sim, L = openers(cfg.specs.length, this.ar, r, cfg.launch || {});
     L.forEach((o, i) => { const q = cfg.pulls?.[i] || {}, S = STANCES[q.stance] || STANCES.sweep, sp = Math.hypot(o.vx, o.vy) * S.v, f = L[1 - i], h = S === STANCES.strike && f ? Math.atan2(f.y - o.y, f.x - o.x) : Math.atan2(o.vy, o.vx) + (S.turn || 0); s.launch(i, { ...o, tilt: o.tilt * S.tilt, vx: Math.cos(h) * sp, vy: Math.sin(h) * sp, rpm: launcherRpm(this.defs[i], o.rpm, 'winder') * S.rpm * (q.power ?? 1) }); });
+    const q = s.dice = { s: cfg.seed % 2147483646 + 1 }; s.rand = () => (q.s = q.s * 16807 % 2147483647) / 2147483647; // chance kept where a rewind can reach it (rewind.js)
     this.hook = new Gimmicks(s, cfg);
   }
   chunk(d) {
