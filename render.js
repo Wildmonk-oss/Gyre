@@ -4,7 +4,6 @@ import { trimPatches, trimOn } from './trim.js';
 import { build, N, METALS, RIMS, bore } from './parts.js';
 import { drawUpgrades, roofOf } from './upgrades.js';
 import { drawBody, drawBase, TEETH } from './body.js';
-import { drawCrest } from './rogue/crests.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -169,9 +168,7 @@ export function makeTopMesh(spec) {
   const cap = new THREE.Mesh(new THREE.LatheGeometry([...(tr ? [[ri + .03, z1 - .12], [ri + .01, z1 + .005], [ri - .16, z1 + .015], [0, z1 + .015]] : [[ri + .03, z1 - .12], [ri + .01, z1 + .02], [ri - .16, z1 + .1], [ri - .42, z1 + .09], [.62, z1 + .16], [0, z1 + .16]])].map(p => new THREE.Vector2(...p)), 96), surface(new THREE.MeshPhysicalMaterial({ map, roughness: .5, envMapIntensity: .8 }), 'plastic', age, seed));
   { const hub = new THREE.Mesh(new THREE.LatheGeometry([...(look ? [[ri + .01, z1 - .1]] : []), [ri + .02, z0 + .1], [ri - .08, z0 + .2], [1.0, z0 + .24], [.2, z0 + .24]].map(q => new THREE.Vector2(...q)), 72), plas(spec.colors[1], .5, { side: THREE.DoubleSide })); hub.geometry.rotateX(Math.PI / 2); blade.add(hub); }
   cap.geometry.rotateX(Math.PI / 2); { const q = cap.geometry.attributes, u = q.uv, p = q.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5.6 + .5, p.getY(i) / 5.6 + .5); } cap.material.side = THREE.DoubleSide; blade.add(cap);
-  const crest = shape && spec.crest; const plastic = tr ? trimMesh(spec, d, z1, plas, crest ? tall * .35 : tall, trim, shape?.top) : null; if (plastic) blade.add(plastic);   // under a crest the moulded plastic is only a flat colour base
-  const made = {}, mats = k => made[k] ||= k === 'm' ? surface(new THREE.MeshStandardMaterial({ color: new THREE.Color(mt.color).lerp(new THREE.Color('#ffffff'), .18), metalness: mt.solid ? 0 : 1, roughness: mt.solid ? .6 : .3, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'plastic', age, seed) : k === 'g' ? plas(spec.colors[2], .46, { emissive: new THREE.Color(spec.colors[2]), emissiveIntensity: .7, side: THREE.DoubleSide }) : plas(spec.colors[k], .46, { side: THREE.DoubleSide, clearcoat: .3, clearcoatRoughness: .3 });
-  if (crest) { blade.add(drawCrest(spec, { R: d.c.R, lobes: d.lobes, dir: spec.spin < 0 ? -1 : 1, top: (a, r) => shape.top(a, r) + .1, mats })); }
+  const plastic = tr ? trimMesh(spec, d, z1, plas, tall, trim, shape?.top) : null; if (plastic) blade.add(plastic);
   const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); blade.add(badge(spec, zb, plas));
   if (look) { const post = new THREE.Mesh(new THREE.LatheGeometry([[.78, z1 - .05], [.70, z1 + .06], [.67, zb - .1]].map(q => new THREE.Vector2(...q)), 56), plas(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post);
     if (look.jag || look.up) blade.add(drawUpgrades(look, { R: d.c.R, ri, z0, z1, zb, foot: shape.foot, dir: spec.spin < 0 ? -1 : 1, roof: roofOf(plastic, (a, r) => r < ri + .05 ? z1 : shape.top(a, r)), colors: spec.colors, metal: METALS[b.metal].color, plas })); }
@@ -235,7 +232,7 @@ export class Stage {
           float l=dot(v,vec3(.2126,.7152,.0722)); v=pow(max(v,0.),vec3(1.18)); v=l*0.+mix(vec3(dot(v,vec3(.2126,.7152,.0722))),v,1.22);
           const mat3 B=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116); return B*v; }
         float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+k)*43758.5453); }
-        void main(){ vec2 d=vUv-.5; float r=dot(d*vec2(asp,1.),d*vec2(asp,1.)); vec2 o=d*r*.0028; vec3 c=vec3(texture2D(t,vUv+o).r,texture2D(t,vUv).g,texture2D(t,vUv-o).b); c+=texture2D(t2,vUv).rgb*.085; c*=exp*(1.-.42*smoothstep(.12,.95,r)); c=agx(c); c+= (h(gl_FragCoord.xy)-.5)*.016; gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1.))*(1.-fade),1.); }`.replace('.rgb*.085', '.rgb*bl').replace('uniform float asp,exp,fade;', 'uniform float asp,exp,fade,bl;')),
+        void main(){ vec2 d=vUv-.5; float r=dot(d*vec2(asp,1.),d*vec2(asp,1.)); vec2 o=d*r*.0004; vec3 c=vec3(texture2D(t,vUv+o).r,texture2D(t,vUv).g,texture2D(t,vUv-o).b); c+=texture2D(t2,vUv).rgb*.085; c*=exp*(1.-.2*smoothstep(.2,.95,r)); c=agx(c); c+= (h(gl_FragCoord.xy)-.5)*.007; gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1.))*(1.-fade),1.); }`.replace('.rgb*.085', '.rgb*bl').replace('uniform float asp,exp,fade;', 'uniform float asp,exp,fade,bl;')),
       depth: new THREE.MeshBasicMaterial({ colorWrite: false }),
     };
   }
