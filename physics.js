@@ -839,6 +839,7 @@ export const FLOORS = {
   rail3: { name: 'Tournament dish', note: '36.5 cm across. A 3 mm ridge at 21 cm keeps the centre and the rail apart.', R: 182, k: [[0, 0], [30, .035], [70, .085], [95, .13], [98, .50], [103, .50], [107, .05], [140, .10], [172, .20], [182, .26], [400, .26]] },
   three: { name: 'Classic three-wall dish', note: '34 cm across, 3 cm deep, with a low ridge at 25 cm.', R: 170, k: [[0, 0], [30, .05], [80, .13], [116, .20], [119, .52], [123, .52], [128, .16], [150, .30], [170, .50], [400, .50]] },
   small: { name: 'Compact dish', note: '28 cm across with a ridge at 21 cm, so there is hardly any shelf.', R: 140, k: [[0, 0], [30, .045], [70, .11], [95, .16], [98, .50], [103, .50], [107, .10], [140, .24], [400, .24]] },
+  bowlwide: { name: 'Wide bowl', note: 'The same slopes as the bowl, a third wider.', R: 174, k: [[0, 0], [13, .095], [38, .18], [82, .24], [122, .285], [174, .325], [400, .325]] },
   crater:{ name: 'Crater', note: 'A central dome pushes everyone into one trench.', R: 165, k: [[0, 0], [45, -.17], [85, 0], [120, .20], [165, .55], [400, .55]] },
   flat:  { name: 'Near flat', note: 'Almost no pull to the middle.', R: 140, k: [[0, 0], [140, .05], [400, .05]] },
 };
@@ -880,7 +881,7 @@ export function makeArena(cfg) {
   };
   const polar = (a, r) => { rho(dm.cos(a), dm.sin(a), t); return r / t[0]; };       // distance from centre to the outline rho = r along angle a
   const posts = []; if (gap) for (const g of gap) for (let k = 0; k < 2; k++) { const a = g[0] + k * g[1] + (k ? 1 : -1) * 0.004 / R, q = polar(a, R + 0.004); posts.push([dm.cos(a) * q, dm.sin(a) * q]); }
-  const railR = { bowl: 0.098, ridge: 0.121, dish: 0.122, crater: 0.118, flat: 0.112, rail3: 0.166, small: 0.126, three: 0.155 }[cfg.floor];
+  const railR = { bowlwide: 0.127, bowl: 0.098, ridge: 0.121, dish: 0.122, crater: 0.118, flat: 0.112, rail3: 0.166, small: 0.126, three: 0.155 }[cfg.floor];
   // A clear dome resting on the wall, with a round launch opening. Height above the wall: H (1 - (rho / R)^2).
   const lid = !open && cfg.lid ? { clip: cfg.clip ?? 25, H: (cfg.dome ?? 34) * 1e-3, ro: Math.min(R * 0.9, (cfg.hole ?? 170) * 5e-4), zt: hR + cfg.wall * 1e-3 } : null; if (lid) lid.z = r => lid.zt + lid.H * (1 - r * r / (R * R)), lid.zo = lid.z(lid.ro);
   const rail = cfg.rail ? { R: railR, h: 0.005, gap: gap ? [[(-90 - (15 + 19 * (cfg.mouth ?? 1))) * deg, (30 + 38 * (cfg.mouth ?? 1)) * deg]] : null, guides: [] } : null;

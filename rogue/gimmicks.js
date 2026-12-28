@@ -49,6 +49,8 @@ export class Gimmicks {
     this.fx.push(F); this.say(b, 'ab', { id, syn, r: F.r, dur: F.until - s.t }); return true;
   }
   effects(s, dt) {
+    // the Magnet Man's top never stops pulling
+    if (this.cfg.twist === 'magnet' && !s.over) { const [a, b] = s.bodies, dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; if (a.active && b.active && a.alive && b.alive && l > 0.05) for (const [q, g] of [[a, 1], [b, -1]]) { q.s[V] += g * dx / l * 0.9 * dt; q.s[V + 1] += g * dy / l * 0.9 * dt; } }
     for (const F of this.fx) {
       const b = s.bodies[F.i], o = s.bodies[F.i ? 0 : 1], age = s.t - F.t0; if (s.t > F.until || !o.alive) continue;
       const live = b.alive && b.active, dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6;
@@ -140,6 +142,8 @@ export class Gimmicks {
       if (P.kind === 'drain') { scaleSpin(q, 0.86); spin(w, 1.07); } else if (P.kind === 'recover') { spin(w, 1.18); calm(w, 0.9); upright(w, 0.6); if (w.clicks) { w.clicks--; w.lockPhi = w.clicks / 3; } }
       else { let x = q.s[X], y = q.s[X + 1], d = Math.hypot(x, y); if (d < 0.01) { x = q.s[X] - w.s[X]; y = q.s[X + 1] - w.s[X + 1]; d = Math.hypot(x, y) + 1e-6; } q.s[V] = x / d * 1.9; q.s[V + 1] = y / d * 1.9; q.s[V + 2] = 0.3; }
       [a, b].forEach((t, i) => out[i] += (Math.abs(t.spin) - was[i]) * 9.5493); }
+    // the Sleeper comes out of its first clash wide awake
+    if (this.cfg.twist === 'sleeper' && this.clashes === 1 && b.alive) { const k = Math.abs(b.spin) / b.spin0; if (k > 0.05) scaleSpin(b, Math.min(1.35, Math.max(k, 0.95) / k)); upright(b, 0.8); calm(b, 0.8); }
     for (const q of this.g) q.was = 0; this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
   }
   finish() { for (let i = 0; i < this.sim.tops; i++) { const q = this.g[i], b = this.sim.bodies[i]; if (q.out && q.add && b.c) this.barrier(b, q, false); } }

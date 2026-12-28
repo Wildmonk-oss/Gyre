@@ -4,7 +4,7 @@ import { ARENA_PRESETS } from '../physics.js';
 const base = ARENA_PRESETS.tourney, over = ARENA_PRESETS.overdrive;
 ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
 ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
-ARENA_PRESETS.xring = { ...over, name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };
+ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };
 export const RAIL_ARENAS = [['xring', 'xtight', 'xring'], ['xline', 'xtight', 'xring'], ['xline', 'xtight', 'xline']];
 export const BOSS_ARENAS = ['xtight', 'xline', 'xline'];
 const T = (name, floor, body, line, rail, mat, sky, ink) => ({ name, ink, pal: { floor, body, line, rail, mat, sky, glass: '#eef4ff' } });
