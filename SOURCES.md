@@ -41,6 +41,7 @@ Thank you to the people behind these.
 | [gkjohnson/three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.23 | Garrett Johnson | MIT | Path-traced photos, loaded as published |
 | [gkjohnson/three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.7.8 | Garrett Johnson | MIT | Needed by the path tracer, loaded as published |
 | [owenisas/bx-bench](https://github.com/owenisas/bx-bench) | owenisas | MIT (code) | Published figures from real battles, as a rough check. None of its code or assets are used. Its comparisons draw on footage by THIAGO BEYGEEK |
+| [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Poly Haven | CC0 | The photographed studio that metal reflects in Gyrebound (`rogue/hdr/studio.hdr`) |
 | [jpt/barlow](https://github.com/jpt/barlow) | Jeremy Tribby | SIL OFL 1.1 | Interface font, through Google Fonts |
 | [googlefonts/AntonFont](https://github.com/googlefonts/AntonFont) | Vernon Adams | SIL OFL 1.1 | Lettering in the video |
 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | JetBrains | SIL OFL 1.1 | Small text in the video |

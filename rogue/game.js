@@ -6,6 +6,7 @@ import { Player } from '../player.js';
 import { Sound } from '../audio.js';
 import { statsOf } from '../random.js';
 import { FightView } from './view.js';
+import { fetchSculpt } from './avatar.js';
 import { Fight, Brain, NONE } from './fight.js';
 import { Run, assemble, fighter, ROWS, clamp, DRAFT } from './run.js';
 import { STANCES } from './bake.js';
@@ -22,7 +23,7 @@ import { tag, clearTag } from './tag.js';
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('gyrebound.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('gyrebound.' + k) : localStorage.setItem('gyrebound.' + k, JSON.stringify(v)); } catch { } } };
 const small = matchMedia('(max-width:820px)').matches || matchMedia('(pointer:coarse)').matches; if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
-const stage = new Stage($('#gl'), small ? 'low' : 'mid'), sound = new Sound(), sfx = new Sfx(sound); let view, run = null, mode = 'menu', portrait = {}, foe = null, bt = null, muted = !!store.get('mute');
+const stage = new Stage($('#gl'), small ? 'phone' : 'desk'), sound = new Sound(), sfx = new Sfx(sound); let view, run = null, mode = 'menu', portrait = {}, foe = null, bt = null, muted = !!store.get('mute');
 const save = () => { if (run) { store.set('run', run.d); self.claude?.hot?.snapshot?.(() => ({ run: run.d })); } };
 sound.setVol(.16); // the arena only: tops, walls and floor. Clash and menu sounds have their own level in sfx.js. The sandbox plays at .8
 let callT = 0; const call = (a, b = '', ms = 900, lo = false) => { const c = $('#call'); c.className = lo ? 'lo' : ''; c.innerHTML = a + (b ? `<small>${b}</small>` : ''); void c.offsetWidth; c.className = (lo ? 'lo ' : '') + 'on'; clearTimeout(callT); callT = setTimeout(() => c.className = lo ? 'lo' : '', ms); };
@@ -125,7 +126,7 @@ let ringFor = null; async function ringUp() {
     stage.frame({ bodies, t: 0, g: 9.81 }, { shutter: .004, dt: 0, simDt: 0 }); view.frame(0, null, { calm: 1, ...portrait }); } catch (x) { console.error(x); }
 }
 function prep() {
-  lg?.stop(); lg = null; foe = run.d.foe; foe.theme ||= foe.build.avatar; const h = assemble(foe.build), b = run.d.build, A = AVATARS[foe.build.avatar], B = AVATARS[b.avatar]; mode = 'prep'; hud.innerHTML = ''; if (ringFor !== foe) arenaKey = ''; ringUp(); tint(THEMES[foe.theme].pal); show([mine(), { spec: h, avatar: foe.build.avatar }], { x: [-7.4, 7.4], d: wide() ? 39 : 42, z: wide() ? 3.4 : 1.5, fit: 1.4, ...(wide() && innerHeight <= 520 ? { d: 47, shift: [0, .1] } : { shift: [0, 0] }), yaw: -.65, yaw2: .65 }); view.home(foe.theme, THEMES[foe.theme].pal, emblemTexture(foe.theme)); const gm = l => l.map(g => `<div class="g"><b>${GIMMICKS[g].name}</b>${GIMMICKS[g].sim}</div>`).join('');
+  lg?.stop(); lg = null; foe = run.d.foe; foe.theme ||= foe.build.avatar; const h = assemble(foe.build), b = run.d.build, A = AVATARS[foe.build.avatar], B = AVATARS[b.avatar]; mode = 'prep'; hud.innerHTML = ''; if (ringFor !== foe) arenaKey = ''; ringUp(); tint(THEMES[foe.theme].pal); show([mine(), { spec: h, avatar: foe.build.avatar }], { x: [-7.4, 7.4], d: wide() ? 39 : 42, z: wide() ? 3.4 : 1.5, fit: 1.4, ...(wide() ? { d: 47, shift: [0, innerHeight <= 520 ? .1 : .13] } : { shift: [0, 0] }), yaw: -.65, yaw2: .65 }); view.home(foe.theme, THEMES[foe.theme].pal, emblemTexture(foe.theme)); const gm = l => l.map(g => `<div class="g"><b>${GIMMICKS[g].name}</b>${GIMMICKS[g].sim}</div>`).join('');
   ui.innerHTML = `<div class="side l"><h2>${esc(b.name)}</h2><p>${B.name} · ${METALS[b.metal].name}</p>${gm(b.gm)}</div><div class="side r"><h2>${esc(foe.build.name)}</h2><p>${esc(foe.rival)}${foe.title ? ', ' + foe.title : ''}</p><p>${A.name}, ${A.role.toLowerCase()} · ${METALS[foe.build.metal].name}</p>${gm(foe.build.gm)}</div><div id="launch"><div class="seg">${Object.entries(STANCES).map(([k, s]) => `<button data-a="stance:${k}" aria-pressed="${k === stance}">${s.name}<small>${s.note}</small></button>`).join('')}</div>${b.gm.includes('flip') ? `<div class="seg"><button data-a="flip:upper" aria-pressed="${b.flip !== 'smash'}">Upper<small>Lifts rivals. Heavies launch further.</small></button><button data-a="flip:smash" aria-pressed="${b.flip === 'smash'}">Smash<small>Drives them down. Heavies break guards.</small></button></div>` : ''}<div class="seg launchers">${run.d.launchers.map(id => { const l = LAUNCHERS[id]; return `<button data-r="${l.rarity}" data-a="gear:${id}" aria-pressed="${id === run.d.launcher}">${l.name}<small>${['', 'Common', 'Rare', 'Prize'][l.rarity]} · ${STYLE[l.style]} · ${Math.round(l.hi * 100)}%</small></button>`; }).join('')}</div><button class="go" data-a="rip">Launch</button><div class="row" style="justify-content:space-between"><span class="sub">${foe.type === 'boss' ? 'Boss. ' : foe.type === 'elite' ? 'Tough rival. ' : ''}${THEMES[foe.theme].name}, ${ARENA_PRESETS[foe.arena].name.toLowerCase()}.</span><button class="quiet" data-a="bench">Workshop</button></div></div>`;
 }
 acts.stance = k => { stance = k; document.querySelectorAll('[data-a^=stance]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'stance:' + k)); }; acts.flip = k => { run.d.build.flip = k; save(); prep(); }; acts.gear = id => { run.d.launcher = id; save(); document.querySelectorAll('[data-a^=gear]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'gear:' + id)); };
@@ -144,21 +145,19 @@ const VEIL = { min: 5000, again: 1600, most: 15000, at: 0 }; // shortest time on
 function veil(msg = 'Setting the ring') {
   const v = $('#veil'), B = [run.d.build, foe.build]; v.innerHTML = B.map((b, i) => `<section class="${i ? 'r' : 'l'}"><div><h2>${esc(b.name)}</h2><p>${AVATARS[b.avatar].name}, ${AVATARS[b.avatar].role.toLowerCase()}</p></div><i>${icon('blade', b.blade)}</i></section>`).join('') + '<b>VS</b><p class="wait">' + msg + '</p>';
   v.className = ''; v.hidden = false; document.body.classList.add('vs'); VEIL.at = performance.now(); view.vs.t = 0;
-  const px = Math.min(devicePixelRatio || 1, 2); if (stage.q.px < px) { VEIL.q = [stage.q, stage.q = { ...stage.q, px }]; stage.w = 0; } // two fighters are cheap to draw: show them at full sharpness
   return Promise.race([new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))), new Promise(q => setTimeout(q, 200))]); // let it reach the screen before the heavy work starts
 }
 // Get the graphics card ready for a first battle while the player is still in the menus: a stand-in arena and two tops, a sliver at a time.
 let warming = null; async function warmUp() {
   const me = warming = {}, stop = () => warming !== me || mode === 'load' || mode === 'battle' || mode === 'clash'; try { stage.setTops([STARTERS[0], STARTERS[3]].map(q => Run.start(q.id, 7).spec)); stage.cam.position.set(10, -50, 45); stage.cam.lookAt(0, 0, 1); stage.cam.updateMatrixWorld(); await stage.prime(); if (!stop()) await view.prime(); if (!stop()) await stage.warm(stop); } catch (x) { console.error(x); }
 }
-const plain = () => { if (VEIL.q) { if (stage.q === VEIL.q[1]) { stage.q = VEIL.q[0]; stage.w = 0; stage.resize(innerWidth, innerHeight); } VEIL.q = null; } };
-const unveil = () => { const v = $('#veil'); plain(); document.body.classList.remove('vs'); v.className = 'off'; setTimeout(() => { if (v.className === 'off') { v.hidden = true; v.innerHTML = ''; } }, 300); };
+const unveil = () => { const v = $('#veil'); document.body.classList.remove('vs'); v.className = 'off'; setTimeout(() => { if (v.className === 'off') { v.hidden = true; v.innerHTML = ''; } }, 300); };
 async function battle() {
   clearGoo(); lg = null; mode = 'load'; warming = null; ui.innerHTML = ''; hud.innerHTML = ''; bt = null;
-  const gear = LAUNCHERS[run.d.launcher], look = THEMES[foe.theme].pal, cfg = run.battle(foe, { stance, power: launchPower(run.d.launcher, score), aim: gear.aim }); view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: [run.d.build, foe.build][i].avatar })), look); view.home(foe.theme, look, emblemTexture(foe.theme)); shown = 'battle'; await veil();
+  const gear = LAUNCHERS[run.d.launcher], look = THEMES[foe.theme].pal, cfg = run.battle(foe, { stance, power: launchPower(run.d.launcher, score), aim: gear.aim }); view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: [run.d.build, foe.build][i].avatar })), look); view.home(foe.theme, look, emblemTexture(foe.theme)); shown = 'battle'; await veil(); call('Coil release', esc(cfg.specs[0].name), 1100, true); tag('Coil release', cfg.specs[0].name, cfg.specs[0].colors[0], cfg.specs[0].colors[2]); /* unseen: the browser gets the lettering and the graffiti ready */
   ringFor = null; const ar = arena(foe.arena, foe.theme), F = [fighter(run.d.build, cfg.specs[0]), fighter(foe.build, cfg.specs[1], { pow: foe.pow, hp: foe.hp })]; save(); worker ||= mkWorker(); bt = { id: ++jid, cfg, ar, pl: new Player(cfg, ar), F, hp: F.map(f => f.max), meter: [score > .9 ? gear.spirit : 0, 0], n: 0, best: 0, prev: [], scale: 1, slow: 0, wait: true, won: null, shattered: false, x: 1, veil: 3, ab: run.d.build.items.map(id => ({ id, left: ABILITIES[id].uses })) }; const me = bt;
-  worker.postMessage({ fn: 'bake', id: me.id, cfg }); stage.setTops(cfg.specs, true); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: stage.W < stage.H ? 112 : 74, tx: 0, ty: 0, tz: 1 });
-  await Promise.race([stage.prime().then(() => stage.warm(() => me !== bt)).catch(x => console.error(x)), new Promise(q => setTimeout(q, 15000))]); if (me !== bt) return; mode = 'battle'; battleHud(); call('Launch', esc(cfg.specs[0].name), 2500);
+  worker.postMessage({ fn: 'bake', id: me.id, cfg }); rings(); stage.setTops(cfg.specs, true); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: stage.W < stage.H ? 112 : 74, tx: 0, ty: 0, tz: 1 });
+  await Promise.race([stage.prime().then(() => stage.warm(() => me !== bt)).catch(x => console.error(x)), new Promise(q => setTimeout(q, 15000))]); if (me !== bt) return; clearTag(); mode = 'battle'; battleHud(); cheer(0); cheer(1); call('Launch', esc(cfg.specs[0].name), 2500);
 }
 const side = (i, extra = '') => `<div class="card ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(bt.cfg.specs[i].name)}</b><div class="bar"><s></s><u></u></div><div class="bar sm" style="--c:${mode === 'clash' ? '#ffd12e' : '#9be0c1'}"><u></u></div><small></small>${extra}</div>`;
 // ability buttons: keys 1 and 2, or tap
@@ -173,19 +172,22 @@ const BURN = { magnesium: [.7, 690, 3300, .1], titanium: [2, 1200, 3050, .5], st
 const GIMSAY = { slam: () => 'Slam!', ab: e => ABILITIES[e.id].name + (e.syn ? ' +' : ''), dash: () => 'Rail dash', barrier: e => e.on ? 'Centrifuge Wall out' : null, split: () => 'Breakaway!', coil: () => 'Coil release', twist: () => 'Sting Twist', mail: () => null, jaw: () => null, canopy: () => null };
 // a gimmick going off: its name sprayed up as a graffiti tag, three shock rings, sparks thrown every way in the top's colour, and a beat of slow motion
 const GIMNAME = { barrier: 'Centrifuge wall', split: 'Breakaway', coil: 'Coil release', twist: 'Sting twist', mail: 'Rolling mail', jaw: 'Spin steal', canopy: 'Canopy', flip: 'Flip strike' };
+const cheer = i => $('#c' + i)?.animate([{ filter: 'brightness(3)', scale: 1.12 }, { filter: 'none', scale: 1 }], 500);
 function fanfare(e, sp) {
   if (e.k === 'barrier' && !e.on) return; const key = e.a + e.k, seen = bt.seen ||= {}, big = ['coil', 'split', 'twist', 'barrier'].includes(e.k); if (e.t - (seen[key] ?? -9) < (big ? 1.2 : 4)) return; seen[key] = e.t;
   tag(GIMNAME[e.k] || GIMMICKS[e.k]?.name || 'Gimmick', sp.name, sp.colors[0], sp.colors[2], big, e.a ? 1 : 0); blast(e.p, sp, big);
-  if (big) bt.slow = Math.max(bt.slow, .35); sfx.play('get'); $('#c' + (e.a ? 1 : 0))?.animate([{ filter: 'brightness(3)', scale: 1.12 }, { filter: 'none', scale: 1 }], 500);
+  if (big) bt.slow = Math.max(bt.slow, .35); sfx.play('get'); cheer(e.a ? 1 : 0);
 }
 // a fountain straight up, eight jets fanned round it, then a second volley a moment later
 function blast(p, sp, big) {
   const run_ = bt, volley = k => { if (bt !== run_ || mode !== 'battle') return; stage.sparks.emit(p, [0, 0, 1.8], (big ? 210 : 110) * k, big ? 2.8 : 2.2, 3100, .9, .5); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4 + k * .4; stage.sparks.emit(p, [Math.cos(q) * 1.8 * k, Math.sin(q) * 1.8 * k, .9], (big ? 22 : 10) * k, .5, 3000, .6, .3); } };
   volley(1); setTimeout(volley, 130, .7); if (big) setTimeout(volley, 290, .5); ring(p, sp.colors[0], 0); ring(p, sp.colors[2], 110); ring(p, '#ffffff', 230); stage.shake = Math.max(stage.shake, big ? 1 : .55);
 }
+// the shock rings are kept from battle to battle, so their shader is ready before the first one is needed
+const RINGS = []; function rings() { while (RINGS.length < 9) { const m = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 64), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 3; m.frustumCulled = false; m.visible = false; stage.scene.add(m); RINGS.push(m); } }
 function ring(p, color, delay) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })), t0 = performance.now() + delay; m.position.set(p[0] * 100, p[1] * 100, p[2] * 100 + .3); m.renderOrder = 3; m.frustumCulled = false; m.scale.setScalar(.01);
-  const step = () => { if (!m.parent) return; const k = (performance.now() - t0) / 600; if (k >= 1) { stage.scene.remove(m); m.geometry.dispose(); m.material.dispose(); return; } if (k > 0) { m.scale.setScalar(2 + 11 * (1 - (1 - k) ** 3)); m.material.opacity = 1 - k; } requestAnimationFrame(step); }; stage.scene.add(m); requestAnimationFrame(step);
+  rings(); const m = RINGS.shift(), t0 = performance.now() + delay, id = m.userData.id = {}; RINGS.push(m); m.material.color.set(color); m.material.opacity = 0; m.position.set(p[0] * 100, p[1] * 100, p[2] * 100 + .3);
+  const step = () => { if (m.userData.id !== id) return; const k = (performance.now() - t0) / 600; if (k >= 1 || mode !== 'battle') { m.visible = false; return; } if (k > 0) { m.visible = true; m.scale.setScalar(2 + 11 * (1 - (1 - k) ** 3)); m.material.opacity = 1 - k; } requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
 // slime stays on the floor for as long as it works, following the dish
 let goo = []; const clearGoo = () => { for (const q of goo) { stage.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); } goo = []; };
@@ -213,7 +215,7 @@ function battleTick(dt) {
   const pl = bt.pl; if (bt.err) { unveil(); call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
   const hid = bt.veil > 0, ready = pl.done || bt.hold, up = performance.now() - VEIL.at; if (bt.wait && (ready || (hid ? up > VEIL.most && lead > 4 : lead > .12))) bt.wait = false; else if (!bt.wait && lead < .02 && !ready) bt.wait = true;
   // behind the loading screen the clock stands still while the first few frames are drawn
-  if (hid && (bt.veil > 1 || (!bt.wait && up > (bt.n ? VEIL.again : VEIL.min)))) { bt.veil--; if (!bt.veil) plain(); }
+  if (hid && (bt.veil > 1 || (!bt.wait && up > (bt.n ? VEIL.again : VEIL.min)))) { bt.veil--; }
   const near = bt.hold && bt.hold.t - pl.t < .12, want = bt.slow > 0 ? .3 : near ? .22 : pl.over && pl.t > pl.over.t - .15 && pl.t < pl.over.t + .4 ? .3 : ready ? bt.x : Math.min(bt.x, clamp(lead * 3, .15, 2)); bt.scale += (want - bt.scale) * Math.min(1, dt * (want < bt.scale ? 24 : 5)); if (!hid) bt.slow -= dt;
   if (hid) pl.sample(); else if (!bt.wait) { const t0 = pl.t; pl.t = Math.min(pl.len, pl.t + dt * bt.scale); sim = pl.t - t0; pl.sample(); events(pl.t); }
   if (hid && bt.veil === 1 && bt.under) return view.frame(dt, null, { duo: 1 }); if (hid && bt.veil === 1) bt.under = 1;
@@ -268,8 +270,11 @@ acts.fresh = () => choose(sel);
 
 // ---------- loop ----------
 let last = performance.now(), fps = 60, qAt = last + 4000; function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); fps += (1 / Math.max(dt, .001) - fps) * .04; if (now - qAt > 4000 && !document.hidden) { qAt = now; const L = ['low', 'mid', 'high'], i = L.indexOf(stage.qn); if (fps < 34 && i > 0) { stage.setQuality(L[i - 1]); fps = 60; } }
+  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); fps += (1 / Math.max(dt, .001) - fps) * .04; if (now - qAt > 4000 && !document.hidden) { qAt = now; const L = ['low', 'phone', 'mid', 'desk'], i = L.indexOf(stage.qn); if (mode === 'battle') { if (fps < 34 && i > 0) { stage.setQuality(L[i - 1]); fps = 60; } } else if (fps < 42 && now > 12000 && stage.eyeLv < 3 && (mode === 'menu' || mode === 'clash')) { if (tick.slow) { stage.eyeLv++; fps = 60; } tick.slow = !tick.slow; } else tick.slow = false; }
   try { if (mode === 'battle') battleTick(dt); else if (mode === 'clash') clashTick(dt); else if (mode === 'load') { if (!$('#veil').hidden && !$('#veil').className) view.frame(dt, null, { duo: 1 }); } else { view.frame(dt, null, { calm: 1, ...portrait, ...(portrait.solo ? seat : null) }); } } catch (x) { if (!tick.said) { tick.said = 1; console.error(x); } }
 }
+stage.full = true; stage.eyeLv = small ? 1 : 0; // a real photo studio for the metal to reflect; until it lands (or if it never does) the built one serves
+import('three/addons/loaders/HDRLoader.js').then(m => new m.HDRLoader().loadAsync(new URL('./hdr/studio.hdr', import.meta.url).href)).then(t => { t.mapping = THREE.UVMapping; t.minFilter = t.magFilter = THREE.LinearFilter; stage.setSky(t); }).catch(e => console.warn('studio light', e));
+import('three/addons/loaders/GLTFLoader.js').then(m => fetchSculpt('bull', new URL('./models/bull.glb', import.meta.url).href, m.GLTFLoader)).then(() => { if ($('.panel.pick')) { shown = ''; view.key = null; choose(sel); } }).catch(e => console.warn('sculpt', e)); // the sculpted bull; the built one stands in until it arrives
 try { stage.resize(innerWidth, innerHeight); stage.setArena(makeArena(ARENA_PRESETS.basin), ACTS[0].pal); view = new FightView(stage); title(); requestAnimationFrame(tick); setTimeout(() => { if (mode === 'menu') warmUp(); }, 700); const h = self.claude?.hot; h?.ready?.(d => { if (d?.run && !store.get('run')) { store.set('run', d.run); title(); } }); } catch (x) { console.error(x); ui.innerHTML = '<p id="boot">This game needs WebGL 2, and this browser would not give it any.</p>'; }
 self.__gb = { get mode() { return mode; }, get run() { return run; }, get bt() { return bt; }, acts, stage, get view() { return view; }, press, lift, sound };
