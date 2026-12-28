@@ -56,12 +56,41 @@ const FIGHTERS = {
     const F = [], K = []; for (let i = 0; i < 4; i++) { const y = (i - 1.5) * .43, o = Math.abs(i - 1.4) * .05; F.push(melt(.07, cone(V(.85, y * .95, .36), V(1.42 - o, y, .40), .25, .27), cone(V(1.44 - o, y, .34), V(1.50 - o, y, -.16), .255, .235), cone(V(1.44 - o, y, -.26), V(1.0, y * .95, -.42), .23, .2))); K.push(ell(V(1.28 - o, y, .60), V(.21, .175, .15))); }
     const palm = melt(.12, box(V(.42, 0, -.02), V(.66, .84, .52), .34), cone(V(-.55, 0, 0), V(.2, 0, 0), .60, .66), ell(V(.35, -.62, -.18), V(.5, .36, .42))), thumb = melt(.09, cone(V(.25, -.78, -.05), V(.92, -1.02, -.12), .29, .27), cone(V(.98, -.98, -.18), V(1.42, -.56, -.36), .255, .21));
     const cuff = p => { const r = Math.hypot(p[1], p[2]); return smax(Math.abs(r - .84 + (p[0] + .55) * .12) - .12, Math.abs(p[0] + .52) - .30, .09); };
-    return {
+    const parts = { muscle, lines, strap, belt, pad: Pd, body, upper, band, fore, guard, trim, rivet, barbs, palm, thumb, cuff, F, K, S };
+    return { _: parts,
       chest: { lo: [-2.4, -4.6, -2.6], hi: [2.4, 4.6, 3.7], h: .062, n: 15000, k: .05, ax: 0, main: cut(muscle, lines, .12), dark: any(melt(.08, ...tuft), both(Pd.dome), strap), acc: any(both(Pd.lip), both(Pd.ridge), belt), steel: any(both(any(...spikes)), both(ell(V(1.12, .52, -1.62), V(.14, .1, .1))), box(V(1.18, 0, -1.62), V(.12, .30, .30), .06)), glow: gem(V(1.60, 0, .98), V(.20, .27, .40)), horn: null },
       head: { lo: [-2.1, -2.9, -1.8], hi: [2.4, 2.9, 3.2], h: .05, n: 13000, k: .04, ax: 1, main: face, dark: any(melt(.07, ...lock), nose, melt(.06, ...beard)), acc: both(p => { const q = hornL(p); return Math.max(Math.abs(q) - .09, Math.abs(hornL.u - .17) - .03, .72 - p[1]); }), steel: any(horns, ring, fangs), glow: both(ell(V(.98, .45, .19), V(.15, .19, .072), bend(0, .5))), horn: p => { const d = horns(p); return d < .06 ? horns.u : 0; } },
       upper: { lo: [-1.5, -1.5, -1.2], hi: [1.6, 1.5, 3.2], h: .06, n: 2600, k: .04, ax: 0, main: upper, acc: band },
       fore: { lo: [-1.6, -1.6, -1], hi: [2.1, 1.6, 3.2], h: .05, n: 4600, k: .035, ax: 0, main: fore, dark: guard, acc: trim, steel: any(barbs, rivet) },
       hand: { lo: [-1.3, -1.6, -1.4], hi: [2.1, 1.5, 1.4], h: .045, n: 5600, k: .035, ax: 1, main: any(melt(.05, ...F), thumb, palm), acc: cuff, steel: any(...K) },
+    };
+  },
+  // the bull's build for everyone else, without its head: three chests (feathered, scaled, shelled), shared arms, a fist and a clawed hand
+  beast() {
+    const P = FIGHTERS.bull()._, { muscle, lines, strap, belt, pad, upper, band, fore, guard, trim, rivet, palm, thumb, cuff, F, K } = P;
+    const cl = cut(muscle, lines, .12), buckle = any(both(ell(V(1.12, .52, -1.62), V(.14, .1, .1))), box(V(1.18, 0, -1.62), V(.12, .30, .30), .06)), core = gem(V(1.60, 0, .98), V(.20, .27, .40));
+    const chest = (o) => ({ lo: [-2.9, -4.6, -2.6], hi: [2.4, 4.6, 3.9], h: .072, n: 9000, k: .05, ax: 0, main: o.main || cl, dark: o.dark, acc: o.acc, steel: o.steel, glow: core });
+    // feathers: rows of them round the collar, down the back and over each shoulder
+    const quill = (a, b, c, r) => curve([a, b, c], r, 6, u => (1 - u ** 2.2) * (.55 + .75 * Math.sin(u * 2.6)));
+    const ruff = [], tips = [], cape = [];
+    for (let i = 0; i < 13; i++) { const a = (i / 12 - .5) * 3.6, x = -Math.cos(a), y = Math.sin(a); ruff.push(quill(V(.15 + x * .7, y * .8, 2.3), V(x * 1.35, y * 1.55, 1.95), V(x * 1.75, y * 1.95, 1.0 - (i % 2) * .25), .34)); }
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const y = s * (2.0 + i * .14); cape.push(quill(V(.7 - i * .38, s * 1.6, 2.0), V(.45 - i * .5, y + s * .65, 2.25 - i * .06), V(-.25 - i * .62, y + s * 1.0, 1.15 - i * .12), .36)); tips.push(quill(V(.75 - i * .38, s * 1.55, 1.75), V(.6 - i * .46, y + s * .55, 1.7), V(.15 - i * .55, y + s * .75, .8 - i * .1), .25)); }
+    // scales: a ridge of spines, plated shoulders and a banded belly
+    const spines = []; for (let i = 0; i < 6; i++) spines.push(curve([V(-.75 - i * .07, 0, 2.2 - i * .6), V(-1.5 - i * .05, 0, 2.55 - i * .62), V(-2.15, 0, 2.35 - i * .66)], .34 - i * .025, 6, u => 1 - u ** 1.2));
+    const plates = [], edges = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const c = V(.1, s * (1.95 + i * .36), 1.95 - i * .34); plates.push(ell(c, V(1.15 - i * .14, .5, .36), bend(0, 0))); edges.push(curve([V(c[0] + .35, c[1], c[2] + .25), V(c[0] - .35, c[1] + s * .35, c[2] + .55), V(c[0] - 1.05, c[1] + s * .45, c[2] + .4)], .2, 5)); }
+    const belly = []; for (let i = 0; i < 5; i++) belly.push(ell(V(1.12 - i * .09, 0, .12 - i * .39), V(.34, .92 - i * .08, .17)));
+    // shell: the bull's heavy domes, a split carapace down the back
+    const back = both(ell(V(-1.05, .78, .55), V(.72, .9, 1.75), bend(2, -.12)));
+    const fingers = [], nails = []; for (let i = 0; i < 4; i++) { const y = (i - 1.5) * .46; fingers.push(melt(.08, cone(V(.55, y * .8, .12), V(1.3, y * 1.15, .22), .3, .23), cone(V(1.3, y * 1.15, .22), V(1.72, y * 1.3, -.08), .23, .18))); nails.push(curve([V(1.66, y * 1.3, -.02), V(2.2, y * 1.45, -.05), V(2.45, y * 1.5, -.62)], .19, 8)); }
+    const claw = melt(.14, box(V(.3, 0, 0), V(.55, .72, .42), .3), cone(V(-.55, 0, 0), V(.2, 0, 0), .55, .62)), opp = melt(.09, cone(V(.2, -.7, -.05), V(.8, -1.0, -.15), .28, .22)), oppNail = curve([V(.76, -.98, -.12), V(1.2, -1.1, -.22), V(1.45, -.82, -.62)], .17, 7);
+    return {
+      chest_feather: chest({ dark: any(melt(.05, ...ruff), strap), acc: any(belt, ...tips, ...cape.filter((_, i) => i % 2)), main: melt(.12, cl, ...cape.filter((_, i) => !(i % 2))), steel: buckle }),
+      chest_scale: chest({ dark: any(strap, ...spines, both(melt(.12, ...plates.filter((_, i) => i < 4)))), acc: any(belt, melt(.03, ...belly), ...edges), steel: buckle }),
+      chest_shell: chest({ dark: any(strap, both(pad.dome), melt(.1, back)), acc: any(both(pad.lip), both(pad.ridge), belt), steel: any(buckle, both(ell(V(0, 4.05, 1.0), V(.16, .12, .16)))) }),
+      upper: { lo: [-1.5, -1.5, -1.2], hi: [1.6, 1.5, 3.2], h: .065, n: 2200, k: .04, ax: 0, main: upper, acc: band },
+      fore: { lo: [-1.6, -1.6, -1], hi: [2.1, 1.6, 3.2], h: .055, n: 3400, k: .035, ax: 0, main: fore, dark: guard, acc: trim, steel: rivet },
+      fist: { lo: [-1.3, -1.6, -1.4], hi: [2.1, 1.5, 1.4], h: .05, n: 3800, k: .035, ax: 1, main: any(melt(.05, ...F), thumb, palm), acc: cuff, steel: any(...K) },
+      claw: { lo: [-1.3, -1.7, -1.4], hi: [2.8, 1.4, 1.4], h: .05, n: 3800, k: .035, ax: 1, main: any(...fingers, opp, claw), acc: cuff, steel: any(oppNail, ...nails) },
     };
   },
 };
@@ -99,6 +128,6 @@ function glb(parts, name) {
 }
 await MS.ready; if (!isMainThread) parentPort.postMessage(mesh(FIGHTERS[workerData.who]()[workerData.k]));
 else {
-  const [, , who = 'bull', to = `rogue/models/${who}.glb`, only] = process.argv, names = Object.keys(FIGHTERS[who]()).filter(k => !only || k === only);      // a thread for every part
-  const L = await Promise.all(names.map(k => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { who, k } }).once('message', ok).once('error', no)))), f = glb(Object.fromEntries(names.map((k, i) => [k, L[i]])), who); fs.writeFileSync(to, f); console.log(to, (f.length / 1024).toFixed(0) + ' KB');
+  const [, , who = 'bull', to = `rogue/models/${who}.glb`, only] = process.argv, names = Object.keys(FIGHTERS[who]()).filter(k => k !== '_' && (!only || k === only));      // a thread for every part
+  const L = new Array(names.length); let next = 0; await Promise.all([0, 1].map(async () => { while (next < names.length) { const i = next++; L[i] = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { who, k: names[i] } }).once('message', ok).once('error', no)); } })); const f = glb(Object.fromEntries(names.map((k, i) => [k, L[i]])), who); fs.writeFileSync(to, f); console.log(to, (f.length / 1024).toFixed(0) + ' KB');
 }
