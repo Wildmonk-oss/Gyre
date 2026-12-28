@@ -4,7 +4,7 @@ import { trimPatches, trimOn } from './trim.js';
 import { build, N, METALS, RIMS, bore } from './parts.js';
 import { drawUpgrades, roofOf } from './upgrades.js';
 import { drawBody, drawBase, TEETH } from './body.js';
-import { drawCrest, drawHead, hasHead } from './rogue/crests.js';
+import { drawCrest } from './rogue/crests.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -172,8 +172,7 @@ export function makeTopMesh(spec) {
   const crest = shape && spec.crest; const plastic = tr ? trimMesh(spec, d, z1, plas, crest ? tall * .35 : tall, trim, shape?.top) : null; if (plastic) blade.add(plastic);   // under a crest the moulded plastic is only a flat colour base
   const made = {}, mats = k => made[k] ||= k === 'm' ? surface(new THREE.MeshStandardMaterial({ color: new THREE.Color(mt.color).lerp(new THREE.Color('#ffffff'), .18), metalness: mt.solid ? 0 : 1, roughness: mt.solid ? .6 : .3, envMapIntensity: 1.6, side: THREE.DoubleSide }), 'plastic', age, seed) : k === 'g' ? plas(spec.colors[2], .46, { emissive: new THREE.Color(spec.colors[2]), emissiveIntensity: .7, side: THREE.DoubleSide }) : plas(spec.colors[k], .46, { side: THREE.DoubleSide, clearcoat: .3, clearcoatRoughness: .3 });
   if (crest) { blade.add(drawCrest(spec, { R: d.c.R, lobes: d.lobes, dir: spec.spin < 0 ? -1 : 1, top: (a, r) => shape.top(a, r) + .1, mats })); }
-  const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); const head = shape && hasHead(spec.crest?.who), disc = badge(spec, zb, plas); blade.add(disc);
-  if (head) { disc.remove(disc.children[1]); disc.scale.set(1.45, 1.45, 1); const face = drawHead(spec.crest.who, mats, 1); face.position.z = zb; blade.add(face); }
+  const zb = z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) + (tall - 1) * (trim.h || 3) * .075 : .24); blade.add(badge(spec, zb, plas));
   if (look) { const post = new THREE.Mesh(new THREE.LatheGeometry([[.78, z1 - .05], [.70, z1 + .06], [.67, zb - .1]].map(q => new THREE.Vector2(...q)), 56), plas(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post);
     if (look.jag || look.up) blade.add(drawUpgrades(look, { R: d.c.R, ri, z0, z1, zb, foot: shape.foot, dir: spec.spin < 0 ? -1 : 1, roof: roofOf(plastic, (a, r) => r < ri + .05 ? z1 : shape.top(a, r)), colors: spec.colors, metal: METALS[b.metal].color, plas })); }
   const low = new THREE.Group(), cz = d.pieces[1].zlo * S, ch = d.pieces[1].zhi * S;
