@@ -13,24 +13,26 @@ export const grade = (k, dt, ease = 1) => { const W = WINDOW[k], a = Math.abs(dt
 export const COST = { l: 15, h: 32, g: 7, u: 24, s: 0 }, BREATH = { max: 100, back: 10.5 };
 // ---- bits ----
 // The bit decides how the top moves, and how its fighter has to fight. None is simply better: each asks for its own plan and has something it is bad at.
-export const TYPES = { attack: ['Attack', 'Wears down stamina types'], stamina: ['Stamina', 'Outlasts defence types'], defense: ['Defence', 'Turns attack types aside'], balance: ['Balance', 'No bad matchup, no easy one'] };
+export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
+// attack beats stamina, stamina beats defence, defence beats attack: blows land this much harder for whoever has the edge
+export const EDGE = 1.15, BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 const B = (type, plan, good, bad, o) => ({ type, plan, good, bad, ...o });
 export const BITS = {
-  flat: B('attack', 'Rush', 'Heavies cost a third less and knock further.', 'Your breath comes back slowly. Win early.', { heavy: .66, knock: 1.3, back: .74 }),
-  rubber: B('attack', 'All in', 'Everything you land hits a third harder and knocks much further.', 'Every swing also burns your own spin.', { dmg: 1.4, knock: 1.7, burn: .012 }),
-  dash: B('attack', 'Rail rider', 'After a rail dash your next blow is free and lands like a truck. ', 'Useless without a rail, and swings cost a little more.', { swing: 1.12, rail: 1 }),
-  needle: B('defense', 'Counter', 'Hard to move. After a parry your next blow does double.', 'Blows you start yourself are weak.', { held: .5, dmg: .8, riposte: 2 }),
-  orb: B('defense', 'Wall', 'Guarding gives breath back instead of costing it, and heavies barely crack you.', 'You hit softer.', { guard: -9, wall: .4, dmg: .82, held: .8 }),
-  ball: B('stamina', 'Patience', 'Every meeting you sit out makes your next blow 40% bigger, up to three times.', 'Take a hit and you lose the build-up.', { wait: .4, held: 1.08, back: 1.2, drain: 1.25 }),
-  bearing: B('stamina', 'Long game', 'Your breath comes back half again as fast, and blows take more spin.', 'They hardly hurt or knock at all.', { back: 1.5, dmg: .66, knock: .6, drain: 1.75 }),
-  taper: B('balance', 'Mix-up', 'Change your move each time and it hits 20% harder and costs less.', 'Repeat yourself and it costs half again.', { mix: 1.2 }),
+  flat: B('attack', 'Rush', 'Heavies cost far less and knock further.', 'Your breath comes back slowly. Win early.', { heavy: .6, knock: 1.4, back: .85, dmg: 1.05 }),
+  rubber: B('attack', 'All in', 'Everything you land hits a third harder and knocks much further.', 'Every swing also burns your own spin.', { dmg: 1.36, knock: 1.6, burn: .014 }),
+  dash: B('attack', 'Rail rider', 'After a rail dash your next blow is free and lands like a truck. ', 'Useless without a rail, and swings cost a little more.', { swing: 1.05, rail: 1, dmg: 1.08 }),
+  needle: B('defense', 'Counter', 'Hard to move. After a parry your next blow does double.', 'Blows you start yourself are weak.', { held: .58, dmg: .76, riposte: 2 }),
+  orb: B('defense', 'Wall', 'Guarding gives breath back instead of costing it, and heavies barely crack you.', 'You hit a little softer, and winning takes a while.', { guard: -9, wall: .4, dmg: .86, held: .8 }),
+  ball: B('stamina', 'Patience', 'Every meeting you sit out makes your next blow half as big again, up to three times.', 'Take a hit and you lose the build-up.', { wait: .5, back: 1.35, drain: 1.5, held: .9 }),
+  bearing: B('stamina', 'Long game', 'Your breath comes back a quarter faster, and blows take more spin.', 'They hardly hurt or knock at all, and you get pushed around.', { back: 1.24, dmg: .58, knock: .5, drain: 1.2, held: 1.15 }),
+  taper: B('balance', 'Mix-up', 'Change your move each time and it hits 25% harder and costs less.', 'Repeat yourself and it costs half again.', { mix: 1.25 }),
 };
 // how to beat each one, for the card before a round
 export const BEATIT = { flat: 'It tires fast. Get through the start and it has nothing left.', rubber: 'Every swing burns its spin. Guard and let it burn.', dash: 'Its blow after a rail dash is the big one. Guard that.', needle: 'It waits for a light to turn aside. Give it heavies.', orb: 'It sits behind its guard but hits softly. Save your breath and pick your moment.', ball: 'It sits out to build a big blow. Land anything and the build-up is gone.', bearing: 'It hardly hurts, but it outlasts you. Go for the knockout.', taper: 'It avoids doing the same thing twice. Watch what it did last.' };
 const POWER = [0, .55, 1, 1.5], down = q => ['stun', 'crush', 'ko'].includes(q.st);
 const STYLE = { none: [.45, .28, .27], brute: [.22, .66, .12], wall: [.26, .2, .54], rusher: [.76, .18, .06], runner: [.42, .26, .1] };
 export class Duel {
-  constructor(f, lvl, style, rnd = Math.random, tips = []) { this.f = f; this.lvl = lvl; this.style = style; this.r = rnd; this.str = [0, 0]; this.bit = [0, 1].map(i => BITS[tips[i]] || { back: 1 }); this.breath = [BREATH.max, BREATH.max]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.rip = [false, false]; f.held = this.bit.map(b => b.held || 1); }
+  constructor(f, lvl, style, rnd = Math.random, tips = []) { this.f = f; this.lvl = lvl; this.style = style; this.r = rnd; this.str = [0, 0]; this.bit = [0, 1].map(i => BITS[tips[i]] || { back: 1 }); this.breath = [BREATH.max, BREATH.max]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.rip = [false, false]; this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.held = this.bit.map(b => b.held || 1); }
   // what a move costs this side right now
   cost(i, k) { const b = this.bit[i]; let c = COST[k]; if (k === 'g') return b.guard ?? c; if (k === 's') return 0; if (this.rail[i] > 0 && b.rail) return 0; if (k === 'h') c *= b.heavy || 1; c *= b.swing || 1; if (b.mix) c *= this.last[i] === k ? 1.5 : .85; return Math.round(c); }
   // pay for it. Whatever the breath cannot cover comes out of the top's spin
@@ -72,7 +74,7 @@ export class Duel {
     const f = this.f, q = f.p[i], o = f.p[1 - i], nm = this.name(i, k), M = q.M[nm], av = q.o.avatar; if (q.st !== nm) f.go(q, nm); q.done = true; q.swung = false; q.f = M.s + 1; q.cock = false;
     // timing feeds the gauges that used to come from walking and dashing
     if (av === 'cinderhorn' && !q.lit) q.sig = Math.min(100, q.sig + [0, 8, 20, 42][n]); if (av === 'stingshade' && n === 3) q.sig = 100; if (av === 'kabuto' && k === 'h') q.sig = [0, 20, 55, 100][n]; if (av === 'orchid' && k === 'l' && n === 3) { q.fresh = 0; f.sig('chain', q); }
-    const b = this.bit[i], ob = this.bit[1 - i]; let D = b.dmg || 1, K = b.knock || 1; if (b.wait) { D *= 1 + b.wait * this.wait[i]; K *= 1 + .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) D *= b.mix; if (b.rail && this.rail[i] > 0) { D *= 1.6; K *= 1.7; this.rail[i] = 0; } if (this.rip[i]) { D *= b.riposte; K *= 1.3; this.rip[i] = false; } this.wait[i] = 0; this.wait[1 - i] = 0; this.last[i] = k; f.drain = b.drain || 1; if (n === 3) this.breath[i] = Math.min(BREATH.max, this.breath[i] + COST[k] * .3);
+    const b = this.bit[i], ob = this.bit[1 - i]; let D = (b.dmg || 1) * this.edge[i], K = (b.knock || 1) * this.edge[i]; if (b.wait) { D *= 1 + b.wait * this.wait[i]; K *= 1 + .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) D *= b.mix; if (b.rail && this.rail[i] > 0) { D *= 1.9; K *= 1.9; this.rail[i] = 0; } if (this.rip[i]) { D *= b.riposte; K *= 1.3; this.rip[i] = false; } this.wait[i] = 0; this.wait[1 - i] = 0; this.last[i] = k; f.drain = b.drain || 1; if (n === 3) this.breath[i] = Math.min(BREATH.max, this.breath[i] + COST[k] * .3);
     const hit = f.hit(q, o, { ...M, dmg: M.dmg * POWER[n] * part * D, kb: M.kb * [0, .7, 1, 1.35][n] * K, gd: M.gd * [0, .6, 1, 1.3][n] * (ob.wall || 1), big: n === 3 ? Math.max(1, M.big || 0) : M.big || 0 }, nm); f.drain = 1; if (n === 3) q.meter = Math.min(100, q.meter + 7); if (q.combo) q.comboT = 170; if (hit && k === 'l') this.str[i] = q.M['l' + (this.str[i] + 2)] ? this.str[i] + 1 : 0; else this.str[i] = 0; return hit;
   }
   // before every step of the rules: hold a readied blow at the top of its swing, keep a guard up for its moment

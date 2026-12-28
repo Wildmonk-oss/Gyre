@@ -117,3 +117,4 @@ body:not(.touch) #abs.live{bottom:58px}
 .bits .vs{border-left:6px solid #ffc21a;padding:4px 0 4px 10px;background:#0006}.bits .vs[data-t=attack]{border-left-color:#ff3b2f}.bits .vs[data-t=defense]{border-left-color:#4aa8ff}.bits .vs[data-t=stamina]{border-left-color:#35c65a}
 @media(max-height:520px){#launch{max-height:calc(100vh - 16px);box-sizing:border-box;overflow-y:auto}#launch .bits{gap:4px}.bits p{font-size:12px;line-height:1.25}#match.in{column-gap:8px;margin:0}#match.in small{display:none}#match.in b{font-size:24px}#launch>.format{display:none}}
 @media(max-height:520px) and (min-aspect-ratio:1/1){#launch>.bits,#launch>#match.in{grid-column:1/-1}#launch>.seg.launchers{grid-row:auto}#launch>.row{display:none}#launch>.go{grid-column:1/-1}}
+.bits .vs .up{color:#35e07a}.bits .vs .dn{color:#ff8a78}
