@@ -102,7 +102,7 @@ const KEPT = new Map(), shed = (m, r) => { const k = [m.vertexShader, m.fragment
 // everyone else wears the bull's sculpted build under their own head: which chest, and how thick the arms
 const BEAST = { raptor: 'feather', moth: 'feather', mantis: 'feather', serpent: 'scale', scorpion: 'scale', dragon: 'scale', hellbender: 'scale', salamander: 'scale', wyrm: 'scale', knight: 'shell', beetle: 'shell', king: 'shell' };
 // the thicker chest would swallow these heads, so they ride a little higher and further forward: x, z
-const LIFT = { raptor: [.2, .6], serpent: [.2, .65], dragon: [.1, .4], scorpion: [.3, .75], mantis: [.15, .4], beetle: [.6, 1.1], moth: [.3, .8], knight: [.2, .9], hellbender: [.6, 1.0], salamander: [.4, .9], king: [.25, .9] };
+const LIFT = { raptor: [.2, .6], serpent: [.2, .65], scorpion: [.3, .75], mantis: [.15, .4], beetle: [.6, 1.1], moth: [.3, .8], knight: [.2, .9], hellbender: [.6, 1.0], salamander: [.4, .9], king: [.25, .9] };
 const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15 } };
 export class Avatar {
   constructor(look, colors, metal, size = 1) {
@@ -167,22 +167,6 @@ export class Avatar {
       for (const s of [-1, 1]) { const A = this.arm(s, { sy: 1.55, sz: .75, r0: .42, r1: .36, r2: .46, u: 2.6, f: 2.7, up: 'dark', fore: 'main' }); this.claws(A, .85, 3, 1.3); } this.wings = []; const W1 = [[0, 0], [1.2, 1.8], [3.4, 3.6], [5.6, 4.1], [6.0, 3.0], [5.0, 1.2], [3.0, -.4], [.8, -.5]], W2 = [[0, 0], [2.6, -.3], [3.9, -1.6], [3.6, -3.2], [2.4, -3.9], [1.2, -2.6]]; const sm = l => new THREE.CatmullRomCurve3(l.map(p => new V3(p[0], p[1], 0)), true, 'centripetal').getPoints(40).map(p => [p.x, p.y]);
       for (const s of [-1, 1]) { const W = put(new THREE.Group(), -.8, s * .5, .8); this.chest.add(W); for (const [pp, c, z] of [[W1, 'main2', 0], [W2, 'dark2', -.05]]) this.add(W, plate(sm(pp), .06, .05), k[c], 0, 0, 0, Math.PI / 2, 0, 0).position.y = z * s; const sp = (x, z, r) => { for (const y of [-.12, .12]) { this.add(W, new THREE.CylinderGeometry(r, r, .05, 24), k.acc, x, y, z); this.add(W, new THREE.CylinderGeometry(r * .5, r * .5, .06, 20), k.dark, x, y * 1.4, z); } }; sp(4.0, 2.5, .8); sp(2.6, -2.2, .55); this.wings.push({ W, s, moth: 1 }); }
     }
-    if (L === 'dragon') {
-      this.torso(1.7, 1.35, 2.8, { plate: 'acc' }); put(H, .75, 0, 2.3);
-      this.add(H, lathe([[0, -.8], [.7, -.65], [.95, 0], [.8, .7], [.3, 1.05], [0, 1.1]], 18), k.main, 0, 0, .15, 0, 0, 0, [1.05, .95, .95]);
-      this.add(H, lathe([[0, 0], [.55, .1], [.58, .7], [.46, 1.35], [.28, 1.6], [0, 1.65]], 14), k.main, .3, 0, .0, 0, Math.PI / 2 + .1, 0, [.62, 1.05, 1]);
-      this.add(H, lathe([[0, 0], [.45, .1], [.4, 1.0], [.15, 1.35], [0, 1.38]], 12), k.acc, .2, 0, -.55, 0, Math.PI / 2 + .42, 0, [.42, .95, 1]);
-      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) this.add(H, cone(.09, .34 - i * .05, 6), k.steel, 1.0 + i * .3, s * (.42 - i * .07), -.28, Math.PI, 0, 0); this.add(H, ball(.11, 8), k.dark, 1.9, s * .24, .22);
-        this.add(H, horn([[0, 0, 0], [-.5, s * .35, .9], [-1.5, s * .7, 1.45], [-2.4, s * .65, 1.5]], .24), k.acc, -.1, s * .42, .7); this.add(H, horn([[0, 0, 0], [.05, s * .45, .5], [-.3, s * .7, 1.0]], .14), k.acc, -.75, s * .72, 1.55);
-        this.add(H, horn([[0, 0, 0], [.7, s * .7, -.1], [.45, s * 1.6, .25], [-.5, s * 2.3, -.15]], .085), k.acc, 1.55, s * .3, -.05);
-        for (let i = 0; i < 4; i++) this.add(H, horn([[0, 0, 0], [-.7, s * .4, .1], [-1.4 + i * .12, s * .5, -.35 - i * .1]], .3 - i * .03), k[i % 2 ? 'acc' : 'dark'], -.35, s * (.55 + i * .06), .55 - i * .4); }
-      for (let i = 0; i < 6; i++) this.add(H, horn([[0, 0, 0], [-.5, 0, .55], [-1.25, 0, .5]], .24 - i * .02), k.acc, .25 - i * .26, 0, 1.0 - i * .1);
-      this.eyes(.95, .48, .45, .52, .14);
-      for (const s of [-1, 1]) { this.shoulder(s, 1.9, 1.1, 'fin', .9); const A = this.arm(s, { sy: 1.95, sz: .9, r0: .6, r1: .5, r2: .68, u: 2.55, f: 2.6, up: 'main', fore: 'main' }); this.claws(A, 1.15, 4, 1.45); for (let i = 0; i < 3; i++) this.add(A.fo, horn([[0, 0, 0], [-.45, 0, .35], [-.8, 0, 1.0]], .16), k.acc, -.4, 0, .6 + i * .55); }
-      this.coil = []; this.coilShape = 'dragon'; for (let i = 0; i < 34; i++) { const g = new THREE.Group(), r = 1.0 - i * .02; this.add(g, ball(r, 14), k.main); this.add(g, ball(r * .72, 10), k.acc, r * .42, 0, -r * .12); if (i % 2 === 0) this.add(g, horn([[0, 0, 0], [-.35, 0, .5], [-.9, 0, .75]], .24 * r), k.dark, -r * .45, 0, r * .6); this.body.add(g); this.coil.push(g); }
-      const tip = this.coil.at(-1); for (let i = -2; i <= 2; i++) this.add(tip, horn([[0, 0, 0], [-.6, i * .3, .25], [-1.6, i * .55, .1]], .2), k.acc, -.1, 0, 0);
-      this.pearl = this.add(this.body, ball(.62, 18), k.glow, 2.6, 0, 9.5);
-    }
     if (L === 'hellbender' || L === 'salamander') {
       const fire = L === 'salamander'; this.torso(fire ? 1.5 : 1.95, fire ? 1.25 : 1.6, 2.6, { plate: fire ? 'dark' : 'main' }); put(H, .85, 0, 1.95);
       this.add(H, lathe([[0, -.55], [1.0, -.42], [1.35, .05], [1.05, .5], [.4, .72], [0, .75]], 22), k.main, .1, 0, .15, 0, 0, 0, fire ? [1.02, .86, 1] : [1.1, 1.14, .82]);
@@ -222,7 +206,7 @@ export class Avatar {
       for (const s of [-1, 1]) { const shell = plate([[0, 1.9], [1.2, 1.4], [1.7, .1], [1.3, -2.1], [0, -3.4], [0, 1.9]], .5, .28); this.add(this.chest, shell, k.main, -1.6, s * .2, .4, Math.PI / 2, -.12, Math.PI / 2 + s * .28, [s, 1, 1]); this.add(this.chest, plate([[.35, 1.2], [.6, 1.0], [.75, -1.4], [.45, -2.2]], .7, .05), k.acc, -1.66, s * .24, .4, Math.PI / 2, -.12, Math.PI / 2 + s * .28, [s, 1, 1]);
         this.shoulder(s, 2.75, 1.25, 'dome', 1.3); const A = this.arm(s, { sy: 2.8, sz: .95, r0: .82, r1: .7, r2: 1.05, u: 2.4, f: 2.45, up: 'dark', fore: 'main' }); this.fist(A, 1.3, 2); this.add(A.hand, horn([[0, 0, 0], [.9, s * .5, .1], [1.7, s * .1, -.3]], .3), k.acc, .55, 0, .25); for (let i = 0; i < 3; i++) this.add(A.fo, cone(.2, .7, 6), k.steel, -.75, 0, .6 + i * .65, 0, -1.2, 0); }
     }
-    if (L === 'wyrm') {                                     // a storm dragon: a long banded body that winds round its top and climbs up behind, a horned head on a tall neck
+    if (L === 'wyrm' || L === 'dragon') {                   // both dragons: a long banded body that winds round its top and climbs up behind, a horned head on a tall neck
       this.torso(1.5, 1.25, 2.5); const at = [[-.2, 0, 1.1], [-.95, 0, 1.9], [-.75, 0, 2.9], [.25, 0, 3.6]], nk = new THREE.CatmullRomCurve3(at.map(p => new V3(...p))), n0 = new V3(), n1 = new V3(), seg = lathe([[0, -.55], [.8, -.5], [1, -.05], [.92, .38], [.6, .6], [0, .64]], 16), ring = new THREE.TorusGeometry(1, .11, 8, 22); this.nk = []; put(H, .55, 0, 3.75);
       for (let i = 0; i < 7; i++) { const u = i / 6; nk.getPointAt(u, n0); nk.getTangentAt(u, n1); const g = put(new THREE.Group(), n0.x, 0, n0.z, 0, Math.atan2(n1.x, n1.z), 0); this.chest.add(g); const w = .92 - u * .2; this.add(g, seg, i % 3 === 1 ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, .85]); if (i % 3 === 1) this.add(g, ring, k.glow, 0, 0, 0, 0, 0, 0, w * 1.02); this.add(g, plate([[0, -.3], [1.0, .55], [.2, .4]], .1, .05), k.acc, -w * .85, 0, 0, Math.PI / 2, 0, Math.PI); }
       this.add(H, lathe([[0, -1], [.6, -.8], [.86, -.15], [.7, .45], [.46, 1.2], [.38, 1.9], [.2, 2.2], [0, 2.25]], 18), k.main, 0, 0, .12, 0, Math.PI / 2 + .06, 0, [.7, 1, 1]); this.jaw = put(new THREE.Group(), -.1, 0, -.28, 0, .34, 0); H.add(this.jaw); this.add(this.jaw, lathe([[0, -.2], [.55, 0], [.42, .9], [.3, 1.6], [0, 1.8]], 16), k.dark, 0, 0, 0, 0, Math.PI / 2, 0, [.36, 1, 1]); this.add(H, ball(.34, 12), k.glow, .75, 0, -.22, 0, 0, 0, [1.7, .8, .5]);
@@ -235,6 +219,7 @@ export class Avatar {
       } this.eyes(.66, .5, .36, .62, .15); for (let i = 0; i < 4; i++) this.add(H, plate([[.35, -.1], [-.9, .75 - i * .08], [-.35, -.1]], .1, .05), k.acc, .25 - i * .42, 0, .62 - i * .06, Math.PI / 2, 0, 0);
       // the long body, tail last: rings of scales, every sixth one a glowing band, sails down the spine
       this.wyrm = []; const NW = 50; for (let i = 0; i < NW; i++) { const u = i / (NW - 1), g = new THREE.Group(), w = u < .55 ? .98 - .1 * u : Math.max(.16, .925 * Math.pow((1 - u) / .45, .75)), b = i % 6 === 3; this.body.add(g); this.add(g, seg, b ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, .8]); if (b && i < NW - 3) this.add(g, ring, k.glow, 0, 0, .02, 0, 0, 0, w * 1.03); else if (i % 3 === 1) this.add(g, plate([[0, -.35], [.75, -.75], [1.25, -1.0], [.55, .1], [0, .4]], .1, .05), k.acc, w * .82, 0, 0, Math.PI / 2, 0, 0, .55 + w * .65); this.wyrm.push(g); }
+      if (L === 'dragon') this.pearl = this.add(this.body, ball(.62, 18), k.glow, 2.6, 0, 9.5);
       const end = this.wyrm[NW - 1]; for (const a of [-.75, -.25, .25, .75]) this.add(end, plate([[-.18, 0], [.18, 0], [.34, 1.3], [0, 2.5 - Math.abs(a) * .9], [-.3, 1.3]], .08, .05), Math.abs(a) > .5 ? k.acc : k.main, 0, 0, .1, Math.PI / 2, a, 0);
     }
     if (L === 'king') {
