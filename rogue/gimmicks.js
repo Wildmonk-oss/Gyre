@@ -123,7 +123,7 @@ export class Gimmicks {
   clash(s, e) {
     if (this.clashes >= this.max || this.held || s.over || this.since() < 0.7 || e.a >= s.tops || e.b >= s.tops || e.part) return; const a = s.bodies[e.a], b = s.bodies[e.b]; if (!a.alive || !b.alive || this.g[0].split || this.g[1].split) return; for (const q of [a, b]) if (Math.abs(q.spin) < 0.12 * q.spin0 || q.s[A + 2] < 0.8) return;
     const since = this.since(); if (this.lastClash >= 0 && since < 1.6) return; const bar = Math.max(60, (this.clashes ? 330 : 270) - 62 * since); if (e.peak < bar) return;
-    this.clashes++; this.lastClash = s.t; this.held = { t: s.t, peak: e.peak, p: e.p, n: this.clashes, spin: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) / q.spin0), rpm: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) * 9.5493), gim: this.g.map(q => ({ out: !!q.out, twisted: !!q.twisted, charge: q.charge })) };
+    this.clashes++; this.lastClash = s.t; this.held = { t: s.t, edge: [0, 1].map(i => this.fx.findLast(F => F.i === i && (F.id === 'tilt' || F.id === 'jump') && s.t - F.t0 < 1.5)?.id || null), peak: e.peak, p: e.p, n: this.clashes, spin: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) / q.spin0), rpm: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) * 9.5493), gim: this.g.map(q => ({ out: !!q.out, twisted: !!q.twisted, charge: q.charge })) };
   }
   // What the avatars did to each other, handed back to the metal. took = damage each side took, as a share of a full spirit bar.
   resolve(r) {
@@ -135,6 +135,11 @@ export class Gimmicks {
       if (r.broke === i && q.clicks < 2) { q.clicks++; q.lockPhi = q.clicks / 3; s.events.push({ type: 'click', t: s.t, a: q.id, n: q.clicks }); } else if (g > 0.25 && t < 0.05 && q.clicks) { q.clicks--; q.lockPhi = q.clicks / 3; }
       calm(q, 0.5); out.push((Math.abs(q.spin) - was) * 9.5493);
     });
+    // the winner's pick: drain their spin, launch them at the rail, or take some back
+    const P = r.pay; if (P) { const w = [a, b][P.i], q = [a, b][1 - P.i], spin = (t, k) => scaleSpin(t, Math.min(k, t.spin0 * 1.05 / (Math.abs(t.spin) || 1))), was = [Math.abs(a.spin), Math.abs(b.spin)];
+      if (P.kind === 'drain') { scaleSpin(q, 0.86); spin(w, 1.07); } else if (P.kind === 'recover') { spin(w, 1.18); calm(w, 0.9); upright(w, 0.6); if (w.clicks) { w.clicks--; w.lockPhi = w.clicks / 3; } }
+      else { let x = q.s[X], y = q.s[X + 1], d = Math.hypot(x, y); if (d < 0.01) { x = q.s[X] - w.s[X]; y = q.s[X + 1] - w.s[X + 1]; d = Math.hypot(x, y) + 1e-6; } q.s[V] = x / d * 1.9; q.s[V + 1] = y / d * 1.9; q.s[V + 2] = 0.3; }
+      [a, b].forEach((t, i) => out[i] += (Math.abs(t.spin) - was[i]) * 9.5493); }
     for (const q of this.g) q.was = 0; this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
   }
   finish() { for (let i = 0; i < this.sim.tops; i++) { const q = this.g[i], b = this.sim.bodies[i]; if (q.out && q.add && b.c) this.barrier(b, q, false); } }

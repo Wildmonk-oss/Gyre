@@ -15,7 +15,7 @@ export class Fight {
   emit(k, d) { this.ev.push({ k, ...d }); }
   get left() { return Math.max(0, (this.len - this.t) / FPS); }
   step(A, B) {
-    if (this.over) return; if (this.stop > 0) { this.stop--; this.p.forEach((q, i) => this.buffer(q, i ? B : A)); return; }
+    if (this.over) return; if (this.stop > 0) { this.stop--; this.p.forEach((q, i) => { const I = i ? B : A; if (I.d && q.st === 'hurt') q.burstQ = true; this.buffer(q, I); }); return; }
     this.t++; const [a, b] = this.p; this.act(a, b, A); this.act(b, a, B); this.shotsStep(); for (const q of this.p) this.after(q, this.p[1 - q.i]);
     const d = Math.abs(a.x - b.x); if (d < GAP) { const k = (GAP - d) / 2, s = a.x < b.x ? -1 : 1; a.x += s * k; b.x -= s * k; } for (const q of this.p) q.x = clamp(q.x, -HALF, HALF); { const d2 = GAP - Math.abs(a.x - b.x); if (d2 > 0) { const w = Math.abs(a.x) > Math.abs(b.x) ? b : a; w.x -= Math.sign(w === a ? b.x : a.x) * d2; } }
     if (this.over) return; if (this.t >= this.len) this.end('time');
@@ -32,6 +32,8 @@ export class Fight {
       if (q.f === M.s) this.emit('swing', { i: q.i, m: q.st }); if (q.done && q.f > M.s + 1 && M.next && q.buf === 'l') { q.buf = null; this.go(q, M.next); return; } if (q.done && q.f > M.s + 2 && q.buf === 's' && q.meter >= 100) { this.special(q); return; } if (q.done && q.st !== 'h' && q.f > M.s + 2 && q.buf === 'h') { q.buf = null; this.go(q, 'h'); return; } if (q.done && q.f > M.s + 2 && q.buf === 'u' && q.M.sk && q.cd <= 0) { this.skill(q); return; }
       if (q.f >= M.s + M.a + M.r) this.go(q, 'idle'); return;
     }
+    // burst: half the special meter blasts you free of a combo and throws the rival off
+    if (q.st === 'hurt') { if ((I.d || q.burstQ) && q.meter >= 50) return this.burst(q, o); } q.burstQ = false;
     switch (q.st) {
       case 'sp': this.spStep(q, o); return;
       case 'sk': this.skStep(q, o); return;
@@ -46,6 +48,7 @@ export class Fight {
     if (I.g) { if (q.st !== 'guard') this.go(q, 'guard'); q.x += I.mv * .03; return; }
     if (I.mv) { if (q.st !== 'move') this.go(q, 'move'); q.x += I.mv * .17 * q.o.spd * slow * (I.mv === q.dir ? 1 : .8); q.mv = I.mv; } else if (q.st !== 'idle') this.go(q, 'idle');
   }
+  burst(q, o) { q.meter -= 50; q.burstQ = false; q.buf = null; q.v = 0; o.combo = 0; o.comboT = 0; this.go(q, 'idle'); if (Math.abs(o.x - q.x) < 13 && o.st !== 'ko') { this.go(o, 'hurt'); o.lock = 26; o.v = -o.dir * .55; } this.stop = 10; this.emit('quake', { i: q.i, x: q.x }); this.emit('burst', { i: q.i }); }
   skill(q) { q.buf = null; q.cd = q.M.sk.cd; this.go(q, 'sk'); this.emit('skill', { i: q.i, id: q.M.sk.id }); }
   skStep(q, o) {
     const S = q.M.sk, f = q.f, id = S.id, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), H = (x = {}) => this.hit(q, o, { dmg: S.dmg, hs: 26, bs: 14, kb: .4, gd: 26, m: 8, big: 1, sp: 1, ...x }, 'sk');
@@ -116,7 +119,7 @@ export class Fight {
 export class Brain {
   constructor(lvl, rnd = Math.random) { this.l = lvl; this.r = rnd; this.wait = 24; this.I = { ...NONE }; this.hold = 0; }
   think(f, i) {
-    const q = f.p[i], o = f.p[1 - i], L = this.l, I = this.I; I.l = I.h = I.s = I.d = I.u = 0; if (this.hold > 0) { this.hold--; return I; } if (--this.wait > 0) return I; const r = this.r, d = Math.abs(o.x - q.x), to = Math.sign(o.x - q.x); I.g = 0; I.mv = 0; this.wait = Math.round(4 + (1 - L) * 15 * (.6 + .8 * r()));
+    const q = f.p[i], o = f.p[1 - i], L = this.l, I = this.I; I.l = I.h = I.s = I.d = I.u = 0; if (q.st === 'hurt' && q.meter >= 50 && o.combo >= 2 && this.r() < .002 + .01 * L) { I.d = 1; return I; } if (this.hold > 0) { this.hold--; return I; } if (--this.wait > 0) return I; const r = this.r, d = Math.abs(o.x - q.x), to = Math.sign(o.x - q.x); I.g = 0; I.mv = 0; this.wait = Math.round(4 + (1 - L) * 15 * (.6 + .8 * r()));
     const M = o.M[o.st], threat = (M && o.f <= M.s + 1 && d < (M.reach || 10) + 1.5) || (o.st === 'sp' && d < 14);
     if (threat && r() < .1 + .62 * L) { if ((o.st === 'h' && r() < .3 + .4 * L) || (o.st === 'sp' && r() < .6)) { I.d = 1; I.mv = -to; } else { I.g = 1; this.hold = o.st === 'sp' ? 30 : 12 + r() * 8; } return I; }
     if (q.meter >= 100 && r() < .3 + .5 * L && d < { cinderhorn: 15, galewing: 22, palisade: 12, tidecoil: 10.5, stingshade: 14.5, duskmoth: 14, hollowking: 20, zephyrax: 24, longwei: 22, riverjaw: 19, emberskink: 11.5, orchid: 15, kabuto: 14 }[q.spk]) { I.s = 1; return I; }
