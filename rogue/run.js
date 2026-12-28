@@ -4,6 +4,7 @@ import { readout, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng } from '../physics.js';
 import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
+import { STYLES } from './kits.js';
 import { ABILITIES } from './abilities.js';
 import { LAUNCHERS } from './launch.js';
 import { THEMES, RAIL_ARENAS, BOSS_ARENAS } from './stadiums.js';
@@ -49,7 +50,7 @@ export const DRAFT = [{ title: 'Pick your blade', kinds: ['blade'] }, { title: '
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
-      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: [], map: makeMap(0, r), stage: 'map' });
+      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: [], map: makeMap(0, r), bosses: [], stage: 'map' });
   }
   // ---- the opening draft: five picks of three, each rolled with its own rarity. The starter's own part is always the one you can keep. ----
   draftRoll() {
@@ -70,10 +71,13 @@ export class Run {
     if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics
-  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; d.build.items ||= d.items.slice(0, 2); this.lair(); }
+  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; d.build.items ||= d.items.slice(0, 2); d.bosses ||= ['marrow', 'vesper', 'hollow'].slice(0, d.act + 1); this.throne(); this.lair(); }
+  // who waits at the end of this act: anyone you have not had yet, and not the dragon once it has been beaten. Saves from before this keep the boss they were heading for.
+  throne() { const d = this.d; if (d.act >= ACTS.length || d.bosses[d.act]) return; d.bosses[d.act] = pick(rng((d.seed * 6151 + d.act * 15485863 + 77) >>> 0), BOSSES.filter(b => !d.bosses.includes(b.id) && !(d.slain && b.id === 'zephyrax'))).id; }
+  get boss() { return BOSSES.find(b => b.id === this.d.bosses[this.d.act]); }
   // the dragon takes one node on each map, somewhere past the middle, until it has been beaten. Older saves get it too, if there is road left.
   lair() {
-    const d = this.d; if (d.slain || d.lair === d.act || !d.map) return; const from = Math.max(3, d.at ? d.at[0] + 1 : 0), r = rng((d.seed * 7919 + d.act * 104729) >>> 0), n = d.map.slice(from, ROWS - 2).flat(), L = n.filter(q => q.type === 'fight' || q.type === 'event');
+    const d = this.d; if (d.slain || d.lair === d.act || !d.map || this.boss?.id === 'zephyrax') return; const from = Math.max(3, d.at ? d.at[0] + 1 : 0), r = rng((d.seed * 7919 + d.act * 104729) >>> 0), n = d.map.slice(from, ROWS - 2).flat(), L = n.filter(q => q.type === 'fight' || q.type === 'event');
     d.lair = d.act; const q = L.length ? pick(r, L) : null; if (q) { q.type = 'legend'; q.arena = 'xring'; }
   }
   // every draw advances a saved counter, so reloading the page cannot reroll anything
@@ -86,7 +90,7 @@ export class Run {
     // rivals bring something you have not just seen: blades, cores and tips from the last few battles sit out
     const met = this.d.met ||= { blade: [], core: [], tip: [] }, fresh = (k, l) => { const f = l.filter(i => !met[k].includes(i)); return f.length ? f : l; };
     const r = this.rnd(), act = this.d.act, A = ACTS[act], q = node.y / (ROWS - 1), boss = type === 'boss', wyrm = type === 'legend', el = type === 'elite' || wyrm; let o;
-    if (boss) o = { ...clone(BOSSES[act]), charms: [], techs: act ? ['overdrive'] : [] };
+    if (boss) { const { id, acts, ...L } = clone(this.boss); o = { ...L, ...acts[act], charms: [] }; }
     else if (wyrm) { const { acts, ...L } = clone(LEGEND); o = { ...L, ...acts[act], charms: [] }; }
     else for (let k = 0; k < 60; k++) {
       const cap = act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap && !T[i].s?.only), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
@@ -100,7 +104,7 @@ export class Run {
     { const cap = act + 1 + (el || boss ? 1 : 0), M = slot => Object.keys(MOVE_LIST).filter(k => MOVE_LIST[k].slot === slot && MOVE_LIST[k].rarity <= cap);
       o.moves = { ...DEFAULT_MOVES }; if (r() < .2 + .3 * act) o.moves.light = pick(r, M('light')); if (r() < .25 + .3 * act) o.moves.heavy = pick(r, M('heavy')); if (boss || el || act > 0) o.moves.skill = pick(r, M('skill')); if (boss && act === 2) o.moves = { light: 'drum', heavy: 'cleave', skill: 'blink', special: null }; }
     { const cap = act + 1 + (el || boss ? 1 : 0), L = Object.keys(ABILITIES).filter(k => ABILITIES[k].rarity <= cap); o.items = []; const n = boss ? 2 : el || act ? 1 + (r() < .4 ? 1 : 0) : r() < .4 ? 1 : 0; while (o.items.length < n) { const k = pick(r, L); if (!o.items.includes(k)) o.items.push(k); } }
-    return { build: o, ai, hp, pow, rpm: A.rpm + (el ? .02 : 0) + (wyrm ? .05 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, RAIL_ARENAS[act]), theme: THEMES[o.avatar] ? o.avatar : 'cinderhorn', rival: o.rival, title: o.title };
+    return { build: o, ai, hp, pow, rpm: A.rpm + (el ? .02 : 0) + (wyrm ? .05 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, RAIL_ARENAS[act]), theme: THEMES[o.avatar] ? o.avatar : 'cinderhorn', rival: o.rival, title: o.title, twist: o.twist || (type === 'elite' ? pick(r, STYLES) : null) };
   }
   battle(foe, pull) {
     const d = this.d, r = this.rnd(), mine = this.spec, his = assemble(foe.build), S = ['strike', 'sweep', 'center'];
@@ -109,7 +113,7 @@ export class Run {
   settle(foe, win, worn, stats) {
     const d = this.d, node = d.at && d.map[d.at[0]][d.at[1]], out = { win, scrap: 0 }; d.clashes += stats.clashes || 0; d.best = Math.max(d.best, stats.best || 0); d.time += stats.time || 0;
     if (worn) d.worn = this.mend(worn, traitOf(d.build) === 'heal' ? 1 : this.has('whetstone') ? .5 : 0); else if (stats.shattered) d.worn = null;
-    if (win) { d.wins++; if (foe.type === 'legend') d.slain = true; const base = { fight: 22, elite: 45, legend: 65, boss: 70 }[foe.type] || 22; out.scrap = Math.round(base * (1 + .15 * d.act) * (this.has('coin') ? 1.3 : 1) * (traitOf(d.build) === 'rich' ? 1.4 : 1) * (foe.bet ? 2 : 1)); d.scrap += out.scrap; if (node) node.done = true; }
+    if (win) { d.wins++; if (foe.build.avatar === 'zephyrax') d.slain = true; const base = { fight: 22, elite: 45, legend: 65, boss: 70 }[foe.type] || 22; out.scrap = Math.round(base * (1 + .15 * d.act) * (this.has('coin') ? 1.3 : 1) * (traitOf(d.build) === 'rich' ? 1.4 : 1) * (foe.bet ? 2 : 1)); d.scrap += out.scrap; if (node) node.done = true; }
     else { d.losses++; d.lives--; if (foe.type !== 'boss' && node) node.done = true; } out.dead = d.lives <= 0; return out;
   }
   mend(w, k) { if (!w || k <= 0) return w; const q = clone(w); q.dR = q.dR.map(v => Math.round(v * (1 - k))); q.max *= 1 - k; if (k >= 1) return null; return q; }
@@ -120,7 +124,7 @@ export class Run {
   }
   offers(foe) {
     const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.type === 'boss' || foe.type === 'legend' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['blade', 'blade', 'metal'], ['gimmick', 'move', 'item', 'gimmick'], ['tech', 'charm', 'tip', 'core', 'move', 'launcher'], ['metal', 'tech', 'charm', 'launcher', 'item']];
-    if (foe.type === 'legend') out.push({ k: 'blade', id: LEGEND.blade, rarity: BLADES[LEGEND.blade].rarity });
+    if (foe.build.avatar === 'zephyrax') out.push({ k: 'blade', id: LEGEND.blade, rarity: BLADES[LEGEND.blade].rarity });
     for (let i = 0; i < 80 && out.length < n; i++) { const q = this.draw(K[out.length], r, bias); if (q && !out.some(o => o.k === q.k && o.id === q.id)) out.push(q); } return out;
   }
   stock() { const r = this.rnd(), out = []; for (const K of [['move'], ['item'], ['launcher'], ['metal'], ['blade'], ['gimmick'], ['charm'], ['tech', 'tip', 'core']]) { const q = this.draw(K, r, 10); if (q) out.push({ ...q, cost: Math.round((q.k === 'tip' || q.k === 'core' ? 22 : 30) * [0, 1, 1.6, 2.5][q.rarity] * (.9 + r() * .2)) }); } return out; }
@@ -131,6 +135,6 @@ export class Run {
   // swap a part from the bag onto the top; whatever it replaces goes back in the bag
   fit(i, slot = 0) { const d = this.d, b = d.build, q = d.bag[i]; if (!q) return false; const t = { ...b, gm: [...b.gm] }; let old; if (q.k === 'gimmick') { old = t.gm.length < t.slots ? null : t.gm[slot]; if (old) t.gm[slot] = q.id; else t.gm.push(q.id); } else { old = t[q.k]; t[q.k] = q.id; } if (!assemble(t).ok) return false; d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : [])); d.build = t; if (q.k === 'blade' || q.k === 'metal') d.worn = null; return true; }
   can(i, slot = 0) { const b = this.d.build, q = this.d.bag[i], t = { ...b, gm: [...b.gm] }; if (q.k === 'gimmick') t.gm[slot] = q.id; else t[q.k] = q.id; const s = assemble({ ...t, launcher: this.d.launcher }); return { ok: s.ok, spec: s, build: t }; }
-  nextAct() { const d = this.d; d.act++; if (d.act >= ACTS.length) return false; d.at = null; d.map = makeMap(d.act, this.rnd()); this.lair(); d.build.slots = Math.min(3, d.build.slots + 1); d.lives = Math.min(4, d.lives + 1); return true; }
+  nextAct() { const d = this.d; d.act++; if (d.act >= ACTS.length) return false; d.at = null; d.map = makeMap(d.act, this.rnd()); this.throne(); this.lair(); d.build.slots = Math.min(3, d.build.slots + 1); d.lives = Math.min(4, d.lives + 1); return true; }
   wearPct() { const w = this.d.worn; if (!w) return 0; let s = 0; for (const v of w.dR) s += Math.abs(v); return clamp(s / w.dR.length / 1.2, 0, 100); }
 }

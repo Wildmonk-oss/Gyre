@@ -41,12 +41,29 @@ Thank you to the people behind these.
 | [gkjohnson/three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.23 | Garrett Johnson | MIT | Path-traced photos, loaded as published |
 | [gkjohnson/three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.7.8 | Garrett Johnson | MIT | Needed by the path tracer, loaded as published |
 | [owenisas/bx-bench](https://github.com/owenisas/bx-bench) | owenisas | MIT (code) | Published figures from real battles, as a rough check. None of its code or assets are used. Its comparisons draw on footage by THIAGO BEYGEEK |
+| [Blender](https://www.blender.org) 5.3 | Blender Foundation | GPL (the tool; what it makes is ours) | Sculpting Gyrebound's avatars, by script (`tools/blender`) |
 | [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Poly Haven | CC0 | The photographed studio that metal reflects in Gyrebound (`rogue/hdr/studio.hdr`) |
 | [jpt/barlow](https://github.com/jpt/barlow) | Jeremy Tribby | SIL OFL 1.1 | Interface font, through Google Fonts |
 | [googlefonts/AntonFont](https://github.com/googlefonts/AntonFont) | Vernon Adams | SIL OFL 1.1 | Lettering in the video |
 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | JetBrains | SIL OFL 1.1 | Small text in the video |
 
 Tests and the video were made with [Node.js](https://github.com/nodejs/node), [Playwright](https://github.com/microsoft/playwright), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [OpenCV](https://github.com/opencv/opencv), [cairocffi](https://github.com/Kozea/cairocffi) and [fontTools](https://github.com/fonttools/fonttools). The license text is [PolyForm Noncommercial](https://github.com/polyformproject/polyform-licenses).
+
+## What the avatars were modelled on
+
+Anatomy and design reading behind Gyrebound's sculpts. Some were read only as search summaries.
+
+- Minotaur: [cattle anatomy terms](https://agriculture.auburn.edu/wp-content/uploads/2023/10/Livestock-Judging-Cattle-Terminology.pdf), [drawing bovines](https://design.tutsplus.com/tutorials/how-to-draw-animals-cows-and-other-bovines--cms-21683)
+- Falcon: [flight feathers](https://en.wikipedia.org/wiki/Flight_feather), [Rito](https://zeldawiki.wiki/wiki/Rito)
+- Knight: [Milanese plate, Cleveland Museum of Art](https://www.clevelandart.org/art/96358), [Fitzwilliam Museum armour](https://data.fitzmuseum.cam.ac.uk/id/object/18164)
+- Cobra: [how cobras spread the hood](https://phys.org/news/2010-04-cobras-hood-flares.html)
+- Scorpion: [Invertebrate Anatomy OnLine](https://lanwebs.lander.edu/faculty/rsfox/invertebrates/vaejovis.html)
+- Moth: [atlas moth](https://blog.calacademy.org/explore-science/atlas-moth), [Mothra's design](https://www.syfy.com/syfy-wire/how-godzilla-king-of-the-monsters-mothra-design)
+- Dragon: [the nine resemblances](https://en.wikipedia.org/wiki/Chinese_dragon)
+- Hellbender: [Missouri field guide](https://mdc.mo.gov/discover-nature/field-guide/eastern-hellbender), [Japanese giant salamander](https://en.wikipedia.org/wiki/Japanese_giant_salamander)
+- Fire salamander: [AmphibiaWeb](https://amphibiaweb.org/species/4284)
+- Mantis: [orchid mantis](https://en.wikipedia.org/wiki/Hymenopus_coronatus), [Lurantis](https://bogleech.com/pokemon/p753fomantis)
+- Rhino beetle: [beetle horns](https://pmc.ncbi.nlm.nih.gov/articles/PMC4209975), [Heracross](https://en.wikipedia.org/wiki/Heracross)
 
 ## Video
 

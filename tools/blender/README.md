@@ -1,0 +1,32 @@
+# Sculpting the fighters
+
+The fighters are modelled by script in [Blender](https://www.blender.org) (5.3), so every one can be rebuilt and changed. One file per fighter in `fighters/`, shared tools in `kit.py`, plate armour in `fighters/armour.py`, and every hand (open, fist, talon) in `fighters/hands.py`.
+
+    blender -b --factory-startup --python tools/blender/build.py -- serpent
+
+writes `rogue/models/serpent.glb`. It takes about five seconds.
+
+## How a fighter is made
+
+- Model it standing at rest: x forward, y to its left, z up, the chest's origin at 0. Draw the left side; `pair()` mirrors it.
+- **Soft parts** go through `F.flesh([...])`: overlapping masses (`loft`, `ball`, `shell`) that Blender's voxel remesher fuses into one skin, so limbs grow out of the body. `marks` press grooves and folds into it; `paint` lays markings over it.
+- **Hard parts** (horn, claw, plate, feather) go through `F.add(...)` and stay crisp. They should overlap or sink into the skin, never hover next to it. `thin=.5` halves their triangles.
+- Colours are `main dark acc steel glow`: which of the fighter's five colours goes there. `steel` on a `horn()` is ridged horn (a thin one comes out as a smooth claw), on anything else metal.
+- `on=` says what moves a piece. Soft regions, blended over the joints: `body neck head armL foreL tail wingL`. Or any single joint: `chest neck head halfL upL foL handL chain0.. wingL tipL` and whatever `hang` names.
+
+## The rig
+
+| key | meaning |
+| --- | --- |
+| `u f` | upper arm and forearm length. Together about 5 to 5.4, so punches reach |
+| `sh rest` | left shoulder, and where the left hand is at rest (held clear of the trunk, or the arm fuses to it) |
+| `head` | x and z the head turns about. `F.headf` maps points from there |
+| `r0 r1 r2` | arm thickness at shoulder, elbow, wrist. `tor` w d h: chest half-width, half-depth, height. Run gear is sized from these |
+| `chain` | a spine of joints: `kind` coil, tail, brand, sting or lung (paths in `SPINE`, rogue/avatar.js), `at dir up len n`. Model it straight along `dir`; `F.tail` maps (back, side, along) |
+| `wing` | `hinge` and `tip` joints, `rate` and `amp` of the beat, `open` how far they swing out in a special |
+| `hang` | parts that move by themselves: `name`, `on` a joint, `at` its pivot, `x y z` swing in radians, `drag` trailing when moving, `rate ph`. `jaw` instead: opens that far when attacking (`ax`: about this axis, not y). A name ending in L is mirrored |
+| `gear` | `head: {t, b, c, r}` temple, brow, crown height, width (in head space) and `sh` shoulder radius, for the parts a run bolts on |
+| `arms2` `sword` `big` | a second pair of arms (same keys as the first, plus `lag` and `off`; regions `arm2L`, joints `hand2L`; frames in `F.two`), a weapon joint in the right hand, and a camera that stands further back |
+| `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
+
+`F.up F.fo F.hand` map points from a limb's own space (upper arm and forearm run along +z, elbow points +x; the hand runs along +x, palm down) into the body's. `F.sh F.el F.ha F.hd` are the joints.

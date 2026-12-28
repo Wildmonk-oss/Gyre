@@ -15,6 +15,7 @@ export const AVATARS = {
   emberskink: { name: 'Cinderling', role: 'Firebrand', look: 'salamander', note: 'A fire salamander. Gets in close and sets you alight.', special: 'Flame breath', sp: 'A cone of fire at close range that leaves the rival burning.', st: { pow: 1.04, spd: 1.1, hp: 93, grd: .9 }, size: 1, colors: ['#ff5a1f', '#231418', '#ffd23a'] },
   orchid: { name: 'Orchid', role: 'Duelist', look: 'mantis', note: 'A flower mantis. Looks gentle until the scythes open.', special: 'Petal storm', sp: 'Darts in, untouchable, and cuts four times.', st: { pow: .98, spd: 1.16, hp: 92, grd: .9 }, size: 1, colors: ['#ff77b0', '#fff0f6', '#8be04a'] },
   kabuto: { name: 'Kabuto', role: 'Juggernaut', look: 'beetle', note: 'A rhinoceros beetle. Shell like a car door.', special: 'Horn toss', sp: 'Charges low and flips the rival. Guards cannot stop it.', st: { pow: 1.04, spd: .87, hp: 106, grd: 1.2 }, size: 1.08, colors: ['#3b4bd8', '#171a2c', '#ffb02e'] },
+  vorhelm: { name: 'Vorhelm', role: 'Dark lord', look: 'warlord', boss: true, note: 'You hear the breathing first.', special: 'Iron grip', sp: 'Lifts the rival by the throat from across the ring, squeezes, then throws them. Dash as the hand comes up.', st: { pow: 1.1, spd: .94, hp: 110, grd: 1.2 }, size: 1.14, sky: '#4a5a78' },
   hollowking: { name: 'Hollow King', role: 'Champion', look: 'king', note: 'Four arms, and patience.', special: 'Coronation', sp: 'Blades fall across the whole ring, one after another.', st: { pow: 1.12, spd: 1.0, hp: 125, grd: 1.2 }, size: 1.2, boss: true },
 };
 
@@ -149,14 +150,21 @@ export const ACTS = [
   { name: 'Rail Yard', pal: { floor: '#4a2c58', body: '#12091a', line: '#ff3fb4', glass: '#ffe8f4', rail: '#ffc857', mat: '#5a1450', sky: '#2c0a38' }, arenas: ['overdrive', 'velodrome', 'delta', 'classic'], boss: 'overdrive', ai: .42, rpm: .97 },
   { name: 'The Crown', pal: { floor: '#1f5a68', body: '#08181c', line: '#ffc857', glass: '#e8fdff', rail: '#3ff5ff', mat: '#3a1268', sky: '#10124a' }, arenas: ['hex', 'crater', 'turntable', 'court'], boss: 'hex', ai: .66, rpm: 1.0 },
 ];
-export const BOSSES = [
-  { rival: 'Marrow', title: 'keeper of the lot', name: 'Gravedigger', avatar: 'cinderhorn', gm: ['mail'], blade: 'twinhorn', metal: 'castiron', core: 'quad', tip: 'flat', colors: ['#3c4a3a', '#e8dfc8', '#ff5a1f'], trim: ['crown', 2, 4.5] },
-  { rival: 'Vesper Kline', title: 'never loses a rail', name: 'Night Express', avatar: 'stingshade', gm: ['coil', 'split'], blade: 'tempest', metal: 'titanium', core: 'penta', tip: 'dash', colors: ['#f2b92f', '#191a1f', '#ffffff'], trim: ['wings', 3, 4.6] },
-  { rival: 'The Hollow King', title: 'undefeated', name: 'Last Orbit', avatar: 'hollowking', gm: ['barrier', 'mail', 'split'], blade: 'crescent', metal: 'tungsten', core: 'nona', tip: 'orb', colors: ['#141019', '#d8b24a', '#c81e5a'], trim: ['crown', 4, 5.5] },
-];
-// Waits on one node of every map until you beat it once. It grows with the act it finds you in.
+// Waits on one node of a map until you beat it once, unless it is the boss there. It grows with the act it finds you in.
 export const LEGEND = { rival: 'Zephyrax', title: 'lord of the high sky', name: 'Stormcrown', avatar: 'zephyrax', blade: 'skyrend', colors: ['#0a7450', '#0b2430', '#ffc93c'], trim: ['flames', 3, 3.2, 'glossy'],
   acts: [{ metal: 'steel', core: 'penta', tip: 'ball', gm: ['mail'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] }, { metal: 'nitinol', core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] }] };
+// One of these waits at the end of each act, drawn at random, never the same one twice in a run. `acts` is what it brings to the first, second and third.
+export const BOSSES = [
+  { id: 'marrow', twist: 'graves', rival: 'Marrow', title: 'keeper of the lot', name: 'Gravedigger', avatar: 'cinderhorn', blade: 'twinhorn', colors: ['#3c4a3a', '#e8dfc8', '#ff5a1f'], trim: ['crown', 2, 4.5],
+    acts: [{ metal: 'castiron', core: 'quad', tip: 'flat', gm: ['mail'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'flat', gm: ['mail', 'twist'], techs: ['overdrive'] }, { metal: 'tungsten', core: 'nona', tip: 'dash', gm: ['mail', 'twist', 'split'], techs: ['overdrive', 'sledge'] }] },
+  { id: 'vesper', twist: 'express', rival: 'Vesper Kline', title: 'never loses a rail', name: 'Night Express', avatar: 'stingshade', blade: 'tempest', colors: ['#f2b92f', '#191a1f', '#ffffff'], trim: ['wings', 3, 4.6],
+    acts: [{ metal: 'steel', core: 'quad', tip: 'flat', gm: ['coil'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] }, { metal: 'nitinol', core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] }] },
+  { id: 'hollow', rival: 'The Hollow King', title: 'undefeated', name: 'Last Orbit', avatar: 'hollowking', blade: 'crescent', colors: ['#141019', '#d8b24a', '#c81e5a'], trim: ['crown', 4, 5.5],
+    acts: [{ metal: 'brass', core: 'quad', tip: 'ball', gm: ['mail'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] }, { metal: 'tungsten', core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] }] },
+  { id: 'vorhelm', rival: 'Lord Vorhelm', title: 'the iron breath', name: 'Total Eclipse', avatar: 'vorhelm', blade: 'executioner', colors: ['#22242c', '#3a3e4b', '#ff1f2e'], trim: ['wings', 3, 4.8, 'glossy'],
+    acts: [{ metal: 'steel', core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] }, { metal: 'chromium', core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] }] },
+  { id: 'zephyrax', ...LEGEND },
+];
 export const RIVALS = 'Bo Tanner,Ines Vale,Dex,Old Pim,Juno Marsh,Kit Abara,Sable,Rook Ellery,Tamsin,Milo Dray,Wren Castell,Hob,Zuri Falk,Pike,Odette Lunt,Cass,Nils Harrow,Fig,Greta Moss,Tuck'.split(',');
 export const EVENTS = [
   { id: 'capsule', title: 'A capsule machine, still plugged in', text: 'Someone has taped a note over the slot: “NO REFUNDS”. The capsules inside are not all the same weight.', opts: [{ t: 'Buy a random booster', cost: 20, go: 'booster' }, { t: 'Shake it', note: 'Half the time, free part. Half the time, it bites: lose 10 scrap.', go: 'shake' }, { t: 'Walk on', go: 'none' }] },
