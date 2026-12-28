@@ -37,7 +37,7 @@ export class Fight {
   // thrown into a wall, or landed on by a top: it hurts, and leaves them open
   slam(i, dmg, lock) { const q = this.p[i], o = this.p[1 - i]; if (q.st === 'ko' || q.inv > 2) return false; const t0 = q.took; this.hurt(o, q, dmg); if (q.st !== 'ko') { this.go(q, 'stun'); q.lock = lock; q.v = 0; q.open = lock + 20; } this.stop = Math.max(this.stop, 7); this.push(i, 0, (q.took - t0) / q.o.max, 0, 'slam'); return true; }
   // a blow that lands moves the rival's top. v: how hard, along the line from the one who hit. d: share of a full spirit bar it cost
-  push(i, v, d, big, m) { if (this.live && (Math.abs(v) > .01 || d > 0)) this.emit('push', { i, v, d, big: big || 0, m }); }
+  push(i, v, d, big, m) { if (v > 0) v *= this.held?.[i] || 1; d *= this.drain || 1; if (this.live && (Math.abs(v) > .01 || d > 0)) this.emit('push', { i, v, d, big: big || 0, m }); }
   step(A, B) {
     if (this.over) return; if (this.q) return this.qte(this.q.i ? B : A); if (this.stop > 0) { this.stop--; this.p.forEach((q, i) => { const I = i ? B : A; q.fresh++; if (I.d && q.st === 'hurt') q.burstQ = true; this.buffer(q, I); }); return; }
     this.t++; const [a, b] = this.p; this.act(a, b, A); if (this.over || this.q) return; this.act(b, a, B); if (this.over) return; this.shotsStep(); for (const q of this.p) this.after(q, this.p[1 - q.i]); if (this.live) return;

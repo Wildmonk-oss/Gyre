@@ -107,3 +107,13 @@ body:not(.touch) #abs.live{bottom:58px}
 #pad.live [data-k=L],#pad.live [data-k=R],#pad.live [data-k=d]{display:none}#pad.live [data-k=g]{left:16px!important;bottom:30px!important;width:104px;height:104px;font-size:20px;background:#1d5fa8e6;box-shadow:inset 3px 3px 0 #7cc0ff,inset -3px -3px 0 #0c2c52}#pad.live [data-k=l]{background:#b98a10e6;box-shadow:inset 3px 3px 0 #ffe07a,inset -3px -3px 0 #5a4206}#pad.live [data-k=s]{background:#6a4bd8;box-shadow:inset 3px 3px 0 #b9a6ff,inset -3px -3px 0 #2c1a6e}
 @media(max-height:520px){#pad.live [data-k=g]{width:92px;height:92px;bottom:16px!important}}
 #pad.noskill [data-k=u]{display:none}
+/* stamina and bits */
+.card.live .air u,.card.live.r .air u{background:linear-gradient(180deg,#fff7 0 30%,#0000 30%),#ff9d1e}.card.live .air.low{animation:gasp .4s steps(2) infinite}@keyframes gasp{50%{border-color:#ff3b2f}}
+.cost{font:700 13px/1 var(--disp);color:#ffb54a;margin-left:5px;font-style:normal;text-shadow:1px 1px 0 #000}.cost.short{color:#ff5a48}#pad .cost{display:block;margin:3px 0 0;color:#ffe2b8;font-size:14px}#pad .cost.short{color:#ffd0c8;text-decoration:line-through}
+.bits{grid-column:1/-1;display:grid;gap:6px}.bits p{margin:0;font-size:15px;line-height:1.35}.bits p b{color:var(--sun)}.bits .note{color:#ff8a78;font-weight:700}.bits .seg button{border-top-width:6px}.bits [data-t=attack]{border-top-color:#ff3b2f}.bits [data-t=defense]{border-top-color:#4aa8ff}.bits [data-t=stamina]{border-top-color:#35c65a}.bits [data-t=balance]{border-top-color:#ffc21a}
+.g.bit{border-left:6px solid #ffc21a}.g.bit[data-t=attack]{border-left-color:#ff3b2f}.g.bit[data-t=defense]{border-left-color:#4aa8ff}.g.bit[data-t=stamina]{border-left-color:#35c65a}
+@media(max-width:820px),(max-aspect-ratio:1/1){.bits .seg{overflow-x:auto;scrollbar-width:none}.bits .seg button{min-height:44px;font-size:14px}.bits p{font-size:13px}#match{top:172px}.cost{font-size:12px}}
+@media(max-height:520px){.bits p{font-size:13px}.bits .note{display:none}}
+.bits .vs{border-left:6px solid #ffc21a;padding:4px 0 4px 10px;background:#0006}.bits .vs[data-t=attack]{border-left-color:#ff3b2f}.bits .vs[data-t=defense]{border-left-color:#4aa8ff}.bits .vs[data-t=stamina]{border-left-color:#35c65a}
+@media(max-height:520px){#launch{max-height:calc(100vh - 16px);box-sizing:border-box;overflow-y:auto}#launch .bits{gap:4px}.bits p{font-size:12px;line-height:1.25}#match.in{column-gap:8px;margin:0}#match.in small{display:none}#match.in b{font-size:24px}#launch>.format{display:none}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#launch>.bits,#launch>#match.in{grid-column:1/-1}#launch>.seg.launchers{grid-row:auto}#launch>.row{display:none}#launch>.go{grid-column:1/-1}}
