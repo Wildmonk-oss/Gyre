@@ -108,7 +108,7 @@ export class Run {
   }
   battle(foe, pull) {
     const d = this.d, r = this.rnd(), mine = this.spec, his = assemble(foe.build), S = ['strike', 'sweep', 'center'];
-    return { specs: [mine, his], arena: foe.arena, seed: 1 + Math.floor(r() * 1e6), launch: { rpm: 9400, scatter: .6, tilt: 1.5 * (pull.aim ?? 1), swirl: .6 }, env: { film: 'clean', flaws: 1 }, abilities: [d.build.items, foe.build.items || []], ai: foe.ai, worn: [d.worn, null], limit: 80, twist: foe.twist, maxClashes: foe.type === 'boss' ? 7 : foe.type === 'legend' ? 6 : 5, pulls: [{ stance: pull.stance, power: pull.power * (this.has('tape') ? 1.05 : 1) }, { stance: S[Math.floor(r() * 3)], power: foe.rpm * (.98 + r() * .04) }] };
+    return { specs: [mine, his], arena: foe.arena, seed: 1 + Math.floor(r() * 1e6), launch: { rpm: 9400, scatter: .6, tilt: 1.5 * (pull.aim ?? 1), swirl: .6 }, env: { film: 'clean', flaws: 1 }, abilities: [d.build.items, foe.build.items || []], ai: foe.ai, worn: [d.worn, null], limit: 80, twist: foe.twist, maxClashes: foe.type === 'boss' ? 7 : foe.type === 'legend' ? 6 : 5, pulls: [{ stance: pull.stance, power: pull.power * (this.has('tape') ? 1.05 : 1) }, { stance: S[Math.floor(r() * 3)], power: foe.rpm * (.98 + r() * .04) }].map((q, i) => i && foe.twist === 'sleeper' ? { stance: 'center', power: q.power * .84 } : q) };
   }
   settle(foe, win, worn, stats) {
     const d = this.d, node = d.at && d.map[d.at[0]][d.at[1]], out = { win, scrap: 0 }; d.clashes += stats.clashes || 0; d.best = Math.max(d.best, stats.best || 0); d.time += stats.time || 0;

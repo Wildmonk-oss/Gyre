@@ -143,7 +143,7 @@ export class Gimmicks {
       else { let x = q.s[X], y = q.s[X + 1], d = Math.hypot(x, y); if (d < 0.01) { x = q.s[X] - w.s[X]; y = q.s[X + 1] - w.s[X + 1]; d = Math.hypot(x, y) + 1e-6; } q.s[V] = x / d * 1.9; q.s[V + 1] = y / d * 1.9; q.s[V + 2] = 0.3; }
       [a, b].forEach((t, i) => out[i] += (Math.abs(t.spin) - was[i]) * 9.5493); }
     // the Sleeper comes out of its first clash wide awake
-    if (this.cfg.twist === 'sleeper' && this.clashes === 1 && b.alive) { const k = Math.abs(b.spin) / b.spin0; if (k > 0.05) scaleSpin(b, Math.min(1.35, Math.max(k, 0.95) / k)); upright(b, 0.8); calm(b, 0.8); }
+    if (this.cfg.twist === 'sleeper' && this.clashes === 1 && b.alive) { const w = Math.abs(b.spin); if (w > 1) scaleSpin(b, Math.min(1.2, Math.max(1.12, b.spin0 * 1.02 / w))); upright(b, 0.8); calm(b, 0.8); }
     for (const q of this.g) q.was = 0; this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
   }
   finish() { for (let i = 0; i < this.sim.tops; i++) { const q = this.g[i], b = this.sim.bodies[i]; if (q.out && q.add && b.c) this.barrier(b, q, false); } }
