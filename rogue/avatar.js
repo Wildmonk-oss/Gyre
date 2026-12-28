@@ -102,11 +102,11 @@ const KEPT = new Map(), shed = (m, r) => { const k = [m.vertexShader, m.fragment
 // everyone else wears the bull's sculpted build under their own head: which chest, and how thick the arms
 const BEAST = { raptor: 'feather', moth: 'feather', mantis: 'feather', serpent: 'scale', scorpion: 'scale', dragon: 'scale', hellbender: 'scale', salamander: 'scale', wyrm: 'scale', knight: 'shell', beetle: 'shell', king: 'shell' };
 // the thicker chest would swallow these heads, so they ride a little higher and further forward: x, z
-const LIFT = { beetle: [.4, .4], hellbender: [.5, .5], salamander: [.25, .35], knight: [.1, .2], king: [.1, .2], scorpion: [.2, .25] };
+const LIFT = { raptor: [.2, .6], serpent: [.2, .65], dragon: [.1, .4], scorpion: [.3, .75], mantis: [.15, .4], beetle: [.6, 1.1], moth: [.3, .8], knight: [.2, .9], hellbender: [.6, 1.0], salamander: [.4, .9], king: [.25, .9] };
 const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15 } };
 export class Avatar {
   constructor(look, colors, metal, size = 1) {
-    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.pose = [...POSE.idle]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); if (this.beast && LIFT[look]) { this.head.position.x += LIFT[look][0]; this.head.position.z += LIFT[look][1]; } this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
+    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.pose = [...POSE.idle]; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); if (this.beast && LIFT[look]) this.raise(...LIFT[look]); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
   }
   add(p, g, m, ...x) { const o = put(new THREE.Mesh(g, m), ...x), e = new THREE.Mesh(g, this.k.ink); o.add(e); p.add(o); return o; }
   arm(side, o = {}) {
@@ -242,6 +242,8 @@ export class Avatar {
       for (const s of [-1, 1]) { this.shoulder(s, 2.5, 1.45, 'spike', 1.15); const A = this.arm(s, { sy: 2.5, sz: 1.2, r0: .66, r1: .55, r2: .82, fore: 'acc', u: 2.5, f: 2.6 }); this.fist(A, 1.15, 3); const B2 = this.arm(s, { sy: 1.9, sz: -.2, r0: .5, r1: .42, r2: .6, u: 2.4, f: 2.4, lag: 9, off: [-.6, s * 1.5, -2.1] }); this.claws(B2, .95, 3, 1.5); } this.mantle(2.4, 8, 'main2', 3.4);
     }
   }
+  // lift the head clear of the chest, on a thick neck so it never floats
+  raise(x, z) { const h = this.head.position; h.x += x; h.z += z; const from = new V3(h.x * .2, 0, h.z - z - 1.0), d = new V3(h.x - .2, 0, h.z - .15).sub(from); this.add(this.chest, limb(.72, .5, d.length(), .06), this.k.main, from.x, 0, from.z, 0, Math.atan2(d.x, d.z), 0); }
   mantle(w, n, m, len) { this.cape = []; for (let i = 0; i < n; i++) { const y = (i / (n - 1) - .5) * w * 1.9, g = put(new THREE.Group(), -.9 - .25 * Math.cos(y), y, 1.2); this.add(g, plate([[-.36, 0], [.36, 0], [.46, -len], [0, -len - .8], [-.46, -len]], .06, .04), this.k[m], 0, 0, 0, Math.PI / 2, -Math.PI / 2, 0); this.chest.add(g); this.cape.push(g); } }
   whirl(c) {
     const g = lathe([[.35, 0], [1.75, .25], [1.5, .9], [.85, 1.9], [.75, 2.7], [1.1, 3.6]], 40); this.wh = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, a: { value: C(c[2]) }, b: { value: C(c[0]) }, k: { value: 1 } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 p; uniform float t,k; uniform vec3 a,b; void main(){ float an=atan(p.y,p.x), h=p.z/3.6; float s=sin(an*3.+h*9.-t*17.), q=sin(an*5.-h*14.-t*23.); float al=smoothstep(.1,.35,s)*.85+smoothstep(.55,.7,q)*.6; al*=smoothstep(0.,.08,h)*(1.-smoothstep(.72,1.,h)); vec3 c=mix(b,a,smoothstep(.3,.8,s))*1.15+a*.9*step(.85,s); gl_FragColor=vec4(c,al*k); }` }); this.vortex = new THREE.Mesh(g, this.wh); this.vortex.position.z = 1.7; this.vortex.renderOrder = 3; this.body.add(this.vortex);
