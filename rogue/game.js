@@ -43,7 +43,7 @@ import { Energy } from './energy.js';
 import { Dome } from './dome.js';
 import { ArenaShow, SHOW } from './arenashow.js';
 import { PLACES, placeOf, setPlace } from './places.js';
-import { TUNNEL } from './tunnel.js';
+import { TUNNEL, CUT } from './tunnel.js';
 import { teamBar, trio, calling, about, machine, TYPE_NAME } from './team.js';
 const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('gyrebound.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('gyrebound.' + k) : localStorage.setItem('gyrebound.' + k, JSON.stringify(v)); } catch { } } };
@@ -394,13 +394,15 @@ let warming = null; async function warmUp() {
 }
 // What you see between pressing launch and the first frame of the fight: your top tearing down the tunnel. It lasts as long as the ring needs, and never less than a second
 let shot = null;
-function shotStart() { shot = { t: 0 }; VEIL.at = performance.now(); clearTag(); film(REDUCED ? 'dark' : 'tun', true); if (REDUCED) return; sfx.noise(300, .5, 1.9, .5, 'bandpass', 0, 4200); sfx.tone(60, 340, 1.9, .4, 'sawtooth'); sfx.play('dash'); }
+function shotStart() { told_ = false; shot = { t: 0 }; VEIL.at = performance.now(); clearTag(); film(REDUCED ? 'dark' : 'tun', true); if (REDUCED) return; sfx.noise(300, .5, 1.9, .5, 'bandpass', 0, 4200); sfx.tone(60, 340, 1.9, .4, 'sawtooth'); sfx.play('dash'); }
+// the cut to the rival: the first anyone hears of who they sent
+let told_ = false; const sent = () => { if (foe.versus || told_) return; told_ = true; const [a, b] = pairOf(foe.build.colors); clearTag(); fan('max', { word: AVATARS[foe.build.avatar].name, sub: `${foe.rival} sends`, side: 1, a, b, face: foe.build.avatar, ms: 1500, y: wide() ? .8 : .8 }); $('#tag')?.classList.add('reveal'); };
 const shotEnd = () => { shot = null; film('tun', false); film('dark', false); };
-function shotFrame(dt) { if (!shot || REDUCED || !view.men[0] || !view.tops[0]) return; const H = TUNNEL * .74; shot.t += shot.t < TUNNEL * .5 ? dt : (H - shot.t) * (1 - Math.exp(-dt * .9)); view.frame(dt, null, { duo: 1, tun: shot.t }); }
+function shotFrame(dt) { if (!shot || REDUCED || !view.men[0] || !view.tops[0]) return; const H = TUNNEL * .80; shot.t += shot.t < TUNNEL * .5 ? dt : (H - shot.t) * (1 - Math.exp(-dt * .9)); if (shot.t > TUNNEL * CUT) sent(); view.frame(dt, null, { duo: 1, tun: shot.t }); }
 async function battle() {
   clearGoo(); clearSlabs(); lg = lg2 = null; view.still(); for (const c of ['cine', 'wind', 'go', 'arrive']) film(c, false); mode = 'load'; warming = null; ui.innerHTML = ''; hud.innerHTML = ''; bt = null;
   const gear = LAUNCHERS[run.d.launcher], look = THEMES[foe.theme].pal, cfg = { ...run.battle(foe, { stance, power: launchPower(run.d.launcher, score), aim: gear.aim }), live: true, versus: !!foe.versus }; if (foe.versus) cfg.pulls = [score, score2].map(v => ({ stance, power: launchPower(run.d.launcher, v) })); view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: [run.d.build, foe.build][i].avatar })), look); view.home(foe.theme, look, emblemTexture(foe.theme)); shown = 'battle'; for (const q of [run.d.build, foe.build]) readyFace(q.avatar); shotStart(); await new Promise(q => setTimeout(q, 30)); call('Coil release', esc(cfg.specs[0].name), 1100, true); tag('Coil release', cfg.specs[0].name, ...pairOf(cfg.specs[0].colors)); /* unseen: the browser gets the lettering and the graffiti ready */
-  if (!foe.versus) { const [a, b_] = pairOf(foe.build.colors); clearTag(); fan('max', { word: AVATARS[foe.build.avatar].name, sub: `${foe.rival} sends`, side: 1, a, b: b_, face: foe.build.avatar, ms: 1700, y: wide() ? .74 : .28 }); $('#tag')?.classList.add('reveal'); }
+  if (REDUCED) sent();
   ringFor = null; const ar = arena(foe.arena, foe.theme, whereAt(foe)), F = [fighter(run.d.build, cfg.specs[0]), fighter(foe.build, cfg.specs[1], { pow: foe.pow, hp: foe.hp })]; save(); worker ||= mkWorker(); bt = { id: ++jid, cfg, ar, pl: new Player(cfg, ar), F, hp: F.map(f => f.max), meter: [score > .9 ? gear.spirit : 0, foe.versus && score2 > .9 ? gear.spirit : 0], n: 0, best: 0, prev: [], scale: 1, slow: 0, wait: true, won: null, shattered: false, x: 1, veil: 3, ab: run.d.build.items.map(id => ({ id, at: .5, cd: coolOf(id, run.d.build.tip) })) }; liveSet(); stage.fadeReset(); stage.over = null; energy.begin([run.d.build.avatar, foe.build.avatar]); dome.fit(ar, look, (foe.match ||= newMatch()).cracks ||= []); const me = bt;
   worker.postMessage({ fn: 'bake', id: me.id, cfg }); rings(); stage.setTops(cfg.specs, true); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: stage.W < stage.H ? 112 : 74, tx: 0, ty: 0, tz: 1 });
   await Promise.race([stage.prime().then(() => stage.warm(() => me !== bt)).then(() => view.chill(() => me !== bt)).catch(x => console.error(x)), new Promise(q => setTimeout(q, 15000))]); if (me !== bt) return; clearTag(); mode = 'battle'; battleHud(); cheer(0); cheer(1);
@@ -503,7 +505,7 @@ const brace = pl => { for (let i = pl.evi; i < pl.ev.length && pl.ev[i].t < pl.t
 const PACE = .45, BRACE = .24;
 function battleTick(dt) {
   // the shot down the tunnel. Any key or a tap cuts it short
-  if (bt.tun != null) { bt.tun += dt; if (bt.tun < TUNNEL) return view.frame(dt, null, { duo: 1, tun: bt.tun }); bt.tun = null; document.body.classList.remove('tun'); view.white = 1.2; stage.shake = 1; view.fx.clear(); sfx.play('quake'); sfx.tone(120, 32, .6, .7, 'triangle'); shout('big', 0, score > .93 ? 'Perfect launch' : 'Launch', bt.cfg.specs[0].name); }
+  if (bt.tun != null) { bt.tun += dt; if (bt.tun > TUNNEL * CUT) sent(); if (bt.tun < TUNNEL) return view.frame(dt, null, { duo: 1, tun: bt.tun }); bt.tun = null; document.body.classList.remove('tun'); view.white = 1.2; stage.shake = 1; view.fx.clear(); sfx.play('quake'); sfx.tone(120, 32, .6, .7, 'triangle'); shout('big', 0, score > .93 ? 'Perfect launch' : 'Launch', bt.cfg.specs[0].name); }
   const pl = bt.pl; if (bt.err) { shotEnd(); call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
   const hid = bt.veil > 0, ready = pl.done || bt.hold, up = performance.now() - VEIL.at; if (bt.wait && (ready || (bt.f ? lead > .05 : hid ? up > VEIL.most && lead > 4 : lead > .12))) bt.wait = false; else if (!bt.wait && lead < .02 && !ready) bt.wait = true;
   // behind the loading screen the clock stands still while the first few frames are drawn
