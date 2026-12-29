@@ -1,10 +1,10 @@
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
-export const STASIS = { len: 285, reach: .1, auto: 3.6, again: 1.7, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
+export const STASIS = { len: 330, reach: .1, auto: 2.4, again: 1.2, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
 // ---- spin is the ammunition ----
-// Every swing is paid for out of the top's own spin, as a share of a full one. Land it and most of that is won back; miss and it is gone. Dashes are free.
+// Every swing is paid for out of the top's own spin, as a share of a full one. Land it and all of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
-export const COST = { l: .017, h: .045, d: 0, u: .04 }, WON = .6, FUMES = .08;
+export const COST = { l: .017, h: .045, d: 0, u: .04 }, WON = 1, FUMES = .08;
 // ---- bits ----
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };

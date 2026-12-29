@@ -43,19 +43,21 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 Every stadium has a toothed rail that flings fast tops into each other, and art drawn from the rival you are facing.
 
-| Spin phase | |
+| While the tops spin | |
 | --- | --- |
-| 1 2 | Fire ability |
+| Space | Freeze time and start the fight |
+| J K | Your two abilities |
 
-| Clash | Move |
+| While time is stopped | |
 | --- | --- |
-| A D or arrows | Move |
-| J | Light string. Beats heavy |
-| K | Heavy. Cracks guards |
-| S | Guard. Tap just before a hit to parry |
-| Space | Dash, cannot be hit |
-| I | Skill, once you have found one |
-| L | Special, when the yellow bar is full |
+| W A S D or arrows | Move |
+| J | Attack. Tap three times for a string |
+| K | Heavy. Hold to charge |
+| L | Guard. Tap just before a hit to parry |
+| Space | Dash, free, goes straight through |
+| I | Power: your special when the bar is full, otherwise your skill |
+
+A hit you land costs nothing. A miss costs a little spin, and spin is your health. First to 3 points, 5 against a boss.
 
 On a touch screen, tap the on-screen buttons.
 
