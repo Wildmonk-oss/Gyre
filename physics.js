@@ -514,6 +514,7 @@ export class Sim {
     ci[0] = ci[1] = 0; this.touch(key, a, b, px, py, pz, nx, ny, nz, Fn, Ft * vt * vt, vx, vy, vz, vn); this.pairs[key].part = [P.def.part || 'blade', R.def.part || 'blade']; this.hitF += Fn;
   }
   pair(a, b) {
+    if (a.ghost || b.ghost || a.veil || b.veil) return;       // hanging in the air past the edge, or gone thin for a moment
     if (a.piece != null && a.owner === b.owner && this.n - a.born < 4800) return;      // halves of one top start inside each other
     const s = a.s, q = b.s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], rr = a.Rm + b.Rm;
     if (dx * dx + dy * dy + dz * dz > rr * rr) return;
@@ -673,7 +674,7 @@ export class Sim {
     for (let i = 0; i < B.length; i++) {
       const b = B[i]; if (!b.active || b.off) continue; const s = b.s;
       s[F] = 0; s[F + 1] = 0; s[F + 2] = -b.def.m * this.g; s[T] = 0; s[T + 1] = 0; s[T + 2] = 0; b.bladeT = 0; b.coreT = 0;
-      this.floorContact(b); this.walls(b);
+      if (!b.ghost) { this.floorContact(b); this.walls(b); }
     }
     // Wind. A spinning blade drags air round with it; a neighbour sits in that swirl, is pushed sideways and has its near side slowed or helped.
     // Swirl taken as 0.15 of rim speed at the rim, falling as 1/d^2 (an estimate). The push is a few millinewtons at most.
@@ -693,7 +694,7 @@ export class Sim {
       this.sax = ax; this.say = ay; for (const b of B) if (b.active && !b.off && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * ax; b.s[F + 1] -= b.def.m * ay; }
     }
     for (let i = 0; i < this.tops; i++) for (let j = i + 1; j < this.tops; j++) if (B[i].active && B[j].active && ((B[i].def.met.Br || 0) + (B[j].def.met.Br || 0) > 0)) this.magnets(B[i], B[j]);
-    if (part !== 1) for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (part && B[i].off && B[j].off) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
+    if (part !== 1) for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (part && B[i].off && B[j].off) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (B[i].veil || B[j].veil || B[i].ghost || B[j].ghost) continue; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
     for (let i = 0; i < B.length; i++) {
       const b = B[i]; if (!b.active || b.asleep || b.off) continue; const s = b.s, d = b.def, im = b.im * dt;
       if (b.md && b.md.on) flexStep(b.md, dt); if (b.jt) { jointStep(b, dt); if (i < this.tops) { this.av[this.tops + 2 + i] += b.jt.A; this.av[this.tops * 2 + 2 + i] += b.jt.B; } b.jt.A = b.jt.B = 0; }
@@ -707,13 +708,13 @@ export class Sim {
       s[F] -= s[V] * 2e-4 * this.rho; s[F + 1] -= s[V + 1] * 2e-4 * this.rho; s[F + 2] -= s[V + 2] * 2e-4 * this.rho;
       // lock between blade and core: the core wants to keep turning when the blade is stopped
       if (this.burstsOn && b.id < this.tops && b.alive) {
-        const tr = (sp > 0 ? 1 : -1) * (b.coreT * (1 - d.Il * b.iIa) - b.bladeT * d.Il * b.iIa), hold = d.lock * this.lockK * (1 - 0.3 * b.lockPhi);
+        const tr = (sp > 0 ? 1 : -1) * (b.coreT * (1 - d.Il * b.iIa) - b.bladeT * d.Il * b.iIa), hold = d.lock * this.lockK * (1 - (this.loosen ?? 0.3) * b.lockPhi);
         // The lock is a ratchet with three clicks. Each click is a ramp: the holding torque climbs to its peak, then the tooth drops into the next notch.
         // Short of the peak it springs back, giving up some of the energy to friction, so only a hard enough twist counts.
         // The core hangs on the blade through a sprung joint with a little play, so a hit makes it rattle at about 1.2 kHz; only torque that gets through can work the lock loose.
         // Twisted the other way it wedges against a solid stop, which gives little back
         const pl = PLAY * Math.max(0.3, this.model.play * b.fit), K = d.Il * 5.6e7, x = b.tw - b.slip; let e = x > pl ? x - pl : x < -pl ? x + pl : 0, Tq = e ? K * e + d.Il * (e < 0 ? 5200 : 1500) * b.tww : 0; const u = b.slip / CLICK, T0 = d.lock * this.lockK, up = T0 * (0.45 + 0.55 * u), dn = 0.35 * T0 * u;
-        if (Tq > up) { b.slip += (Tq - up) / (K + 0.55 * T0 / CLICK); Tq = up; if (b.slip >= CLICK) { b.tw -= CLICK; b.slip = 0; b.clicks++; b.lockPhi = b.clicks / 3; this.events.push({ type: 'click', t: this.t, a: b.id, n: b.clicks }); this.av[b.owner] += 260; if (b.clicks >= 3) { this.burst(b); continue; } } }
+        if (Tq > up) { b.slip += (Tq - up) / (K + 0.55 * T0 / CLICK); Tq = up; if (b.slip >= CLICK && this.loosen != null && this.t - (b.clickT ?? -9) < 0.35) b.slip = CLICK * 0.98; if (b.slip >= CLICK) { b.clickT = this.t; b.tw -= CLICK; b.slip = 0; b.clicks++; b.lockPhi = b.clicks / 3; this.events.push({ type: 'click', t: this.t, a: b.id, n: b.clicks }); this.av[b.owner] += 260; if (b.clicks >= 3) { this.burst(b); continue; } } }
         else if (b.slip > 0 && Tq < dn) { b.slip = Math.max(0, b.slip - (dn - Tq) / K); if (Tq > 0 || b.slip > 0) Tq = Math.max(Tq, 0); }
         b.tww += (tr - Tq) / d.Il * dt; b.tw += b.tww * dt; if (e) { const q = this.model.play > 0 ? this.tops + 2 + b.owner : b.owner; this.av[q] += Math.min(120, Math.abs(Tq) * 118); }
       }

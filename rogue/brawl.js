@@ -36,15 +36,23 @@ const RULE = {
   hold(f, q, I, M) { if (!f.P || q.st !== 'h' || q.o.avatar === 'kabuto' || !I.hh || q.f !== M.s - 1 || (q.chg || 0) >= 34) return false; q.chg = (q.chg || 0) + 1; if (q.chg % 11 === 0) f.emit('charge', { i: q.i, n: q.chg / 11, x: q.x }); return true; },
   begin(f, q, n) { q.chg = 0; q.rushed = !!q.rush; q.rush = 0; f.brawl.swing(q.i, kind(n)); if (q.rushed) { const m = f.brawl.mul[q.i]; m[0] *= 1.25; m[1] *= 1.35; } },
   dmg: (f, q, o, n) => f.brawl.dmg(q.i, n),
-  land(f, q, o, n) { f.brawl.landed(q.i, n); },
+  land(f, q, o, n) { f.brawl.landed(q.i, n); if (kind(n) === 'h') f.brawl.crack(q, o); },
   took(f, q, o, d) { f.brawl.wait[q.i] = 0; },
-  block(f, q, o, parry) { const w = f.brawl, b = w.bit[q.i]; w.win(q.i, (b.guard || 0) + (parry ? .02 : 0)); if (parry && b.riposte) w.rip[q.i] = true; },
+  block(f, q, o, parry) { const w = f.brawl, b = w.bit[q.i]; w.win(q.i, (b.guard || 0) + (parry ? .02 : 0)); if (parry && b.riposte) w.rip[q.i] = true; if (parry && w.pins[q.i] > 0) w.pin(q.i, -1); },
 };
 export class Brawl {
   constructor(f, tips = [], more = []) {
     this.f = f; f.brawl = this; this.bit = [0, 1].map(i => fold(BITS[tips[i]], more[i])); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.from = [1, 1]; this.lost = [0, 0]; this.steal = [1, 1]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
     this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.fs = STYLE_OF[q.o.avatar] || 'brawler'; q.rules = [...q.rules, RULE, RULES_OF[q.fs]]; q.wall = (this.bit[i].wall || 1) * (q.fs === 'guardian' ? .5 : 1); });
   }
+  // ---- the lock ----
+  // Three pins hold a top together. Losing a slot of spin slips one, a perfect guard clicks one home. On the last pin a heavy that lands offers the Burst Strike: time it and the top comes apart.
+  pins = [0, 0]; slip = [0, 0]; broke = -1; tried = [0, 0];
+  pin(i, n) { if (n > 0 ? this.slip[i] > 0 || this.pins[i] >= 2 : this.slip[i] < 0) return; this.slip[i] += n; this.pins[i] = Math.max(0, this.pins[i] + n); this.f.emit('pin', { i, n, left: 3 - this.pins[i] }); }
+  crack(q, o) { const f = this.f, i = q.i; if (!f.P) return; if (this.broke >= 0 || this.tried[i] || this.pins[o.i] < 2 || o.st === 'ko') return; this.tried[i] = 1; if (i === f.human) return f.ask('burst', { kind: 'time', key: 'h', beats: [46], win: 4.5, say: 'Burst Strike' }); f.emit('bside', { i }); if (f.rnd() < .2 + .42 * f.lvl) this.strike(i); }
+  // a launch this hard rattles a pin loose by itself
+  jar(i, v) { if (v > 1.35 && this.slip[i] < 1) this.slip[i]++; }
+  strike(i) { this.broke = 1 - i; this.f.emit('strike', { i }); }
   // spin: how much each top has, 0 to 1, told by the game. While time runs the fighter's health simply follows it; in a freeze the fight changes it, and bill() is the difference
   sync(i, s = this.spin[i]) { const q = this.f.p[i]; q.hp = Math.max(.02, Math.min(1, s)) * q.o.max; q.took = q.o.max - q.hp; }
   bill(i) { return this.from[i] - this.left(i); }
@@ -69,7 +77,7 @@ export class Brawl {
   // the bill for a heavy that never landed
   settle() { for (let i = 0; i < 2; i++) if (this.miss?.[i]) { this.spend(i, this.miss[i]); this.miss[i] = 0; } }
   // time stops. by: who called it
-  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.lost = [0, 0]; this.sync(0); this.sync(1); this.from = [this.left(0), this.left(1)]; for (const i of [0, 1]) if (this.bit[i].sip) this.win(i, this.bit[i].sip); this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
+  open() { this.slip = [0, 0]; this.tried = [0, 0]; this.broke = -1; this.miss = [0, 0]; this.paid = [0, 0]; this.lost = [0, 0]; this.sync(0); this.sync(1); this.from = [this.left(0), this.left(1)]; for (const i of [0, 1]) if (this.bit[i].sip) this.win(i, this.bit[i].sip); this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
   shut() { this.free = [false, false]; this.rail = [0, 0]; }
   // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost, a quarter of which goes to the one who threw it
   store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } if (P) { this.lost[i] += d; if (d > 0) this.win(j, .22 * d * this.steal[j]); } else this.cost_[i] += d; }

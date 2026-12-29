@@ -74,6 +74,7 @@ export class Fight {
     const Q = this.q, q = this.p[Q.i], o = this.p[1 - Q.i], n = stepQte(Q, I); if (n) { this.emit('beat', { n, role: Q.role, i: Q.i });
       if (Q.role === 'chain' && n === 'perfect') { this.hurt(q, o, 3.2 * q.o.pow); this.emit('hit', { i: o.i, x: (q.x + o.x) / 2, d: 3, big: Q.at === Q.keys.length ? 2 : 1, combo: ++q.combo, m: ['l1', 'l2', 'l3'][Q.at % 3] }); q.show = Q.at; if (this.over) { this.q = null; return; } } }
     if (!Q.done) return; this.q = null; q.show = 0; const s = Q.score; this.emit('qend', { role: Q.role, score: s, i: Q.i });
+    if (Q.role === 'burst' && s > .9) this.brawl?.strike(Q.i);
     if (Q.role === 'special') q.qk = .8 + .6 * s; if (Q.role === 'brace') q.brace = .6 * s;
     if (Q.role === 'lock') { const won = s > .3 + this.lvl * .45 + (this.rnd() - .5) * .3, w = won ? q : o, l = won ? o : q; this.go(w, 'idle'); this.go(l, 'stun'); l.lock = won ? 46 : 26; l.v = w.dir * .45; this.push(l.i, .9, 7 / l.o.max, 2, 'lock'); this.hurt(w, l, 7 * w.o.pow); this.emit('hit', { i: l.i, x: l.x, d: 7, big: 2, combo: 1, m: 'h' }); this.stop = 10; }
     if (Q.role === 'chain') { this.stop = 8; if (o.st !== 'ko') { this.go(o, 'hurt'); o.lock = 30; o.v = q.dir * (.4 + .5 * s); this.push(o.i, .5 + .7 * s, 0, 2, 'chain'); } }
@@ -188,7 +189,7 @@ export class Fight {
   mark() { this.marked = this.P; for (const q of this.p) { q.floor = Math.max(0, q.hp - q.o.max / q.slots); q.shut = false; } }
   spare(o, d) {
     if (!this.P) return Math.max(0, Math.min(d, o.hp - .04 * o.o.max)); if (this.marked !== this.P) this.mark(); if (o.floor < .01 * o.o.max || o.hp - d > o.floor + .01) return d;
-    d = Math.max(0, o.hp - o.floor); if (!o.shut) { o.shut = true; this.emit('slot', { i: o.i, x: o.x, last: o.floor <= o.o.max / o.slots }); this.push(o.i, .5, 0, 2, 'slot'); this.stop = Math.max(this.stop, 12); } return d;
+    d = Math.max(0, o.hp - o.floor); if (!o.shut) { o.shut = true; this.brawl?.pin(o.i, 1); this.emit('slot', { i: o.i, x: o.x, last: o.floor <= o.o.max / o.slots }); this.push(o.i, .5, 0, 2, 'slot'); this.stop = Math.max(this.stop, 12); } return d;
   }
   hurt(q, o, d) { if (this.live && o.hp > 0) d = this.spare(o, d * TOLL * (o.fs === 'assassin' ? 1.05 : 1)); if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
   after(q, o) {

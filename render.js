@@ -506,9 +506,11 @@ export class Stage {
     cam.layers.set(1);
     // only the tops move inside the shutter, so nothing else is walked or updated for each of these passes
     const hid = [this.arena, this.deck, this.sparks.mesh].filter(x => x?.visible); for (const x of hid) x.visible = false; this.scene.matrixWorldAutoUpdate = false;
+    // a top that has gone thin is left out of most of these passes, so it blurs into the floor behind it
     for (let k = 0; k < K; k++) {
+      const thin = this.thin ? this.tops.filter((t, i) => this.thin & (1 << i) && k % 3 && (t.main.visible || t.spare.visible)).map(t => [t, t.main.visible, t.spare.visible]) : null;
       this.pose(sim, o.shutter * (k + j0) / K); for (const t of this.tops) { if (t.main.visible) t.main.updateMatrixWorld(true); if (t.spare.visible) t.spare.updateMatrixWorld(true); } const jx = ((k + .5) / K - .5), jy = ((k * .618034 + j0) % 1 - .5); cam.setViewOffset(this.W, this.H, jx, jy, this.W, this.H);
-      r.setRenderTarget(this.K); r.setClearColor(0, 0); r.clear(); cam.layers.enableAll(); r.render(this.occScene, cam); cam.layers.set(1); r.render(this.scene, cam); this.pass(m.add, this.Acc);
+      r.setRenderTarget(this.K); r.setClearColor(0, 0); r.clear(); cam.layers.enableAll(); r.render(this.occScene, cam); cam.layers.set(1); if (thin) for (const [t] of thin) t.main.visible = t.spare.visible = false; r.render(this.scene, cam); if (thin) for (const [t, a, b] of thin) { t.main.visible = a; t.spare.visible = b; } this.pass(m.add, this.Acc);
     }
     cam.clearViewOffset(); for (const x of hid) x.visible = true; this.scene.matrixWorldAutoUpdate = true;
     // 3. composite, near glass, sparks

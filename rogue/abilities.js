@@ -9,6 +9,7 @@ export const ABILITIES = {
   anchor: A('Anchor', 1, 7, 'For 2.5 seconds you stop wobbling and get launched 70% less.', { ball: 'also gives back 7% spin' }),
   antigrav: A('Anti-gravity', 2, 8, 'Float upright for 3 seconds without losing spin.', { needle: 'lasts 4 seconds and gives 6% more spin' }),
   magnet: A('Magnet pulse', 2, 6, 'Pulls the two tops together for 1.8 seconds.', { taper: 'also takes about 6% of their spin' }),
+  ghost: A('Phase out', 2, 9, 'For 1.6 seconds the other top passes straight through you. Walls and exits still count.', { dash: 'lasts 2.4 seconds', rubber: 'lasts 2.4 seconds' }),
   boost: A('Nitro winder', 3, 10, 'Gives you back 12% spin.', { bearing: 'gives back 20% instead' }),
 };
 export const synergy = (id, tip) => ABILITIES[id]?.syn[kin(tip)] || null;

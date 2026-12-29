@@ -29,6 +29,7 @@ const ABL = {
   anchor: o(0, -17, 5, Y) + l('M0-11V17M-9-6H9', W, 4.4) + l('M-18 5Q-16 18 0 19T18 5', W, 4.4) + p('M-24 6L-18-2-11 7z') + p('M24 6L18-2 11 7z'),
   antigrav: t('translate(0 -8)', TOP(B)) + l('M-18 12Q0 20 18 12', Y, 2.8) + l('M-10 21Q0 25 10 21', Y, 2.4) + l('M-21-2V-9M21-2V-9', W, 2.4),
   magnet: t('rotate(180) translate(0 -3)', p('M-18-15V3A18 18 0 0 0 18 3V-15H8V3A8 8 0 0 1-8 3V-15z', R) + p('M-18-15V-7H-8V-15z') + p('M18-15V-7H8V-15z')) + l('M-13 22v2M13 22v2M0 15v6', Y, 2.8),
+  ghost: `<g opacity=".45">${t('translate(-10 -2)', TOP(B))}</g><g opacity=".7">${t('translate(-2 -2)', TOP(B))}</g>` + t('translate(8 -2)', TOP()) + l('M-22 20H-12M-8 20H4M8 20H20', Y, 2.6),
   boost: p('M-9-9Q-9-14 0-14T9-9V15Q9 20 0 20T-9 15z', B) + p('M-5-20H5V-14H-5z', M) + p('M3-8L-6 5H-1L-3 16 7 2H1z', Y, 2) + l('M-19 14V4M-16 20V12M19 14V4M16 20V12', R, 2.6),
 };
 const CHA = {
