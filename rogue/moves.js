@@ -17,7 +17,6 @@ export const MOVE_LIST = {
   // skills sit on their own button and need time to come back (cd, in frames)
   bolt: { slot: 'skill', name: 'Spin bolt', rarity: 1, note: 'Fires a shot across the ring.', cd: 150, f: { s: 14, a: 2, r: 18, dmg: 8, pose: 'h' } },
   shock: { slot: 'skill', name: 'Ground pulse', rarity: 1, note: 'Hits anyone close, on both sides of you.', cd: 200, f: { s: 17, a: 4, r: 22, dmg: 11, reach: 10.5, pose: 'h' } },
-  grab: { slot: 'skill', name: 'Rim grab', rarity: 2, note: 'Short reach. Goes through guards.', cd: 210, f: { s: 11, a: 4, r: 24, dmg: 14, reach: 8, pose: 'l3' } },
   rush: { slot: 'skill', name: 'Slipstream', rarity: 2, note: 'Dashes in and strikes. Nothing can hit you during the dash.', cd: 220, f: { s: 8, a: 14, r: 18, dmg: 10, reach: 7.6, pose: 'l3' } },
   blink: { slot: 'skill', name: 'Backspin', rarity: 3, note: 'Puts you behind the rival, then strikes.', cd: 260, f: { s: 16, a: 4, r: 18, dmg: 12, reach: 8, pose: 'l3' } },
   // ground and grip: these are for where the two of you stand, more than for the damage
@@ -47,6 +46,7 @@ export const DEFAULT_MOVES = { light: 'jab', heavy: 'smash', skill: null, specia
 export const moveName = (id, av) => id === 'jab' && KITS[av] ? KITS[av].light[0] : id === 'smash' && KITS[av] ? KITS[av].heavy[0] : MOVE_LIST[id].name;
 export function moveTable(m = DEFAULT_MOVES, av) {
   const K = KITS[av], own = (s, d) => K && (m[s] || d) === d;
-  const t = {}, l = own('light', 'jab') ? K.light[1] : MOVE_LIST[m.light || 'jab'].f; l.forEach((q, i) => t['l' + (i + 1)] = { ...q, next: i < l.length - 1 ? 'l' + (i + 2) : undefined });
+  // everyone can grab. gb is the reach, hold the lift, toss the throw; the hands borrow poses they already know
+  const t = { gb: { s: 7, a: 5, r: 21, reach: 9, dmg: 13, pose: 'l3' }, hold: { s: 70, a: 1, r: 1, pose: 'h' }, toss: { s: 2, a: 5, r: 15, pose: 'h' } }, l = own('light', 'jab') ? K.light[1] : MOVE_LIST[m.light || 'jab'].f; l.forEach((q, i) => t['l' + (i + 1)] = { ...q, next: i < l.length - 1 ? 'l' + (i + 2) : undefined });
   t.h = own('heavy', 'smash') ? K.heavy[1] : MOVE_LIST[m.heavy || 'smash'].f; if (m.skill) t.sk = { ...MOVE_LIST[m.skill].f, id: m.skill, cd: MOVE_LIST[m.skill].cd }; return t;
 }

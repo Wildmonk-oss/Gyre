@@ -91,6 +91,7 @@ export class Brawl {
   way(i) { const F = this.force[i]; return Math.atan2(F[1], F[0]); }
   // how a rival moves: the brain says closer or further, this adds the footwork. want: the way it would like to send the other top
   steer(i, I, want, lvl, rnd = Math.random) {
+    if (this.f.p[i].st === 'hold') { if (want != null) { I.ix = Math.cos(want); I.iy = Math.sin(want); } if (rnd() < .05) I.t = 1; return I; } if (this.f.p[i].st === 'held') return I;
     const P = this.f.P, x = P[1 - i][0] - P[i][0], y = P[1 - i][1] - P[i][1], l = Math.hypot(x, y) || 1, u = [x / l, y / l], to = Math.sign(I.mv || 0) * this.f.p[i].dir; let side = 0; { const D = dodge(this.f, i, lvl), q = this.f.p[i], S = (this.see ||= [{}, {}])[i], now = this.f.t >> 4; if (D && !['hurt', 'stun', 'ko', 'crush', 'blocked'].includes(q.st)) { if (S.on !== now) { S.on = now; S.go = rnd() < .15 + .65 * lvl; } if (S.go) { if (!q.busy) { I.l = I.h = I.s = 0; I.g = 0; } if (D[2] < 7 && this.can(i, 'd') && rnd() < .04 + .16 * lvl) I.d = 1; I.mv = I.mv || 1; I.ix = D[0]; I.iy = D[1]; return I; } } }      // out of the way of what is coming, if they saw it in time
     if (want != null) { let w = want - Math.atan2(y, x); w -= Math.round(w / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(w) > .3) side = -Math.sign(w) * (.35 + .65 * lvl); }
     if (l < 13 && !I.g && !this.f.p[i].busy && side && rnd() < .012 + .03 * lvl && this.can(i, 'd')) { I.d = 1; I.l = I.h = 0; const f = l < 8 ? .75 : .3; I.ix = u[0] * f - u[1] * side; I.iy = u[1] * f + u[0] * side; return I; }

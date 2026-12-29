@@ -49,6 +49,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 | J | Light string. Beats heavy |
 | K | Heavy. Cracks guards. Hold to wind up |
 | L | Guard. Tap just before a hit to parry |
+| O | Grab, through a guard. Lean to choose where you throw them. Grab back to break one |
 | Space | Dash, cannot be hit |
 | U | Skill |
 | I | Special, when the bar is full |
