@@ -321,7 +321,7 @@ export class Sim {
     if (r.guides.length) { this.arena.floor(px, py, fl); if (pz - fl[0] < r.h + 0.003) { let bd = 0, bx = 0, by = 0, bnx = 0, bny = 0, bk = 0;       // low plain ridges: only the nearest one pushes
       for (const g of r.guides) { const ux = g[2] - g[0], uy = g[3] - g[1]; let t = ((px - g[0]) * ux + (py - g[1]) * uy) / (ux * ux + uy * uy); t = t < 0 ? 0 : t > 1 ? 1 : t; const cx = g[0] + ux * t, cy = g[1] + uy * t, nx = px - cx, ny = py - cy, l = Math.sqrt(nx * nx + ny * ny) + 1e-9, dp = d.gear + 0.001 - l; if (dp > bd && dp < 0.006) { bd = dp; bx = cx; by = cy; bnx = nx / l; bny = ny / l; bk = g[4]; } }
       if (bd > 0) this.solid(b, bx, by, pz, bnx, bny, 0, Math.min(bd, 0.003), 0.1, 0.4, 'g' + b.id + bk); } }
-    this.arena.rho(px, py, rh); const g0 = 1 / (rh[3] + 1e-12), ex = rh[1] * g0, ey = rh[2] * g0, dep = d.gear - (r.R - rh[0]) * g0; b.onRail *= 0.9995;
+    (r.rho || this.arena.rho)(px, py, rh); const g0 = 1 / (rh[3] + 1e-12), ex = rh[1] * g0, ey = rh[2] * g0, dep = d.gear - (r.R - rh[0]) * g0; b.onRail *= 0.9995;
     if (dep <= 0) { b.railArm = true; return; } if (dep > 0.003) b.railArm = false; if (!b.railArm) return;   // tip centre has jumped the rail
     this.arena.floor(px, py, fl); if (pz - fl[0] > r.h + 0.003) return;
     if (r.gap) { const a = dm.atan2(py, px); for (const g of r.gap) { let q = a - g[0]; q -= Math.floor(q / TAU) * TAU; if (q < g[1]) return; } }
@@ -331,7 +331,8 @@ export class Sim {
     // Teeth: gear and rail are two rows of 0.8 mm teeth every 2.4 mm. Where a tooth meets a gap they sink together, where tooth meets tooth they ride up.
     // The push comes from one stored-energy function of depth and phase, so meshing, skipping and being thrown off all follow from it.
     b.rph = (b.rph || 0) + vt / PITCH * this.dt; b.rph -= Math.floor(b.rph); const h2 = 0.5 * TOOTH, c0 = dm.cos(TAU * b.rph), ov = dep - h2 * (1 + c0); if (ov <= 0) return;
-    const sl = h2 * TAU / PITCH * dm.sin(TAU * b.rph), Fn = Math.min(400, Math.max(0, 6e4 * this.model.rail * ov + 25 * (vn + sl * vt))); let ft = -Fn * sl - 0.15 * Fn * vt / (Math.abs(vt) + 0.05);
+    let sl = h2 * TAU / PITCH * dm.sin(TAU * b.rph), mu = 0.15; if (r.smooth) { const a = dm.atan2(py, px); for (const g of r.smooth) { let q = a - g[0]; q -= Math.floor(q / TAU) * TAU; if (q < g[1]) { sl = 0; mu = 0.04; break; } } }      // a stretch without teeth: something to lean on
+    const Fn = Math.min(400, Math.max(0, 6e4 * this.model.rail * ov + 25 * (vn + sl * vt))); let ft = -Fn * sl - mu * Fn * vt / (Math.abs(vt) + 0.05);
     b.loss[3] -= this.dt * this.push(b, qx, qy, pz, -Fn * ex + ft * tx, -Fn * ey + ft * ty, 0); if (b.jt) jointPush(b, 1, qx, qy, pz, -Fn * ex + ft * tx, -Fn * ey + ft * ty, 0);
     { const q = Fn + Math.abs(ft); this.av[this.tops] += q; this.av[b.owner] += 0.4 * q; }
     if (Fn > 0.2) { b.onRail = 1; b.railT += this.dt; b.railP = Math.abs(ft * vt); b.rx = qx; b.ry = qy; b.rz = pz; }
@@ -660,7 +661,7 @@ export class Sim {
     return n;
   }
   nearWall() {
-    let n = false; if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) n = b.fine = true; }
+    let n = false; if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { (this.arena.rail.rho || this.arena.rho)(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) n = b.fine = true; }
     const w = this.arena.wall; if (!w) return n;
     for (const b of this.bodies) if (b.active) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (rh[0] + b.def.Rm * rh[3] * 1.1 > w.R) n = b.fine = true; }
     return n;
@@ -890,6 +891,14 @@ export function makeArena(cfg) {
   const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? gap.filter((_, i) => !i || cfg.railOpen).map((g, i) => { const m = 15 + 19 * (cfg.mouth ?? 1); if (!i) return [(-90 - m) * deg, 2 * m * deg];
     // a corner pocket: the rail stops short of it too, by a little more than its own width, without running into the main opening
     const c = (g[0] + g[1] / 2) / deg + 90, h = Math.max(4, Math.min(g[1] / deg / 2 + 4, Math.abs(c) - m - 1.5)); return [(c - 90 - h) * deg, 2 * h * deg]; }) : null, guides: [] } : null;
+  if (rail && cfg.smooth) rail.smooth = cfg.smooth.map(([a, w]) => [(a - w / 2) * deg, w * deg]);
+  // kicks: places where the rail leaves the outline and bends in toward the middle, a flat nose between two hollow flanks. [angle, half the nose, a flank, depth], degrees and a share of the radius
+  if (rail && cfg.kicks) {
+    const K = cfg.kicks.map(([a, n, w, d]) => [a * deg, n * deg, w * deg, d]);
+    const bend = (a, q) => { q[0] = 1; q[1] = 0; for (const [c, n, w, d] of K) { let u = a - c; u -= Math.round(u / TAU) * TAU; const m = Math.abs(u); if (m >= n + w) continue; if (m <= n) { q[0] = 1 - d; return; } const t = (n + w - m) / w, g = t * t * (1.6 - .6 * t); q[0] = 1 - d * g; q[1] = d * (3.2 * t - 1.8 * t * t) / w * (u > 0 ? 1 : -1); return; } };
+    const q = [1, 0], e = [0, 0, 0, 0]; rail.bend = a => { bend(a, q); return q[0]; }; rail.kicks = K;
+    rail.rho = (x, y, o) => { rho(x, y, e); const l = x * x + y * y + 1e-12; bend(dm.atan2(y, x), q); const f = q[0], g = e[0] * q[1] / (f * f * l); o[0] = e[0] / f; o[1] = e[1] / f + g * y; o[2] = e[2] / f - g * x; o[3] = Math.sqrt(o[1] * o[1] + o[2] * o[2]) + 1e-12; };
+  }
   // where the rail stops for the main exit, two low dividers run out from its ends to the exit posts, so the outer shelf isn't a racetrack
   if (rail && gap) rail.gap.forEach((g, i) => { for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[2 * i + k]; if (P) rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], 2 * i + k]); } });
   return {

@@ -2,24 +2,25 @@
 // Each fighter brings its own home ground: colours here, pictures in art.js.
 import { ARENA_PRESETS, makeArena } from '../physics.js';
 // railOpen: the rail stops short of the corner pockets as well as the main mouth, so a top that is knocked at one can get there
-const base = { ...ARENA_PRESETS.tourney, railOpen: true }, over = ARENA_PRESETS.overdrive;
-ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
+// kicks: where the rail bends in toward the middle (physics.js). A top riding the line runs into the hollow and is thrown across the ring. [angle, half the nose, a flank, depth]
+const KICK = [[62, 7, 24, .24]], base = { ...ARENA_PRESETS.tourney, railOpen: true, kicks: KICK, smooth: [[182, 46]] }, over = ARENA_PRESETS.overdrive;
+ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'The rail kicks in at one corner and throws you across. The bare stretch on the left is for resting on.' };
 ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
-ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };
+ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', kicks: [[90, 8, 26, .24]], smooth: [[200, 44], [-20, 44]], name: 'Dash Ring', note: 'Round railed bowl with one pocket, a kick at the top and a smooth stretch either side.' };
 // Each of these borrows a gimmick from a real X stadium, at our tops' size.
-ARENA_PRESETS.xinf = { ...over, shape: 'oval', floor: 'bowlwide', name: 'Infinity Loop', note: 'Two exits, two rails. A dash comes back round twice as soon.', pockets: 2, mouth: .7, railGaps: [[-90, 46], [90, 46]], dashGap: 1.5 };
-ARENA_PRESETS.xdrop = { ...base, name: 'Drop Tower', note: 'The rail throws a dashing top into the air, to come down on its rival.', mouth: .75, hop: .55 };
+ARENA_PRESETS.xinf = { ...over, shape: 'oval', floor: 'bowlwide', name: 'Infinity Loop', note: 'Two exits, two rails. A dash comes back round twice as soon.', pockets: 2, mouth: .7, railGaps: [[-90, 46], [90, 46]], dashGap: 1.5, kicks: [[0, 7, 22, .22], [180, 7, 22, .22]], smooth: [[48, 26], [-132, 26]] };
+ARENA_PRESETS.xdrop = { ...base, name: 'Drop Tower', note: 'The kick in the rail throws you into the air. Where you come down is anybody’s guess.', mouth: .75, hop: .55 };
 ARENA_PRESETS.xdouble = { ...base, name: 'Double Line', note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.', mouth: .75, pit: { R: .058, every: 9, open: 4, first: 4 } };
-ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9 };
+ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9, kicks: [[98, 7, 24, .24]], smooth: [[178, 34]] };
 // A round table with nothing beyond it. The wall is twelve panels, and every knock wears one thinner until it is gone.
 ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
 // The same stadiums with something built into them (arenafx.js). The plain ones stay in the draw beside them.
 const P = ARENA_PRESETS; Object.assign(P, {
-  xcharge: { ...P.xline, name: 'Live Rail', note: 'The rail charges as you play. Touch it once it is glowing and you are fired straight at your rival.', gim: 'charge' },
+  xcharge: { ...P.xline, name: 'Live Rail', note: 'The rail charges as you play. Touch it once it is glowing and you are fired clean across the ring.', gim: 'charge' },
   xpress: { ...P.xring, name: 'The Press', note: 'Every few seconds a ring of plates closes in, then lets go. Nothing gets out while it holds.', gim: 'press' },
   xturn: { ...P.xring, name: 'Turntable', note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.', gim: 'turn' },
-  xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and facing your rival.', gim: 'portal' },
-  xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to fire whoever is on it at the other top.', mouth: .75, gim: 'piston' },
+  xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and headed for the middle.', gim: 'portal' },
+  xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to throw whoever is on it over the middle.', mouth: .75, gim: 'piston' },
   xpop: { ...P.xline, name: 'Trap Line', note: 'There is no rail until somebody runs over the button. Then it springs up for seven seconds, and everything gets faster.', mouth: .8, dashGap: 1.5, gim: 'pop' },
   xorder: { ...P.xgates, name: 'Gate Run', note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.', gim: 'order', seq: [1, 0, 1, 0, 1, 1, 1, 0, 0] },
 });

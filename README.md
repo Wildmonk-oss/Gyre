@@ -41,7 +41,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 6. The result goes back into the physics as lost spin, knockback and lock clicks.
 7. Win parts (41 metals, 37 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques), fighting moves, launchers and abilities on the way.
 
-Every stadium has a toothed rail that flings fast tops into each other, and art drawn from the rival you are facing.
+Stadiums with pockets have a toothed rail that carries fast tops round and throws them across where it kicks in, and art drawn from the rival you are facing.
 
 | Spin phase | |
 | --- | --- |
