@@ -1,6 +1,6 @@
 // Rail stadiums: a toothed line round the floor that a fast top can ride and dash off, pockets at the front, a clear cover.
 // Each fighter brings its own home ground: colours here, pictures in art.js.
-import { ARENA_PRESETS } from '../physics.js';
+import { ARENA_PRESETS, makeArena } from '../physics.js';
 // railOpen: the rail stops short of the corner pockets as well as the main mouth, so a top that is knocked at one can get there
 const base = { ...ARENA_PRESETS.tourney, railOpen: true }, over = ARENA_PRESETS.overdrive;
 ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
@@ -57,3 +57,9 @@ export const THEMES = {
   vorhelm: T('The Black Bridge', '#3a4150', '#0b0c10', '#ff2a36', '#ff2a36', '#20242e', '#1a2030', '#c9d2e4'),
   hollowking: T('Hollow Throne', '#2b2730', '#0d0b10', '#d8b24a', '#d8b24a', '#3a0a26', '#22061c', '#f0cc66'),
 };
+
+// the ring seen from straight above, 100 across: its wall, and the ways out of it
+const DRAWN = {}; export function arenaShape(id) {
+  if (DRAWN[id]) return DRAWN[id]; const A = makeArena(id), o = [0, 0, 0, 0], at = (a, k = 1) => { A.rho(Math.cos(a), Math.sin(a), o); const r = 50 / o[0] * k; return `${(Math.cos(a) * r).toFixed(1)} ${(-Math.sin(a) * r).toFixed(1)}`; }, arc = (a, w, n) => Array.from({ length: n + 1 }, (_, i) => at(a + w * i / n)).join('L');
+  return DRAWN[id] = { out: `M${arc(0, Math.PI * 2, 96)}z`, gaps: (A.gap || []).map(([a, w]) => `<path d="M${arc(a, w, 10)}" fill="none" stroke="#ff3b5c" stroke-width="9"/>`).join('') };
+}
