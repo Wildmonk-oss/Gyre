@@ -417,7 +417,7 @@ export class Sim {
           if (dep > 0) this.solid(b, s[X] + dx / dd * R, s[X + 1] + dy / dd * R, s[X + 2] + ((d.zlo + d.zhi) / 2 - d.zc), -dx / dd, -dy / dd, 0, Math.min(dep, 0.003), 0.16, 0.42, 'p' + b.id + k + e);
         }
       }
-      if (open && rc > w.R - 0.03) this.kerb(b, nx, ny, off, w.lip);
+      if (open && rc > w.R - 0.03) this.kerb(b, nx, ny, off, this.lip ? w.lip - 0.0055 : w.lip);
     }
     if (ar.cfg.fade && this.panels && this.panels[panelAt(s[X], s[X + 1], this.panels.length)] <= 0) open = true;
     if (!open && rc < w.R + 0.01) {

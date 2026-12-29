@@ -241,7 +241,7 @@ export const bore = b => Math.max(4, Math.min(b.inner, b.R - b.depth - 1.5));
 export function build(spec) {
   const b = spec.blade, core = CORES[spec.core], tip = TIPS[spec.tip], metal = METALS[b.metal], rim = RIMS[b.rim];
   const R = contour(b, spec.spin), t = b.thick * MM, ri = bore(b) * MM;
-  const zR = (core.h + (tip.lift || 0)) * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
+  const zR = (core.h + (tip.lift || 0) + (spec.mods?.lift || 0)) * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
   // 22% windows and pockets. A mixed blade is an inner ring of one metal with the outer `split` mm in another.
   const fill = b.fill ?? 0.78, inM = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; let ring = sector(R, ri, t, (b.rho ?? (inM || metal).rho) * fill);
   if (inM) { const rs = Math.max(ri + 0.0008, (b.R - b.depth - b.split) * MM), o = sector(R, rs, t, (metal.rho - inM.rho) * fill); ring = { m: ring.m + o.m, Iz: ring.Iz + o.Iz, cx: ring.cx + o.cx, cy: ring.cy + o.cy, dI: ring.dI + o.dI, psi: ring.psi }; }

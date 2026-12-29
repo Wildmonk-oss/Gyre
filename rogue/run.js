@@ -17,12 +17,14 @@ export function upgrades(o) {
   for (const k of new Set(o.charms || [])) L.push('c:' + k); for (const k of o.techs || []) L.push('t:' + k); for (const k of o.items || []) L.push('i:' + k);
   for (const [s, k] of Object.entries(o.moves || {})) if (k && MOVE_LIST[k]?.rarity) L.push(`m:${k}:${s}:${MOVE_LIST[k].rarity}`); if (LAUNCHERS[o.launcher]) L.push(`l:${o.launcher}:${LAUNCHERS[o.launcher].style}:${LAUNCHERS[o.launcher].rarity}`); return L;
 }
+// Two-Stage Shaft: the height picked for this round. Left alone, an attack bit rides low and the rest ride high
+export const stageOf = o => o.stage || (BIT_TYPE[o.tip] === 'attack' ? 'low' : 'high');
 // ---- a build (part ids) becomes a top the engine understands ----
 export function assemble(o) {
   const B = BLADES[o.blade], rho = METALS[o.metal].rho, s = clone(B.s), left = s.left; delete s.left; delete s.only; const gm = o.gm || [];
   // in the game every metal's weight is pulled toward the middle, so a light one is not simply shoved out
   const blade = { ...s, metal: o.metal, thick: 6, rho: Math.round(6600 * (rho / 6600) ** .3) }; if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare'; if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
-  const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; } const X = kit(o, bladeNums(B.s)); mods.inertia = (mods.inertia || 1) * X.spin; mods.lock = (mods.lock || 1) * X.lock; if (X.mass) mods.ring = X.mass;
+  const t = o.trim || ['wings', 3, 3.6], mods = {}; for (const c of o.charms || []) { if (c === 'rimweight') mods.inertia = 1.08; if (c === 'threadlock') mods.lock = 1.3; if (c === 'graphite') mods.slick = .85; } const X = kit(o, bladeNums(B.s)); mods.inertia = (mods.inertia || 1) * X.spin; mods.lock = (mods.lock || 1) * X.lock; if (X.mass) mods.ring = X.mass; if (gm.includes('stage')) mods.lift = stageOf(o) === 'low' ? -1.6 : 1.6;
   const spec = { name: o.name, kind: '', blade, core: o.core, tip: o.tip, spin: left ? -1 : 1, colors: o.colors, trim: { style: t[0], n: t[1], h: t[2], reach: .86, sweep: .4, width: .86, layers: 2, finish: t[3] || 'satin' }, emblem: o.emblem ?? 0, serial: o.serial || 1, gm: [...gm], mods, rule: X.rule, total: X.total, assist: ASSISTS[o.assist] ? { ...ASSISTS[o.assist], id: o.assist } : null, look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', up: upgrades(o) } };
   // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
   const want = clamp(6 * (6600 / rho) ** .42, 3, 9.5); let best = null; for (const k of [1, .92, 1.08, .84, 1.16, .76, 1.26, .68]) { blade.thick = +clamp(want * k, 3, 10).toFixed(2); if (playable(spec, 2)) { best = blade.thick; break; } } blade.thick = best ?? +want.toFixed(2); spec.ok = best != null; return spec;
@@ -33,18 +35,18 @@ export function fighter(o, spec, extra = {}) {
   const A = AVATARS[o.avatar], q = statsOf(spec), t = traitOf(o), T = new Set(o.techs || []), C = new Set(o.charms || []), G = new Set(o.gm || []);
   let pow = A.st.pow * (.84 + .28 * q.bite + .16 * q.weight), spd = A.st.spd * (1.08 - .2 * q.weight + .12 * q.grip), hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14, grd = A.st.grd * (.8 + .45 * q.burst);
   if (t === 'dense') spd *= .96; if (t === 'light') spd *= 1.05; if (t === 'glass') { pow *= 1.16; hp -= 12; } { const c = CORES[o.core]?.nums || [11, 10, 7], a = ASSISTS[o.assist]?.nums; pow *= 1 + (c[0] - 11) * .006 + (a ? (a[0] - 10) * .005 : 0); hp += (c[1] - 10) * .9 + (a ? (a[1] - 5) * .5 : 0); } if (T.has('wind')) hp += 20; if (T.has('bulwark')) grd *= 1.4; hp += o.hpMod || 0;
-  return { avatar: o.avatar, name: A.name, pow: pow * (extra.pow || 1), spd, max: Math.round(hp * (extra.hp || 1)), grd, trait: t, tech: [...T], charm: [...C], gm: [...G], flip: o.flip || 'upper', moves: { ...DEFAULT_MOVES, ...o.moves } };
+  return { avatar: o.avatar, name: A.name, pow: pow * (extra.pow || 1), spd, max: Math.round(hp * (extra.hp || 1)), grd, trait: t, tech: [...T], charm: [...C], gm: [...G], flip: o.flip || 'upper', stage: stageOf(o), moves: { ...DEFAULT_MOVES, ...o.moves } };
 }
 // ---- map ----
 export function makeMap(act, r) {
   const rows = []; for (let y = 0; y < ROWS; y++) { const n = y === 0 ? 3 : y === ROWS - 1 ? 1 : 3 + (r() < .4 ? 1 : 0), row = []; for (let x = 0; x < n; x++) row.push({ y, x, u: (x + .5) / n + (n > 1 ? (r() - .5) * .1 : 0), type: 'fight', next: [], done: false }); rows.push(row); }
-  const bag = ['fight', 'fight', 'fight', 'elite', 'event', 'event', 'shop']; rows.forEach((row, y) => row.forEach(n => { n.type = y === 0 ? 'fight' : y === ROWS - 1 ? 'boss' : y === ROWS - 2 ? 'rest' : y === 1 ? (r() < .35 ? 'event' : 'fight') : bag[Math.floor(r() * bag.length)]; }));
-  { const mid = rows.slice(2, ROWS - 2).flat(); if (!mid.some(n => n.type === 'shop')) mid[Math.floor(r() * mid.length)].type = 'shop'; if (!mid.some(n => n.type === 'elite')) { const q = mid.filter(n => n.type !== 'shop'); q[Math.floor(r() * q.length)].type = 'elite'; } }
-  // the row before the boss always offers a workshop, and one brave alternative
-  { const L = rows[ROWS - 2]; L.forEach((n, i) => { if (i === 1) n.type = 'fight'; }); }
+  // the rows take turns: a battle, then an encounter, then a battle, all the way up to the boss. The last stop before the boss is where you patch yourself up
+  const battle = y => (ROWS - 1 - y) % 2 === 0, stops = ['event', 'event', 'event', 'shop', 'rest'];
+  rows.forEach((row, y) => row.forEach(n => { n.type = y === ROWS - 1 ? 'boss' : y === 0 ? 'fight' : battle(y) ? (r() < .28 ? 'elite' : 'fight') : y === ROWS - 2 ? 'rest' : stops[Math.floor(r() * stops.length)]; }));
+  { const one = (y, t, k = 0) => { const L = rows[y].filter(n => n.type !== 'shop' && n.type !== 'elite'); if (L.length && rows[y].filter(n => n.type === t).length <= k) L[Math.floor(r() * L.length)].type = t; }; one(1, 'event'); one(3, 'shop'); one(4, 'elite'); one(ROWS - 2, 'shop'); }
   for (let y = 0; y < ROWS - 1; y++) { const A = rows[y], Z = rows[y + 1]; let lo = 0; A.forEach((n, i) => { const c = Math.min(Z.length - 1, Math.max(lo, Math.round((i / Math.max(1, A.length - 1)) * (Z.length - 1)))); n.next.push(c); if (r() < .55 && c + 1 < Z.length) n.next.push(c + 1); lo = Math.max(...n.next); if (r() < .5) lo = Math.max(c, lo - 0); }); Z.forEach((_, j) => { if (!A.some(n => n.next.includes(j))) A.reduce((p, n) => Math.abs(n.u - Z[j].u) < Math.abs(p.u - Z[j].u) ? n : p).next.push(j); }); }
-  // two mini bosses side by side halfway up, never taking the shop or the tough rival's place
-  { const free = y => rows[y].filter(n => !['shop', 'elite'].includes(n.type)), L = free(3).length ? free(3) : free(2), ids = Object.keys(MINIS); for (let k = 0; k < 2 && L.length; k++) { const n = L.splice(Math.floor(r() * L.length), 1)[0]; n.type = 'mini'; n.mini = ids.splice(Math.floor(r() * ids.length), 1)[0]; } }
+  // two mini bosses in the second battle row, so there is always a way round them
+  { const free = y => rows[y].filter(n => n.type !== 'elite'), L = free(2).length > 1 ? free(2) : [...free(2), ...free(4)], ids = Object.keys(MINIS); for (let k = 0; k < 2 && L.length; k++) { const n = L.splice(Math.floor(r() * L.length), 1)[0]; n.type = 'mini'; n.mini = ids.splice(Math.floor(r() * ids.length), 1)[0]; } }
   for (const row of rows) for (const n of row) if (['fight', 'elite', 'mini'].includes(n.type)) n.arena = RAIL_ARENAS[act][Math.floor(r() * RAIL_ARENAS[act].length)]; rows[ROWS - 1][0].arena = BOSS_ARENAS[act]; return rows;
 }
 // each style's common launcher, handed out two to a starter so every run can try all three
@@ -61,6 +63,13 @@ export const BASIC = {
   defense: { name: 'Defence', line: 'Hard to move. Waits for you to miss.', blade: 'rampart', tip: 'needle', core: 'quad' },
   stamina: { name: 'Stamina', line: 'Outlasts everyone. Rewards patience.', blade: 'halo', tip: 'ball', core: 'penta' },
   balance: { name: 'Balance', line: 'No weakness, no specialty. Mix your attacks.', blade: 'lotus', tip: 'taper', core: 'quad' },
+};
+// Each avatar turns up with a decent top of its own: an uncommon blade, plain good metal, an assist blade, and a ratchet nobody else starts with
+export const STARTER = {
+  cinderhorn: { blade: 'twinhorn', metal: 'steel', core: 'tri', tip: 'flat', assist: 'slash' }, galewing: { blade: 'tempest', metal: 'aluminium', core: 'r1_70', tip: 'rush', assist: 'slash' }, stingshade: { blade: 'chainfang', metal: 'steel', core: 'r4_60', tip: 'lowflat', assist: 'slash' }, emberskink: { blade: 'scythe', metal: 'copper', core: 'r2_60', tip: 'zap', assist: 'slash' },
+  palisade: { blade: 'ironclad', metal: 'castiron', core: 'r7_60', tip: 'needle', assist: 'bumper' }, kabuto: { blade: 'mammoth', metal: 'blued', core: 'r4_55', tip: 'spike', assist: 'charge' },
+  tidecoil: { blade: 'leviathan', metal: 'verdigris', core: 'r8_70', tip: 'ball', assist: 'round' }, riverjaw: { blade: 'gearwheel', metal: 'brass', core: 'r0_60', tip: 'gearball', assist: 'round' },
+  duskmoth: { blade: 'moonsaw', metal: 'redbrass', core: 'r5_70', tip: 'point', assist: 'turn' }, longwei: { blade: 'comet', metal: 'damascus', core: 'penta', tip: 'taper', assist: 'turn' }, orchid: { blade: 'thorn', metal: 'steel', core: 'r6_80', tip: 'hightaper', assist: 'turn' },
 };
 const AVATAR_RARITY = 2;
 export const DRAFT = ['avatar', 'top', 'path', 'item', 'sealed'];
@@ -87,7 +96,7 @@ export class Run {
   }
   // three answer: each gets a plain top of the kind it is best at
   bind(ids) {
-    const d = this.d; if (ids.length !== TEAM) return false; const base = d.build; d.avatars = [...ids]; d.team = ids.map(id => { const S = STARTERS.find(s => s.avatar === id), k = FIRST_TOP[id] || 'attack', B = BASIC[k]; return { basic: k, worn: null, build: { ...clone(base), name: S.name, avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S), serial: d.seed % 99991 + 1 + STARTERS.indexOf(S), blade: B.blade, core: B.core, tip: B.tip } }; }); d.me = 0; d.build = d.team[0].build; d.worn = null; return true;
+    const d = this.d; if (ids.length !== TEAM) return false; const base = d.build; d.avatars = [...ids]; d.team = ids.map(id => { const S = STARTERS.find(s => s.avatar === id), k = FIRST_TOP[id] || 'attack', B = STARTER[id] || BASIC[k]; return { basic: k, worn: null, build: { ...clone(base), name: S.name, avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S), serial: d.seed % 99991 + 1 + STARTERS.indexOf(S), blade: B.blade, metal: B.metal || 'zinc', core: B.core, tip: B.tip, assist: B.assist || null, trim: [...S.trim] } }; }); d.me = 0; d.build = d.team[0].build; d.worn = null; return true;
   }
   sync() { const d = this.d, t = d.team[d.me]; t.build = d.build; t.worn = d.worn; }
   // take another of your three in hand
@@ -174,7 +183,7 @@ export class Run {
     const b = this.d.build, t = { ...b, gm: [...b.gm], moves: { ...b.moves }, items: [...b.items], charms: [...b.charms], techs: [...b.techs] }; if (q.k === 'avatar') { const S = STARTERS.find(s => s.avatar === q.id); Object.assign(t, { avatar: q.id, colors: S.colors, emblem: STARTERS.indexOf(S) }); } else if (q.k === 'gimmick') { if (t.gm.length < t.slots) t.gm.push(q.id); else t.gm[t.gm.length - 1] = q.id; } else if (q.k === 'charm') t.charms.push(q.id); else if (q.k === 'tech') t.techs.push(q.id); else if (q.k === 'move') t.moves[MOVE_LIST[q.id].slot] = q.id; else if (q.k === 'item') t.items = [q.id, ...t.items].slice(0, 2); else if (q.k !== 'launcher' && q.k !== 'path') t[q.k] = q.id;
     return { build: t, spec: assemble({ ...t, launcher: q.k === 'launcher' ? q.id : this.d.launcher }) };
   }
-  wear(id) { const d = this.d, b = d.build, S = STARTERS.find(s => s.avatar === id); if (!S || !d.avatars.includes(id)) return false; /* one already on another of your tops trades places */ const o = d.team?.find((t, i) => i !== d.me && t.build.avatar === id), Z = o && STARTERS.find(s => s.avatar === b.avatar); if (Z) { Object.assign(o.build, { avatar: b.avatar, colors: Z.colors, emblem: STARTERS.indexOf(Z) }); if (MOVE_LIST[o.build.moves.special]?.sp === b.avatar) o.build.moves.special = null; } Object.assign(b, { avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S) }); if (MOVE_LIST[b.moves.special]?.sp === id) b.moves.special = null; return true; }
+  wear(id) { const d = this.d, b = d.build, S = STARTERS.find(s => s.avatar === id); if (!S || !d.avatars.includes(id)) return false; /* one already on another of your tops trades places */ const o = d.team?.find((t, i) => i !== d.me && t.build.avatar === id), Z = o && STARTERS.find(s => s.avatar === b.avatar); if (Z) { Object.assign(o.build, { name: Z.name, avatar: b.avatar, colors: Z.colors, emblem: STARTERS.indexOf(Z) }); if (MOVE_LIST[o.build.moves.special]?.sp === b.avatar) o.build.moves.special = null; } Object.assign(b, { name: S.name, avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S) }); if (MOVE_LIST[b.moves.special]?.sp === id) b.moves.special = null; return true; }
   // ---- rewards ----
   draw(kinds, r, bias = 0) {
     const d = this.d, b = d.build, own = (k, id) => k === 'item' ? d.items.includes(id) : k === 'move' ? d.moves.includes(id) || MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : k === 'avatar' ? d.avatars.includes(id) : (k === 'gimmick' ? b.gm.includes(id) : k === 'charm' ? b.charms.includes(id) && id !== 'ripcord' : k === 'tech' ? b.techs.includes(id) : b[k] === id) || d.bag.some(q => q.k === k && q.id === id); let x = r() * 100 + bias; const R = x > 88 - d.act * 6 ? 3 : x > 52 - d.act * 8 ? 2 : 1;

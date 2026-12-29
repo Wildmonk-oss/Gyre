@@ -4,7 +4,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = 
 const X = 0, V = 3;
 export const SHOW = {
   charge: { name: 'Charged rail', warn: 'Rail charged', used: 'Overcharge' }, press: { name: 'Closing walls', warn: 'Walls closing' }, turn: { name: 'Turning floor', warn: 'Floor turning' },
-  portal: { name: 'Portals', warn: 'Portals open', used: 'Warp' }, piston: { name: 'Pistons', warn: '', used: 'Piston' }, order: { name: 'Gate pattern', warn: '' },
+  portal: { name: 'Portals', warn: 'Portals open', used: 'Warp' }, piston: { name: 'Pistons', warn: '', used: 'Piston' }, order: { name: 'Door rhythm', warn: '' },
 };
 export const CHARGE = 7; export const chargeAt = (t, last) => clamp((t - Math.max(1, last)) / CHARGE, 0, 1);
 // the wall of plates: how far in it stands, as a share of the ring; and how close the next move is

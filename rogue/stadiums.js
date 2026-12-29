@@ -16,18 +16,18 @@ ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades 
 // The same stadiums with something built into them (arenafx.js). The plain ones stay in the draw beside them.
 const P = ARENA_PRESETS; Object.assign(P, {
   xcharge: { ...P.xline, name: 'Live Rail', note: 'The rail charges as you play. Touch it once it is glowing and you are fired straight at your rival.', gim: 'charge' },
-  xpress: { ...P.xring, name: 'The Press', note: 'Every few seconds a ring of plates closes in, then lets go. The exits are shut while it holds.', gim: 'press' },
+  xpress: { ...P.xring, name: 'The Press', note: 'Every few seconds a ring of plates closes in, then lets go. Nothing gets out while it holds.', gim: 'press' },
   xturn: { ...P.xring, name: 'Turntable', note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.', gim: 'turn' },
   xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and facing your rival.', gim: 'portal' },
   xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to fire whoever is on it at the other top.', mouth: .75, gim: 'piston' },
-  xorder: { ...P.xgates, name: 'Gate Run', note: 'Only one exit is open at a time, and they always open in the same order.', gim: 'order', seq: [3, 1, 0, 2, 0, 1] },
+  xorder: { ...P.xgates, name: 'Gate Run', note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.', gim: 'order', seq: [1, 0, 1, 0, 1, 1, 1, 0, 0] },
 });
 export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
-// Every exit has a lip across its mouth that rises into a wall and sinks again, on a clock that stands still while time does. All are up at the start.
-// Then they take turns: the Xtreme lip goes down first, and each time it comes up the Over lips go down.
+// The Over pockets are always open, level with the floor. Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
+// seq: a rhythm of its own, in half beats, 1 for open.
 export const LIPS = { first: 5, swap: 2.6, move: .35 };
-export const lipAt = (k, t, seq) => { const u = t - LIPS.first,  n = Math.floor(u / LIPS.swap), up = i => i < 0 || (seq ? seq[i % seq.length] !== k : (i % 2 === 0) !== (k === 0)) ? 1 : 0; if (n < 0) return 1; const f = Math.min(1, (u - n * LIPS.swap) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
+export const lipAt = (k, t, seq) => { const u = t - LIPS.first,  W = seq ? LIPS.swap / 2 : LIPS.swap, n = Math.floor(u / W), up = i => i < 0 || (seq ? !seq[i % seq.length] : i % 2 === 1) ? 1 : 0; if (k > 0) return 0; if (n < 0) return 1; const f = Math.min(1, (u - n * W) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
 export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
 // Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
 export function finishOf(over, ar) {
