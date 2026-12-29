@@ -12,12 +12,22 @@ ARENA_PRESETS.xdouble = { ...base, name: 'Double Line', note: 'Every few seconds
 ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9 };
 // A round table with nothing beyond it. The wall is twelve panels, and every knock wears one thinner until it is gone.
 ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
+// The same stadiums with something built into them (arenafx.js). The plain ones stay in the draw beside them.
+const P = ARENA_PRESETS; Object.assign(P, {
+  xcharge: { ...P.xline, name: 'Live Rail', note: 'The rail charges as you play. Touch it once it is glowing and you are fired straight at your rival.', gim: 'charge' },
+  xpress: { ...P.xring, name: 'The Press', note: 'Every few seconds a ring of plates closes in, then lets go. The exits are shut while it holds.', gim: 'press' },
+  xturn: { ...P.xring, name: 'Turntable', note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.', gim: 'turn' },
+  xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and facing your rival.', gim: 'portal' },
+  xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to fire whoever is on it at the other top.', mouth: .75, gim: 'piston' },
+  xorder: { ...P.xgates, name: 'Gate Run', note: 'Only one exit is open at a time, and they always open in the same order.', gim: 'order', seq: [3, 1, 0, 2, 0, 1] },
+});
 export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xsumo', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates'], ['xdrop', 'xdouble', 'xsumo', 'xinf', 'xline']];
+export const RAIL_NEXT = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
 // Every exit has a lip across its mouth that rises into a wall and sinks again, on a clock that stands still while time does. All are up at the start.
 // Then they take turns: the Xtreme lip goes down first, and each time it comes up the Over lips go down.
 export const LIPS = { first: 5, swap: 2.6, move: .35 };
-export const lipAt = (k, t) => { const u = t - LIPS.first, n = Math.floor(u / LIPS.swap), up = i => i < 0 || (i % 2 === 0) !== (k === 0) ? 1 : 0; if (n < 0) return 1; const f = Math.min(1, (u - n * LIPS.swap) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
+export const lipAt = (k, t, seq) => { const u = t - LIPS.first,  n = Math.floor(u / LIPS.swap), up = i => i < 0 || (seq ? seq[i % seq.length] !== k : (i % 2 === 0) !== (k === 0)) ? 1 : 0; if (n < 0) return 1; const f = Math.min(1, (u - n * LIPS.swap) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
 export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
 // Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
 export function finishOf(over, ar) {

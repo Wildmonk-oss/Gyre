@@ -1,0 +1,45 @@
+// The glass over the ring. Drawn last of all, over the tops and the fighters, so they are truly under it. It ripples where it is struck,
+// keeps every crack for the whole match, and an Xtreme Finish goes straight through it.
+import * as THREE from 'three';
+const T = v => ({ value: v }), V4 = THREE.Vector4, TAU = Math.PI * 2, RIP = 6, CRK = 9, SH = 150;
+const NO = `float h1(float x){ return fract(sin(x*127.1)*43758.5453); } float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`;
+export class Dome {
+  constructor() {
+    this.scene = new THREE.Scene(); this.u = { t: T(0), tint: T(new THREE.Color('#dff1ff')), rim: T(new THREE.Color('#9fd8ff')), sun: T(new THREE.Vector3(-.45, -.55, .7).normalize()), rp: T(Array.from({ length: RIP }, () => new V4(0, 0, 1, 9))), rk: T(new Float32Array(RIP)), cr: T(Array.from({ length: CRK }, () => new V4(0, 0, 1, 0))), hole: T(new V4(0, 0, 1, 0)), fl: T(0), vis: T(1) };
+    this.m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'attribute vec3 dir; varying vec3 d,w,n; void main(){ d=dir; w=(modelMatrix*vec4(position,1.)).xyz; n=normalize(normal); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+      fragmentShader: `precision highp float; varying vec3 d,w,n; uniform float t,fl,vis; uniform vec3 tint,rim,sun; uniform vec4 rp[${RIP}],cr[${CRK}],hole; uniform float rk[${RIP}]; ${NO}
+      // a star of cracks round a point: spokes that wander, joined by broken rings
+      float crack(vec2 q,float R,float s){ float r=length(q); if(r>R) return 0.; float a=atan(q.y,q.x)/6.28318+.5, N=9.+floor(h1(s)*4.), c=floor(a*N), j=h1(c+s*7.), x=fract(a*N)-.5+(j-.5)*.5+sin(r*38.+j*20.)*.05; float len=R*(.45+.55*h1(c+s*3.)), px=.0035+.0025*(1.-r/R); float sp=smoothstep(px,px*.35,abs(x)*r*6.28318/N)*step(r,len); float k=floor(r/R*5.+h1(c+s)*.7), rr=(k+.5-h1(c+s)*.7+.35*(h1(k*9.+c)-.5))*R/5.; float cg=smoothstep(px,px*.35,abs(r-rr))*step(.45,h1(k*3.+c*5.+s))*step(r,len); return max(sp,cg)*smoothstep(R,R*.7,r)+smoothstep(.02,0.,r)*.6; }
+      vec2 tangent(vec3 c,vec3 p){ vec3 x=normalize(cross(abs(c.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.),c)), y=cross(c,x); return vec2(dot(p,x),dot(p,y))*(dot(p,c)>0.?1.:9.); }
+      void main(){ vec3 p=normalize(d), v=normalize(cameraPosition-w), N=n*(dot(n,v)<0.?-1.:1.); float back=dot(n,v)<0.?.45:1.; vec2 hq=tangent(hole.xyz,p); if(hole.w>0.){ float a=atan(hq.y,hq.x), e=hole.w*(.72+.5*h1(floor((a+3.2)*3.4)+3.)); if(length(hq)<e) discard; }
+        float wave=0.; for(int i=0;i<${RIP};i++){ float a=rp[i].w; if(a>1.2) continue; float D=distance(p,rp[i].xyz), g=(D-a*1.5)*9.; wave+=rk[i]*exp(-g*g)*exp(-a*2.6)*cos(g*3.); } N=normalize(N+cross(N,vec3(.3,.5,.8))*wave*.35);
+        float f=pow(1.-abs(dot(N,v)),4.); vec3 r=reflect(-v,N); vec3 sx=normalize(cross(sun,vec3(0.,0.,1.))), sy=cross(sx,sun); vec2 wq=vec2(dot(r,sx),dot(r,sy)); float win=step(0.,dot(r,sun))*smoothstep(.155,.135,abs(wq.x+wq.y*.25))*smoothstep(.10,.08,abs(wq.y))*step(.012,abs(wq.x+wq.y*.25))*(.55+.45*smoothstep(-.1,.1,wq.y)); float strip=smoothstep(.06,.0,abs(dot(r,normalize(vec3(.7,.25,.35)))-.62))*.35; float sheen=smoothstep(.55,1.,dot(r,sun))*.10;
+        vec3 c=mix(tint,rim,.35)*f*.5*back+vec3(1.)*(win*.26+strip*.16+sheen*.7)*back+rim*abs(wave)*1.25; float al=f*.14*back+win*.08;
+        float base=smoothstep(.10,.0,d.z); c+=rim*base*.35; float k=0.; for(int i=0;i<${CRK};i++) if(cr[i].w>0.) k=max(k,crack(tangent(cr[i].xyz,p),cr[i].w,float(i)*3.7+1.)); if(hole.w>0.) k=max(k,crack(hq,hole.w*2.1,31.)); c+=vec3(.95,1.,1.)*k*(.75+fl)*back; al+=k*.30*back; c+=rim*fl*.10; gl_FragColor=vec4(c,al)*vis; }` });
+    this.o = new THREE.Mesh(new THREE.BufferGeometry(), this.m); this.o.frustumCulled = false; this.scene.add(this.o); this.age = Array(RIP).fill(9); this.ri = 0;
+    const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-.6, -.4, 0, .7, -.3, 0, .1, .75, 0], 3)); tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    this.sm = new THREE.ShaderMaterial({ uniforms: { rim: this.u.rim, k: T(1) }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying float g; void main(){ vec4 q=instanceMatrix*vec4(position,1.); vec3 n=normalize((instanceMatrix*vec4(normal,0.)).xyz); g=abs(dot(n,normalize(cameraPosition-q.xyz))); gl_Position=projectionMatrix*viewMatrix*q; }', fragmentShader: 'varying float g; uniform vec3 rim; uniform float k; void main(){ gl_FragColor=vec4(mix(rim,vec3(1.6),pow(g,5.)),(.28+.6*pow(g,4.))*k); }' });
+    this.s = new THREE.InstancedMesh(tri, this.sm, SH); this.s.frustumCulled = false; this.s.visible = false; this.scene.add(this.s); this.P = Array.from({ length: SH }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), s: 1 })); this.sl = 0;
+  }
+  // over a ring: from the top of the wall, following its outline, high enough for whoever stands at the edge
+  fit(ar, pal, cracks) {
+    const base = (ar.wall ? ar.wall.top : ar.hR + .01) * 100 + .3, a0 = 72, r0 = 16, rad = Array.from({ length: a0 + 1 }, (_, i) => (ar.polar ? ar.polar(i / a0 * TAU, ar.R) : ar.R) * 100 + .9), H = Math.max(15.5, ar.R * 100 * .98), P = [], D = [], I = []; this.H = H; this.base = base; this.rad = rad;
+    for (let j = 0; j <= r0; j++) { const e = j / r0 * Math.PI / 2; for (let i = 0; i <= a0; i++) { const a = i / a0 * TAU, R = rad[i] * Math.cos(e); P.push(Math.cos(a) * R, Math.sin(a) * R, base + H * Math.sin(e)); D.push(Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)); if (i < a0 && j < r0) { const q = j * (a0 + 1) + i; I.push(q, q + 1, q + a0 + 1, q + 1, q + a0 + 2, q + a0 + 1); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('dir', new THREE.Float32BufferAttribute(D, 3)); g.setIndex(I); g.computeVertexNormals(); this.o.geometry.dispose(); this.o.geometry = g; this.u.rim.value.set(pal.line).lerp(new THREE.Color('#ffffff'), .35); this.u.hole.value.w = 0; this.s.visible = false; this.sl = 0; this.age.fill(9); this.u.fl.value = 0; this.cracks = cracks; this.show(); this.on = true;
+  }
+  show() { this.u.cr.value.forEach((v, i) => { const c = this.cracks?.[i]; c ? v.set(c[0], c[1], c[2], c[3]) : v.set(0, 0, 1, 0); }); }
+  // strike it, from inside, at a direction from the middle of the ring; k 0 to 1
+  hit(x, y, z, k) { const l = Math.hypot(x, y, z) || 1, i = this.ri = (this.ri + 1) % RIP; this.u.rp.value[i].set(x / l, y / l, z / l, 0); this.age[i] = 0; this.u.rk.value[i] = k; return [x / l, y / l, z / l]; }
+  // a crack that stays. A tenth one makes an old one longer instead
+  crack(x, y, z, k) { if (!this.cracks) return; const [a, b, c] = this.hit(x, y, z, .6 + k), R = .16 + .30 * k; if (this.cracks.length >= CRK) { const q = this.cracks[Math.random() * CRK | 0]; q[3] = Math.min(.8, q[3] + .09); } else this.cracks.push([a, b, c, R].map(v => +v.toFixed(3))); this.u.fl.value = 1; this.show(); }
+  smash(ang) {
+    const e = .30, x = Math.cos(ang) * Math.cos(e), y = Math.sin(ang) * Math.cos(e), z = Math.sin(e); this.hit(x, y, z, 1.6); this.u.hole.value.set(x, y, z, .5); this.u.fl.value = 1.6; const R = this.rad[Math.round(((ang % TAU + TAU) % TAU) / TAU * (this.rad.length - 1))], o = new THREE.Vector3(x * R, y * R, this.base + z * this.H);
+    for (const q of this.P) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 7; q.p.set(o.x - Math.sin(ang) * Math.cos(a) * r, o.y + Math.cos(ang) * Math.cos(a) * r, o.z + Math.sin(a) * r * .8); const f = 14 + Math.random() * 30; q.v.set(Math.cos(ang) * f + (Math.random() - .5) * 16, Math.sin(ang) * f + (Math.random() - .5) * 16, 4 + Math.random() * 18 + Math.sin(a) * 8); q.r.set(Math.random() * 6, Math.random() * 6, 0); q.w.set((Math.random() - .5) * 14, (Math.random() - .5) * 14, 0); q.s = .25 + Math.random() ** 2 * 1.5; } this.sl = 2.2; this.s.visible = true; this.sm.uniforms.k.value = 1;
+  }
+  step(dt) {
+    this.u.t.value += dt; this.u.fl.value *= Math.exp(-dt * 5); this.age.forEach((a, i) => { this.age[i] = a + dt; this.u.rp.value[i].w = this.age[i]; }); if (this.sl <= 0) return; this.sl -= dt; if (this.sl <= 0) { this.s.visible = false; return; } this.sm.uniforms.k.value = Math.min(1, this.sl * 1.6);
+    const M = this.M_ ||= new THREE.Matrix4(), Q = this.Q_ ||= new THREE.Quaternion(), S = this.S_ ||= new THREE.Vector3(); this.P.forEach((q, i) => { q.v.z -= 42 * dt; q.p.addScaledVector(q.v, dt); q.r.x += q.w.x * dt; q.r.y += q.w.y * dt; M.compose(q.p, Q.setFromEuler(q.r), S.setScalar(q.s)); this.s.setMatrixAt(i, M); }); this.s.instanceMatrix.needsUpdate = true;
+  }
+  draw(r, target, cam) { if (!this.on) return; const l = cam.layers.mask; cam.layers.set(0); r.setRenderTarget(target); r.render(this.scene, cam); cam.layers.mask = l; }
+}

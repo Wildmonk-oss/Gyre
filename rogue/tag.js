@@ -1,5 +1,6 @@
 // Fanfare. Every big moment is painted once, as one picture, and slammed in from the side it belongs to: yours on the left, the rival's on the right.
 // tag(): a gimmick's name sprayed on the air. fan(): the same lettering on a torn diagonal band, with the avatar cut into it.
+// They all land in the lower third of the picture, clear of the tops.
 // Nothing is drawn per frame. The browser only moves finished pictures, so a phone can keep up.
 // Shojumaru shouts; Rubik Marker Hatch is the scribbled one, for gimmicks and abilities
 const SHOUT = '"Shojumaru"', SCRAWL = '"Rubik Marker Hatch"', INK = '#0d0818', rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
@@ -49,7 +50,7 @@ const place = () => { const W = innerWidth, H = innerHeight, tall = W < H; retur
 export function tag(text, sub, a, b, big = true, side = 0) {
   if (performance.now() < until && (big ? 2 : 1) < rank) return; const { W, H, tall, dpr } = place(), S = Math.min(tall ? W * .15 : W * .075, H * .14) * (big ? 1 : .74), { P, size, w: tw } = setLines(text, S, W * (tall ? .5 : .27), SCRAWL), pad = size * .8, w = tw + pad * 2, h = size * (P.length * .98 + 1.7), [c, g] = sheet(w, h, dpr);
   g.globalAlpha = .9; splat(g, w * .34, h * .45, size * .7, a); splat(g, w * .7, h * .4, size * .55, b); g.globalAlpha = 1; P.forEach((p, i) => { const x = pad + (tw - p.w) / 2, y = size * (1.15 + i * .98); if (i === P.length - 1) drips(g, p, x, y, size, a, b, 5); burner(g, p, x, y, size, a, b, dpr, SCRAWL); });
-  show(c, w, h, { side, rank: big ? 2 : 1, ms: big ? 1200 : 850, x: tall ? 0 : W * .008, y: H * (tall ? .62 : .5), tilt: (side ? 1 : -1) * rnd(.05, .11) });
+  show(c, w, h, { side, rank: big ? 2 : 1, ms: big ? 1200 : 850, x: tall ? 0 : W * .008, y: H * (tall ? .7 : .76), tilt: (side ? 1 : -1) * rnd(.05, .11) });
 }
 // kind: 'hit' short and small, 'big' the usual, 'max' the one that stops the room
 const KIND = { hit: [.62, 760, 3], big: [.86, 1100, 4], max: [1.12, 1200, 5] };
@@ -63,5 +64,5 @@ export function fan(kind, { word, sub = '', a, b, side = 0, face = null, y = 0, 
     g.strokeStyle = '#fff'; g.lineWidth = size * .07; g.beginPath(); g.moveTo(x1 + sl, y0 - size * .16); g.lineTo(x1, y0 + bh + size * .05); g.stroke(); if (im.complete && im.naturalWidth) { const q = bh * 1.38; g.save(); g.beginPath(); g.rect(-4, 0, w, y0 + bh + size * .05); g.clip(); g.drawImage(im, x1 * .56 - q * .5, y0 + bh + size * .05 - q * .94, q, q); g.restore(); } }
   if (side) g.setTransform(dpr, 0, 0, dpr, 0, 0); const x = side ? sl * 1.05 + pad * .8 : edge + fw + pad + sl * .15; P.forEach((p, i) => { const lx = side ? x + (tw - p.w) * (i ? .85 : .3) : x + (tw - p.w) * (i ? .6 : 0) + (i ? 0 : sl * .1), y = y0 + size * (.9 + i * .94); if (i === P.length - 1) drips(g, p, lx, y, size, a, b, max ? 7 : 3); burner(g, p, lx, y, size, a, b, dpr); if (max && !i) crown(g, lx + p.L[0].x, y - size * 1.06, size * .24, '#ffd23c'); });
   if (sub) { const s = Math.max(14, size * .27), y = y0 + bh - s * .42; g.font = `italic 800 ${s}px "Kanit","Arial Black",sans-serif`; g.textAlign = side ? 'right' : 'left'; const sx = side ? x + tw : x; g.strokeStyle = INK; g.lineWidth = s * .34; g.strokeText(sub, sx, y); g.fillStyle = '#fff'; g.fillText(sub, sx, y); }
-  show(c, w, h, { side, rank: rk, ms: long || ms, x: 0, y: H * (y || (tall ? .63 : .5)), wipe: 1 });
+  show(c, w, h, { side, rank: rk, ms: long || ms, x: 0, y: H * (y || (tall ? .7 : .75)), wipe: 1 });
 }

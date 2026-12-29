@@ -6,6 +6,7 @@ import { N } from '../parts.js';
 import { coolOf, synergy } from './abilities.js';
 import { TIPS } from '../parts.js';
 import { kin, railOf } from './xparts.js';
+import { arenaStep } from './arenafx.js';
 const X = 0, V = 3, L = 6, A = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // scale the spin about the top's own axis
@@ -26,7 +27,7 @@ const SPIN = { first: 4.8, next: 1.4, keep: 0.7 };
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.met = 0; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
-    if (this.live && sim.arena.gap && sim.arena.wall) sim.lip = k => lipAt(k, sim.t); this.bumped = -9;
+    if (this.live && sim.arena.gap && sim.arena.wall) sim.lip = k => lipAt(k, sim.t, sim.arena.cfg.seq); this.bumped = -9;
     if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, at: 0 }))); this.ready = [0, 0]; this.think = 2.5;
     this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0, bit: TIPS[s.tip] || {}, rail: railOf(s.tip) })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
@@ -96,7 +97,7 @@ export class Gimmicks {
   after(s) {
     if (s.hitF > 0) this.contact = s.n;
     if ((s.n & 7) === 0 && s.n - this.contact > 12) for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = b.s; this.pre[i] = [b.spin, q[V], q[V + 1], q[V + 2]]; }
-    if ((s.n & 31) === 0) { this.slow(s, 32 / RATE); this.effects(s, 32 / RATE); this.rival(s); }
+    if ((s.n & 31) === 0) { this.slow(s, 32 / RATE); this.effects(s, 32 / RATE); arenaStep(this, s, 32 / RATE); this.rival(s); }
     for (; this.ei < s.events.length; this.ei++) { const e = s.events[this.ei]; if (e.type === 'hit') this.hit(s, e); else if (e.type === 'wall' && e.a < s.tops) { if (s.panels) this.wear(s, e); if (s.lip) this.bump(s, e); } }
   }
   // a knock on the fading wall: the panel it lands on thins out, a hard one shatters it
