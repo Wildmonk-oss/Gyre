@@ -24,7 +24,7 @@ export class Pads {
 }
 const seen = e => { const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight * 3) return null; const s = getComputedStyle(e); return s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0 ? null : r; };
 const root = () => document.querySelector('#sets:not([hidden])') || document.querySelector('.dialog') || document;
-export const spots = () => [...root().querySelectorAll('button:not(:disabled),a.btn,summary,input,select,g[role=button]')].filter(e => !e.closest('#pad') && !e.closest('#hud') && seen(e));
+export const spots = () => [...root().querySelectorAll('button:not(:disabled),a.btn,summary,input,select,g[role=button],.npc figcaption')].filter(e => !e.closest('#pad') && !e.closest('#hud') && seen(e));
 export const start = () => { const L = spots(); return L.find(e => e.matches('.go')) || L.find(e => e.matches('g[role=button]')) || L.find(e => !e.closest('#tools') && !e.closest('#bar')) || L[0]; };
 // move the highlight to the nearest thing that way
 export function step(d) {
