@@ -33,14 +33,16 @@ export const LIGHT = `
 const vec3 KEY=vec3(-.3466,-.5777,.7390);
 // the hall as a polished thing sees it: dark floor, a bright band at the horizon, a big lamp above and a strip light to the side
 vec3 hall(vec3 r,float ro){ float w=.04+ro*.55, h=r.z; vec3 c=mix(vec3(.10,.08,.17),vec3(.40,.42,.56),smoothstep(-w,.25+w,h)); c+=vec3(.62,.60,.70)*smoothstep(.05-w,.12+w*.4,h)*(1.-smoothstep(.30-w*.3,.42+w,h)); float a=dot(normalize(r.xy+vec2(1e-4)),vec2(.88,-.47)); c+=vec3(.85,.88,1.)*smoothstep(.90-w*.5,.95+w*.12,a)*smoothstep(-.35,.1,h)*(1.-ro*.75); c+=vec3(1.5,1.42,1.3)*smoothstep(.955-w*.65,.985+w*.02,dot(r,KEY))*(1.-ro*.7); return c; }
+// drawn, not lit: three flat tones with a hard edge between them, violet in the shade, a few strokes of the pen where one turns into the next, and a cold light from behind
 vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuzz){
- float d=dot(n,KEY), nv=clamp(dot(n,v),0.,1.), nv0=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, b=mix(smoothstep(-.10,.20,d),smoothstep(-.45,.65,d),max(fuzz,ro*.35));
- vec3 sh=base*mix(vec3(.24,.20,.36),vec3(.34,.32,.44),up)+base*rim*.45*max(-n.z,0.), c=mix(sh,base*(.80+.30*max(d,0.)),b);
- vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=2./max(ro*ro*ro*ro,.0006), hot=min(pow(nh,g)*(g+8.)*.012,2.6)*b, F=.04+.55*pow(max(0.,1.-nv),5.)*(1.-ro);
- vec3 E=hall(r,ro); c=mix(c+E*F*(1.-fuzz)+vec3(hot)*(1.-fuzz)*.55, base*E*(.75+.55*b)*1.25+(base*.6+.4)*hot*.9, met);
- if(coat>0.){ vec3 rc=reflect(-v,n0); c=c*(1.-.10*coat)+hall(rc,.06)*(.035+.60*pow(max(0.,1.-nv0),4.))*coat; }
- c+=base*fuzz*pow(max(0.,1.-nv0),2.5)*(.35+.5*up);
- float f=pow(max(0.,1.-nv0),2.8); c+=rim*smoothstep(.34,.72,f*(.5+.6*up))*.62; return c; }
+ float d=dot(n,KEY), w=max(fwidth(d)*.8,.006), nv=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, l=dot(base,vec3(.3,.6,.1));
+ vec3 sh=mix(base*vec3(.46,.33,.60),vec3(.060,.028,.13),.22), dp=mix(sh*vec3(.52,.44,.66),vec3(.035,.015,.085),.3), hi=min(base*1.22+.035,vec3(1.)), c=mix(sh,base,smoothstep(-w,w,d-.10));
+ c=mix(dp,c,smoothstep(-w,w,d+.52)); c=mix(c,hi,smoothstep(-w,w,d-.80)*(1.-fuzz*.6));
+ float e=(d+.10)/.20, q=abs(fract(dot(vP,vec3(1.9,1.3,2.6))*1.7)-.5)*2., a=max(fwidth(q),.02); if(e>0.&&e<1.) c=mix(c,sh,smoothstep(a,-a,q-(1.-e)*.55)*.9*step(.02,l));
+ vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=dot(n,hv), s=max(fwidth(nh),.002);
+ if(met>.3){ float b=smoothstep(-.03,.03,r.z-.18)-smoothstep(-.03,.03,r.z-.42), g=smoothstep(-.02,.02,r.z-.86); c=mix(c,min(base*1.5+.10,vec3(1.1)),b*.85*met); c=mix(c,vec3(1.)*(.35+.65*l)+base*.5,g*met); c=mix(c,dp,(1.-smoothstep(-.05,.02,r.z+.45))*.6*met); }
+ if(coat>.3||met>.3) c=mix(c,vec3(1.),smoothstep(-s,s,nh-.972)*.85);
+ float f=(1.-nv)*(.35+.65*smoothstep(-.2,.5,dot(n0,vec3(.80,.35,.45)))), o=max(fwidth(f),.01); c=mix(c,mix(rim*1.7,vec3(.20,.75,.80),.55),smoothstep(-o,o,f-.66)*.8); return c; }
 vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
 const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
 ${DETAIL} ${LIGHT}
@@ -50,7 +52,7 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=
   else if(K==2.){ float z=(abs(vL.z)-vD.y)/max(vD.z,.001), e=smoothstep(.05,.35,z)*(1.-smoothstep(.80,.99,z)); t.y=1.+.30*e; if(skin>4.5&&skin<5.5&&metal<.5){ float q=(vL.x*.8+abs(vL.y)*1.1)*9., f=1.-smoothstep(.2,.6,fwidth(q)); t.y-=(.16*smoothstep(.3,.5,abs(fract(q)-.5)))*f; t.x=abs(fract(q)-.5)*.02*f; } else { float s=n2(vL.xy*vec2(1.3,9.)); t.y+=(s-.5)*.12; if(skin>5.5&&skin<6.5) t.y-=.16*smoothstep(.55,.62,n2(vL.xy*2.6)); } }
   else if(K==3.){ float a=atan(vL.y,vL.x), g=max(vD.y,.2), N=max(5.,floor(6.2832*g*2.6)); vec2 q=vec2(a*g,vL.z); t=hide(metal>.5?0.:skin,q,N/(6.2832*g)); if(metal>.5){ float s=n2(vec2(q.x*2.5,q.y*26.)); t=vec3(0.,.92+.16*s,.8); } }
  }
- vec3 n=t.x!=0.?bump(n0,t.x):n0, c=lit(B*t.y,n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+ vec3 n=n0, c=lit(B*mix(1.,t.y,.55),n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 // A sculpted fighter (tools/blender): one skin over all the joints, painted by the same five colours, with the light that reaches each fold worked out beforehand.
 const VM = `#include <common>
 #include <skinning_pars_vertex>
@@ -76,9 +78,9 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=cla
   else if(K==3.){ t=vec3(0.,1.,.9); ro=.32; coat=.7; }
   else if(K==5.){ t=hd; ro=.55; fuzz=.2; }
   else { float s=n2(q*2.2), w=n2(q*9.), h=n2(q*24.); t=vec3((h*.004+w*.009)*near,.80+.20*s-.10*(1.-w)*near-.08*(1.-h)*near,.45); ro=.46+.16*s; coat=K==6.?.6:0.; } }
- vec3 n=t.x!=0.?bump(n0,t.x):n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
- vec3 c=mat(B*t.y*(1.+.30*max(ed,0.)),n0,n,v,ro,met,coat,fuzz);
- c*=mix(vec3(.26,.19,.32),vec3(1.),smoothstep(.0,.85,ao)); c*=1.-.55*smoothstep(.10,.65,-ed); c+=B*g;
+ vec3 n=n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
+ vec3 c=mat(B*mix(1.,t.y,.5),n0,n,v,ro,met,coat,fuzz);
+ { float a=max(fwidth(ao),.02); c*=mix(vec3(.50,.40,.68),vec3(1.),smoothstep(-a,a,ao-.34)); } c*=1.-.75*smoothstep(.30,.42,-ed); c+=B*g;
  c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
 export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
@@ -91,7 +93,7 @@ uniform float w; void main(){ vec3 P=position,N=normal;
  vec4 p=modelViewMatrix*vec4(P,1.); vec3 n=normalize(normalMatrix*N); p.xyz+=n*w*clamp(-p.z/34.,.5,1.6); gl_Position=projectionMatrix*p; }`;
 export class Kit {
   constructor(colors, metal, skin = 0) { this.skin = { value: skin }; this.eye = { value: new V3(0, -40, 8) }; this.flash = { value: 0 }; this.ghost = { value: 0 }; this.rim = { value: C(colors[2]).multiplyScalar(.55) }; const m = (c, o = {}) => new THREE.ShaderMaterial({ uniforms: { base: { value: C(c) }, rim: this.rim, metal: { value: o.metal || 0 }, glow: { value: o.glow || 0 }, flash: this.flash, eye: this.eye, ghost: this.ghost, skin: this.skin }, vertexShader: VS, fragmentShader: FS, side: o.two ? THREE.DoubleSide : THREE.FrontSide });
-    this.make = m; const dk = C(colors[1]), lum = dk.r * .3 + dk.g * .6 + dk.b * .1; if (lum < .02) dk.lerp(C('#5a6490'), .16); this.main = m(colors[0]); this.dark = m(dk); this.acc = m(colors[2]); this.steel = m(metal || '#b8bfca', { metal: 1 }); this.glow = m(colors[2], { glow: 2.6 }); this.main2 = m(colors[0], { two: 1 }); this.dark2 = m(dk, { two: 1 }); this.acc2 = m(colors[2], { two: 1 }); this.ink = new THREE.ShaderMaterial({ uniforms: { w: { value: .085 } }, vertexShader: OV, fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }', side: THREE.BackSide }); this.C = colors; }
+    this.make = m; const dk = C(colors[1]), lum = dk.r * .3 + dk.g * .6 + dk.b * .1; if (lum < .02) dk.lerp(C('#5a6490'), .16); this.main = m(colors[0]); this.dark = m(dk); this.acc = m(colors[2]); this.steel = m(metal || '#b8bfca', { metal: 1 }); this.glow = m(colors[2], { glow: 2.6 }); this.main2 = m(colors[0], { two: 1 }); this.dark2 = m(dk, { two: 1 }); this.acc2 = m(colors[2], { two: 1 }); this.ink = new THREE.ShaderMaterial({ uniforms: { w: { value: .1 } }, vertexShader: OV, fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }', side: THREE.BackSide }); this.C = colors; }
   get clay() { return this.clay_ ||= new THREE.ShaderMaterial({ uniforms: { cM: this.main.uniforms.base, cD: this.dark.uniforms.base, cA: this.acc.uniforms.base, cS: this.steel.uniforms.base, rim: this.rim, eye: this.eye, flash: this.flash, ghost: this.ghost, skin: this.skin }, vertexShader: VM, fragmentShader: FM }); }
 }
 // ---- shapes ----
