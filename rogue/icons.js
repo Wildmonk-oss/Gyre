@@ -2,16 +2,18 @@
 import { bitText, bladeText, change, coreText, launcherText, metalText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
-import { BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR } from './data.js';
+import { AVATARS, BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR } from './data.js';
 import { MOVE_LIST } from './moves.js';
 import { ABILITIES } from './abilities.js';
 import { LAUNCHERS } from './launch.js';
 import { BITS } from './brawl.js';
 import { glyph } from './glyphs.js';
+import { styleOf } from './styles.js';
 const hex = n => '#' + n.toString(16).padStart(6, '0'), wrap = (s, v = '-32 -32 64 64') => `<svg viewBox="${v}" aria-hidden="true">${s}</svg>`, ink = 'stroke="#17181c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
 // parts that exist as models are drawn from them (blueprint.js): art is that, once the game has set it up
 let art = null; export const setArt = f => art = f;
-export const icon = (k, id, flat) => !flat && art && ['blade', 'metal', 'core', 'tip', 'gimmick'].includes(k) ? art(k, id, draw(k, id)) : draw(k, id);
+export const face = id => new URL(`./faces/${id}.webp`, import.meta.url).href;
+export const icon = (k, id, flat) => k === 'avatar' ? `<img class="p3 face" alt="" src="${face(id)}">` : !flat && art && ['blade', 'metal', 'core', 'tip', 'gimmick'].includes(k) ? art(k, id, draw(k, id)) : draw(k, id);
 function draw(k, id) {
   if (k === 'sealed') return wrap(glyph.sealed()); if (k === 'move') return wrap(glyph.move(id, MOVE_LIST[id].slot)); if (glyph[k]) return wrap(glyph[k](id));
   if (k === 'blade') { const b = { ...BLADES[id].s, thick: 6 }, dir = b.left ? -1 : 1, R = contour(b, dir), P = plan(LOOKS[id].wings, R, dir), f = 29 / P.top, d = L => `M${L.map(([x, y]) => (x * f).toFixed(1) + ' ' + (-y * f).toFixed(1)).join('L')}z`, c = b.rim === 'rubber' ? '#3a3d46' : '#b8bfca', core = []; for (let i = 0; i < N; i += 4) { const a = i / N * 6.2832, r = P.base[i] * 100; core.push([r * Math.cos(a), r * Math.sin(a)]); } const W = Array.from({ length: LOOKS[id].wings.n }, (_, i) => d(P.line(P.W.p).map(q => P.put(...q, i)))).join('');
@@ -21,11 +23,12 @@ function draw(k, id) {
   if (k === 'core') { const n = CORES[id].sides; return wrap(`<path d="M${Array.from({ length: n }, (_, i) => [Math.sin(i / n * 6.283) * 25, -Math.cos(i / n * 6.283) * 25].map(v => v.toFixed(1)).join(' ')).join('L')}z" fill="#2f6fd0" ${ink}/><circle r="10" fill="#fbf7ec" ${ink}/>`); }
   return wrap(glyph.sealed());
 }
-const KIND = { item: 'Ability', move: 'Move', launcher: 'Launcher', blade: 'Blade', metal: 'Metal', gimmick: 'Gimmick', charm: 'Charm', tech: 'Technique', tip: 'Tip', core: 'Ratchet core' };
+const KIND = { avatar: 'Avatar', item: 'Ability', move: 'Move', launcher: 'Launcher', blade: 'Blade', metal: 'Metal', gimmick: 'Gimmick', charm: 'Charm', tech: 'Technique', tip: 'Tip', core: 'Ratchet core' };
 // build: what you are running now. With it, a part says how it would change your stats (d); a is what it does, b what it does for the fighter
 export function info(q, build = null) {
-  const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS }[k]?.[id], rarity = k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
+  const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS }[k]?.[id], rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
   const name = k === 'tip' ? TIPS[id].name + ' tip' : k === 'core' ? CORES[id].name : R.name; let a = R?.note || '', b = '';
+  if (k === 'avatar') { const S = styleOf(id); a = `<strong>${S.name}.</strong> ${S.plan} ${R.note}`; }
   if (k === 'item') a = `${R.note} ${R.uses === 1 ? 'Once' : R.uses === 2 ? 'Twice' : R.uses + ' times'} a round. ${Object.entries(R.syn).map(([t, v]) => `With the ${TIPS[t].name.toLowerCase()} tip: ${v}.`).join(' ')}`;
   if (k === 'tip') a = `${bitText(id)} ${Object.values(ABILITIES).filter(q => q.syn[id]).map(q => `${q.name}: ${q.syn[id]}.`).join(' ')}`.trim();
   if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
