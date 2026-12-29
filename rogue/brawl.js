@@ -11,13 +11,13 @@ export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defe
 export const EDGE = 1.15, BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 const B = (type, plan, good, bad, o) => ({ type, plan, good, bad, ...o });
 export const BITS = {
-  flat: B('attack', 'Rush', 'Heavies cost far less and store more force.', 'Your breath comes back slowly. Win early.', { heavy: .62, knock: 1.3, back: .82, dmg: 1.05 }),
+  flat: B('attack', 'Rush', 'Heavies cost far less and store more force.', 'Your breath comes back slowly. Win early.', { heavy: .58, knock: 1.4, back: .92, dmg: 1.14 }),
   rubber: B('attack', 'All in', 'Everything you land hits a third harder and stores much more force.', 'Every swing also burns your own spin.', { dmg: 1.33, knock: 1.5, burn: .006 }),
-  dash: B('attack', 'Rail rider', 'After a rail dash, your swings in the next freeze cost nothing and the first to land hits like a truck.', 'Without a rail it is only an ordinary bit.', { rail: 1, dmg: 1.06 }),
+  dash: B('attack', 'Rail rider', 'After a rail dash, your swings in the next freeze cost nothing and the first to land hits like a truck.', 'Without a rail it is only an ordinary bit.', { rail: 1, dmg: 1.12, knock: 1.1 }),
   needle: B('defense', 'Counter', 'Hard to launch. After a parry your next blow does double.', 'Blows you start yourself are weak.', { held: .6, dmg: .8, riposte: 2 }),
-  orb: B('defense', 'Wall', 'Blocking gives breath back instead of costing it, and heavies barely crack your guard.', 'You hit a little softer.', { guard: 9, wall: .4, dmg: .88, held: .82 }),
-  ball: B('stamina', 'Patience', 'Hold back and it builds: the next blow lands up to twice as hard.', 'Take a hit and you lose the build-up.', { wait: .34, back: 1.2, held: .95 }),
-  bearing: B('stamina', 'Long game', 'Your breath comes back much faster, and blows take more spin.', 'They store little force, so knockouts are rare.', { back: 1.55, dmg: .8, knock: .55, drain: 1.35 }),
+  orb: B('defense', 'Wall', 'Blocking gives breath back instead of costing it, and heavies barely crack your guard.', 'You hit a little softer.', { guard: 11, wall: .4, dmg: .95, held: .78 }),
+  ball: B('stamina', 'Patience', 'Hold back and it builds: the next blow lands up to twice as hard.', 'Take a hit and you lose the build-up.', { wait: .3, back: 1.12, held: 1 }),
+  bearing: B('stamina', 'Long game', 'Your breath comes back much faster, and blows take more spin.', 'They store little force, so knockouts are rare.', { back: 1.45, dmg: .78, knock: .55, drain: 1.25 }),
   taper: B('balance', 'Mix-up', 'Switch between lights and heavies and each one hits 25% harder and costs less.', 'Repeat a string and it costs more.', { mix: 1.25 }),
 };
 // how to beat each one, for the card before a round
