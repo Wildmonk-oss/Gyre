@@ -161,7 +161,7 @@ class Fighter:
         def aim(a, b): z = unit(b - a); x = unit(p - z * p.dot(z)); return np.array([x, np.cross(z, x), z]).T
         s.dU, s.dF = unit(s.el - S), unit(H - s.el); Mu, Mf = aim(S, s.el), aim(s.el, H); k = A(0, 0, 1) - s.dF * s.dF[2]; k = unit(k if k @ k >= .02 else A(-1, 0, 0)); Mh = np.array([s.dF, np.cross(k, s.dF), k]).T
         fr = lambda M, o: lambda P: np.atleast_2d(np.asarray(P, float)) @ M.T + o; s.up, s.fo, s.hand = fr(Mu, S), fr(Mf, s.el), fr(Mh, H); s.headf = lambda P: np.atleast_2d(np.asarray(P, float)) + s.hd
-        s.bones = ['chest', 'neck', 'head'] + [b + q for q in 'RL' for b in ('half', 'up', 'fo', 'hand')]; s.two = None
+        s.bones = ['chest', 'neck', 'head'] + ([] if 'armless' in rig else [b + q for q in 'RL' for b in ('half', 'up', 'fo', 'hand')]); s.two = None      # armless: a snake. sh and rest are then only where run gear for the shoulders goes
         if 'arms2' in rig: s.two = Fighter(name, dict(rig['arms2'], head=rig['head'])); s.bones += [b + q for q in 'RL' for b in ('half2', 'up2', 'fo2', 'hand2')]      # a second pair of arms: F.two.sh, F.two.up...; regions arm2L, joints hand2L
         if 'chain' in rig:
             K = rig['chain']; n = K['n']; t = unit(K['dir']); x = A(*K['up']); x = unit(x - t * x.dot(t)); y = np.cross(t, x); K['m'] = []
