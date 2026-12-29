@@ -49,7 +49,7 @@ export class Brawl {
   // Three pins hold a top together. Losing a slot of spin slips one, a perfect guard clicks one home. On the last pin a heavy that lands offers the Burst Strike: time it and the top comes apart.
   pins = [0, 0]; slip = [0, 0]; broke = -1; tried = [0, 0];
   pin(i, n) { if (n > 0 ? this.slip[i] > 0 || this.pins[i] >= 2 : this.slip[i] < 0) return; if (n > 0 && this.f.p[i].G?.has('fused') && (this.odd ||= [0, 0], this.odd[i] ^= 1)) return; this.slip[i] += n; this.pins[i] = Math.max(0, this.pins[i] + n); this.f.emit('pin', { i, n, left: 3 - this.pins[i] }); }
-  crack(q, o) { const f = this.f, i = q.i; if (!f.P) return; if (this.broke >= 0 || this.tried[i] || this.pins[o.i] < 2 || o.st === 'ko') return; this.tried[i] = 1; if (i === f.human) return f.ask('burst', { kind: 'time', key: 'h', beats: [46], win: 4.5, say: 'Burst Strike' }); f.emit('bside', { i }); if (f.rnd() < .2 + .42 * f.lvl) this.strike(i); }
+  crack(q, o) { const f = this.f, i = q.i; if (!f.P) return; if (this.broke >= 0 || this.tried[i] || this.pins[o.i] < 2 || o.st === 'ko') return; this.tried[i] = 1; if (i === f.human || f.both) return f.ask('burst', { kind: 'time', key: 'h', beats: [46], win: 4.5, say: 'Burst Strike' }, i); f.emit('bside', { i }); if (f.rnd() < .2 + .42 * f.lvl) this.strike(i); }
   // a launch this hard rattles a pin loose by itself
   jar(i, v) { if (v > 1.35 && !this.f.p[i].G?.has('fused') && this.slip[i] < 1) this.slip[i]++; }
   strike(i) { this.broke = 1 - i; this.f.emit('strike', { i }); }

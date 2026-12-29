@@ -46,7 +46,7 @@ export class Gimmicks {
   // knocked out, but not beaten: is there spin and an ability left to come back with?
   hangs(b, how) {
     const s = this.sim, i = b.id; if (!this.live || i > 1 || !b.alive || !b.active || this.saved[i] || s.over || this.g[i].split || (how !== 'Ring out' && how !== 'Fly out')) return false; const o = s.bodies[1 - i]; if (!o.alive || !o.active || Math.abs(b.spin) < BRINK.need * b.spin0) return false;
-    const a = this.ab[i].find(q => s.t >= q.at); if (!a || (i && s.rand() > .1 + .32 * (this.cfg.ai || 0))) return false;
+    const a = this.ab[i].find(q => s.t >= q.at); if (!a || (i && !this.cfg.versus && s.rand() > .1 + .32 * (this.cfg.ai || 0))) return false;
     b.ghost = true; b.downT = 0; this.brink = { i, id: a.id, how, t0: s.t, z: Math.max(.035, b.s[X + 2]) }; this.say(b, 'brink', { id: a.id }); return true;
   }
   rescue(i) {
@@ -56,7 +56,7 @@ export class Gimmicks {
   // hanging there, then thrown back in over the wall
   hang(s) {
     const B = this.brink, b = s.bodies[B.i], q = b.s; if (s.over || !b.alive || !b.active) { b.ghost = false; this.brink = null; return; }
-    if (!B.go) { if (B.i && s.t - B.t0 > BRINK.len * .6) { this.rescue(1); return; } if (s.t - B.t0 > BRINK.len) { b.ghost = false; this.brink = null; this.drop(b, B.how); return; } const k = Math.max(0, 1 - 40 / RATE * 32); q[V] *= .9; q[V + 1] *= .9; q[V + 2] = (B.z + .012 - q[X + 2]) * 9; return; }
+    if (!B.go) { if (B.i && !this.cfg.versus && s.t - B.t0 > BRINK.len * .6) { this.rescue(1); return; } if (s.t - B.t0 > BRINK.len) { b.ghost = false; this.brink = null; this.drop(b, B.how); return; } const k = Math.max(0, 1 - 40 / RATE * 32); q[V] *= .9; q[V + 1] *= .9; q[V + 2] = (B.z + .012 - q[X + 2]) * 9; return; }
     const u = clamp((s.t - B.t1) / BRINK.back, 0, 1), [x, y, z, X1, Y1] = B.go, T = BRINK.back * (1 - u); s.arena.floor(X1, Y1, B.f ||= [0, 0, 0, 0]); const z1 = B.f[0] + b.def.zc + .004, n = Math.min(1, u + 32 / RATE / BRINK.back), at = v => z + (z1 - z) * v + .30 * v * (1 - v), dt = 32 / RATE;
     if (T <= 32 / RATE) { b.ghost = false; this.brink = null; q[V] = q[V + 1] = 0; q[V + 2] = -.3; this.free = s.t + .5; this.met = s.t + .3; this.say(b, 'slam'); const o = s.bodies[1 - B.i], dx = o.s[X] - q[X], dy = o.s[X + 1] - q[X + 1], l = Math.hypot(dx, dy) + 1e-6; if (l < .1 && o.active) { o.s[V] += dx / l * .8; o.s[V + 1] += dy / l * .8; } return; }
     q[V] = (x + (X1 - x) * n - q[X]) / dt; q[V + 1] = (y + (Y1 - y) * n - q[X + 1]) / dt; q[V + 2] = (at(n) - q[X + 2]) / dt; upright(b, .4); calm(b, .7);
@@ -119,7 +119,7 @@ export class Gimmicks {
   }
   // the rival uses its own, more eagerly the better it is
   rival(s) {
-    if (this.brink || s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => s.t >= a.at); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
+    if (this.cfg.versus || this.brink || s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => s.t >= a.at); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
     const want = L.find(q => q.id === 'boost' ? k < 0.6 : q.id === 'anchor' || q.id === 'antigrav' ? b.s[A + 2] < 0.95 || k < 0.45 : q.id === 'ghost' ? d < .11 && Math.hypot(a.s[V], a.s[V + 1]) > .8 : q.id === 'jump' || q.id === 'tilt' ? d > 0.05 && d < 0.14 : d < 0.12);
     if (want && this.use(1, want.id)) this.think = s.t + 6 - 3 * (this.cfg.ai || 0);
   }

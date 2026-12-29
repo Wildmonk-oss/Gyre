@@ -13,9 +13,9 @@ ch.port1.onmessage = () => {
 // t: where the picture is. lead: how much later the ability may land, which is the head start the new version gets.
 function use(m) {
   const cur = [b.sim.t, save(b)], going = !b.done && !b.hold; let k = back.findIndex(q => q[0] >= m.t + m.lead); if (k < 0 && !going) k = back.findLastIndex(q => q[0] > m.t + 0.02);
-  if (k < 0 && !going) return postMessage({ id, used: m.ab, ok: false });
-  if (k >= 0) load(back[k][1]); const at = b.sim.t, ok = b.hook.use(0, m.ab); if (!ok) load(cur[1]); else if (k >= 0) back.length = k;
-  postMessage({ id, used: m.ab, ok, cut: ok ? at : null }); if (ok) more();
+  if (k < 0 && !going) return postMessage({ id, used: m.ab, ok: false, i: m.i || 0 });
+  if (k >= 0) load(back[k][1]); const at = b.sim.t, ok = b.hook.use(m.i || 0, m.ab); if (!ok) load(cur[1]); else if (k >= 0) back.length = k;
+  postMessage({ id, used: m.ab, ok, i: m.i || 0, cut: ok ? at : null }); if (ok) more();
 }
 function shove(m) {
   let k = back.findIndex(q => q[0] >= m.t + .006); if (k >= 0) { load(back[k][1]); back.length = k; } const at = b.sim.t; for (const q of m.list) b.hook.shove(q); postMessage({ id, cut: at, tag: m.tag }); more();
