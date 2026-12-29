@@ -3,7 +3,7 @@
 import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';
 import { N } from '../parts.js';
-import { ABILITIES, synergy } from './abilities.js';
+import { coolOf, synergy } from './abilities.js';
 import { TIPS } from '../parts.js';
 import { kin, railOf } from './xparts.js';
 const X = 0, V = 3, L = 6, A = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -27,7 +27,7 @@ export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.met = 0; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
     if (this.live && sim.arena.gap && sim.arena.wall) sim.lip = k => lipAt(k, sim.t); this.bumped = -9;
-    if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, left: ABILITIES[id].uses }))); this.ready = [0, 0]; this.think = 2.5;
+    if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, at: 0 }))); this.ready = [0, 0]; this.think = 2.5;
     this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0, bit: TIPS[s.tip] || {}, rail: railOf(s.tip) })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
     // no battle ends before the avatars have met once: a top that would drop early is caught and set back on its tip
@@ -42,10 +42,10 @@ export class Gimmicks {
   // fire an ability now. Returns false if it cannot be used.
   use(i, id) {
     const s = this.sim, b = s.bodies[i], o = s.bodies[i ? 0 : 1], a = this.ab[i]?.find(q => q.id === id);
-    if (!a || a.left < 1 || s.over || this.held || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
-    a.left--; this.ready[i] = s.t + 1.5; const tip = kin(this.cfg.specs[i].tip), syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
+    if (!a || s.t < a.at || s.over || this.held || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
+    a.at = s.t + coolOf(id, this.cfg.specs[i].tip); this.ready[i] = s.t + .7; const tip = kin(this.cfg.specs[i].tip), syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
     if (id === 'jump') { const t = 0.13, v = Math.min(1.3, l / t * 0.85); b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; b.s[V + 2] = 0.62; F.until = s.t + 1; }
-    if (id === 'tilt') { const v = syn && tip === 'flat' ? 1.75 : 1.2; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; upright(b, -0.6); F.until = s.t + 1.2; if (tip === 'dash' && !a.back) { a.back = true; a.left++; } }
+    if (id === 'tilt') { const v = syn && tip === 'flat' ? 1.75 : 1.2; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; upright(b, -0.6); F.until = s.t + 1.2; }
     if (id === 'slime') { F.x = b.s[X]; F.y = b.s[X + 1]; F.r = syn ? 0.05 : 0.036; F.until = s.t + (syn ? 9 : 6); }
     if (id === 'anchor') { F.until = s.t + 2.5; if (syn) { const k = Math.abs(b.spin) / b.spin0; if (k > 0.05) scaleSpin(b, Math.min(1.25, (k + 0.07) / k)); } }
     if (id === 'antigrav') { F.until = s.t + (syn ? 4 : 3); b.s[V + 2] = 0.22; F.spin = Math.abs(b.spin) * (syn ? 1.06 : 1); }
@@ -89,7 +89,7 @@ export class Gimmicks {
   }
   // the rival uses its own, more eagerly the better it is
   rival(s) {
-    if (s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => a.left > 0); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
+    if (s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => s.t >= a.at); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
     const want = L.find(q => q.id === 'boost' ? k < 0.6 : q.id === 'anchor' || q.id === 'antigrav' ? b.s[A + 2] < 0.95 || k < 0.45 : q.id === 'jump' || q.id === 'tilt' ? d > 0.05 && d < 0.14 : d < 0.12);
     if (want && this.use(1, want.id)) this.think = s.t + 6 - 3 * (this.cfg.ai || 0);
   }

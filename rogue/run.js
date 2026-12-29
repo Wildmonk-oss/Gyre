@@ -71,21 +71,21 @@ export class Run {
   }
   // a stripped-down top for this fighter, and the opening picks
   static begin(id, seed, top = 'attack') {
-    const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = []; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
+    const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
   }
   draftRoll() {
-    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR, assist: ASSISTS }, out = []; if (DRAFT[q.i] === 'avatar') { q.offer = [{ k: 'avatar', id: b.avatar }]; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; } if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
-    const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : false;
+    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR, assist: ASSISTS }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, 3); q.offer = L.map(id => ({ k: 'avatar', id })); this.call(L[0]); return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; } if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
+    const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'item' ? d.items.includes(id) : false;
     for (const k of kinds.slice(0, 3)) { const x = r() * 100, want = x < 10 ? 3 : x < 40 ? 2 : 1, all = Object.keys(T[k]).filter(i => !owned(k, i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; const id = pick(r, L); out.push({ k, id, rarity: T[k][id].rarity }); } q.offer = out;
   }
   // take number j
   draftPick(j) {
     const d = this.d, b = d.build, q = d.draft, c = q.offer[j]; if (!c) return true;
-    if (c.k === 'top') { const B = BASIC[c.id]; Object.assign(b, { blade: B.blade, core: B.core, tip: B.tip }); d.basic = c.id; } else if (c.k === 'avatar') { /* already standing on your top */ } else if (c.k === 'path') { d.path = c.id; d.launcher = PATH[c.id][2][0]; d.launchers = [d.launcher]; } else { this.take(c); if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
+    if (c.k === 'top') { const B = BASIC[c.id]; Object.assign(b, { blade: B.blade, core: B.core, tip: B.tip }); d.basic = c.id; } else if (c.k === 'avatar') this.call(c.id); else if (c.k === 'path') { d.path = c.id; d.launcher = PATH[c.id][2][0]; d.launchers = [d.launcher]; } else { this.take(c); if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
     if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics
-  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; d.avatars ||= [d.build.avatar]; d.build.items ||= d.items.slice(0, 2); d.bosses ||= ['marrow', 'vesper', 'hollow'].slice(0, d.act + 1); this.throne(); this.lair(); }
+  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; if (!d.items.length) { d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; } d.avatars ||= [d.build.avatar]; d.build.items ||= d.items.slice(0, 2); d.bosses ||= ['marrow', 'vesper', 'hollow'].slice(0, d.act + 1); this.throne(); this.lair(); }
   // who waits at the end of this act: anyone you have not had yet, and not the dragon once it has been beaten. Saves from before this keep the boss they were heading for.
   throne() { const d = this.d; if (d.act >= ACTS.length || d.bosses[d.act]) return; d.bosses[d.act] = pick(rng((d.seed * 6151 + d.act * 15485863 + 77) >>> 0), BOSSES.filter(b => !d.bosses.includes(b.id) && !(d.slain && b.id === 'zephyrax'))).id; }
   get boss() { return BOSSES.find(b => b.id === this.d.bosses[this.d.act]); }
@@ -119,7 +119,7 @@ export class Run {
     const ai = clamp(A.ai + .14 * q + (el ? .14 : 0) + (wyrm ? .06 : 0) + (boss ? .16 : 0), 0, 1), hp = .72 + .135 * act + .08 * q + (el ? .12 : 0) + (wyrm ? .05 : 0) + (boss ? .22 : 0), pow = .72 + .125 * act + .06 * q + (el ? .08 : 0) + (boss ? .1 : 0);
     { const cap = act + 1 + (el || boss ? 1 : 0), M = slot => Object.keys(MOVE_LIST).filter(k => MOVE_LIST[k].slot === slot && MOVE_LIST[k].rarity <= cap);
       o.moves = { ...DEFAULT_MOVES }; if (r() < .2 + .3 * act) o.moves.light = pick(r, M('light')); if (r() < .25 + .3 * act) o.moves.heavy = pick(r, M('heavy')); if (boss || el || act > 0) o.moves.skill = pick(r, M('skill')); if (boss && act === 2) o.moves = { light: 'drum', heavy: 'cleave', skill: 'blink', special: null }; if (M0 && node.mini === 'mimic') o.moves = { ...this.d.build.moves }; }
-    { const cap = act + 1 + (el || boss ? 1 : 0), L = Object.keys(ABILITIES).filter(k => ABILITIES[k].rarity <= cap); o.items = []; const n = boss ? 2 : el || act ? 1 + (r() < .4 ? 1 : 0) : node.y > 2 && r() < .4 ? 1 : 0; while (o.items.length < n) { const k = pick(r, L); if (!o.items.includes(k)) o.items.push(k); } }
+    { const cap = act + 1 + (el || boss ? 1 : 0), L = Object.keys(ABILITIES).filter(k => ABILITIES[k].rarity <= cap); o.items = []; const n = boss ? 2 : el || act ? 1 + (r() < .4 ? 1 : 0) : r() < (node.y > 2 ? .6 : .35) ? 1 : 0; while (o.items.length < n) { const k = pick(r, L); if (!o.items.includes(k)) o.items.push(k); } }
     return { build: o, ai, hp: hp * (M0?.hp || 1), pow: pow * (M0?.pow || 1), ...(M0 ? { trick: M0.trick, drop: M0.drop } : {}), rpm: A.rpm + (el ? .02 : 0) + (wyrm ? .05 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, RAIL_ARENAS[act]), theme: THEMES[o.avatar] ? o.avatar : 'cinderhorn', rival: o.rival, title: o.title, twist: M0 ? node.mini : o.twist || (type === 'elite' ? pick(r, STYLES) : null) };
   }
   battle(foe, pull) {
@@ -135,6 +135,12 @@ export class Run {
   }
   mend(w, k) { if (!w || k <= 0) return w; const q = clone(w); q.dR = q.dR.map(v => Math.round(v * (1 - k))); q.max *= 1 - k; if (k >= 1) return null; return q; }
   // ---- avatars ---- you start with one, collect more, and any you have can stand on your top. It brings its colours; the top stays as it is
+  call(id) { const S = STARTERS.find(s => s.avatar === id); if (!S) return; this.d.avatars = [id]; this.wear(id); this.d.build.name = S.name; }      // the first one of a run, which also names the top
+  // the build as it would be with this piece on it, for a look before you decide
+  tryOn(q) {
+    const b = this.d.build, t = { ...b, gm: [...b.gm], moves: { ...b.moves }, items: [...b.items], charms: [...b.charms], techs: [...b.techs] }; if (q.k === 'avatar') { const S = STARTERS.find(s => s.avatar === q.id); Object.assign(t, { avatar: q.id, colors: S.colors, emblem: STARTERS.indexOf(S) }); } else if (q.k === 'gimmick') { if (t.gm.length < t.slots) t.gm.push(q.id); else t.gm[t.gm.length - 1] = q.id; } else if (q.k === 'charm') t.charms.push(q.id); else if (q.k === 'tech') t.techs.push(q.id); else if (q.k === 'move') t.moves[MOVE_LIST[q.id].slot] = q.id; else if (q.k === 'item') t.items = [q.id, ...t.items].slice(0, 2); else if (q.k !== 'launcher' && q.k !== 'path') t[q.k] = q.id;
+    return { build: t, spec: assemble({ ...t, launcher: q.k === 'launcher' ? q.id : this.d.launcher }) };
+  }
   wear(id) { const d = this.d, b = d.build, S = STARTERS.find(s => s.avatar === id); if (!S || !d.avatars.includes(id)) return false; Object.assign(b, { avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S) }); if (MOVE_LIST[b.moves.special]?.sp === id) b.moves.special = null; return true; }
   // ---- rewards ----
   draw(kinds, r, bias = 0) {

@@ -30,7 +30,7 @@ export function info(q, build = null) {
   const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS }[k]?.[id], rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
   const name = k === 'tip' ? TIPS[id].name + ' bit' : k === 'core' ? CORES[id].name : R.name; let a = R?.note || '', b = '';
   if (k === 'avatar') { const S = styleOf(id); a = `<strong>${S.name}.</strong> ${S.plan} ${R.note}`; }
-  if (k === 'item') a = `${R.note} ${R.uses === 1 ? 'Once' : R.uses === 2 ? 'Twice' : R.uses + ' times'} a round. ${Object.entries(R.syn).map(([t, v]) => `With ${TIPS[t].name.toLowerCase()} type bits: ${v}.`).join(' ')}`;
+  if (k === 'item') a = `${R.note} Ready again after ${R.cd} s. ${Object.entries(R.syn).map(([t, v]) => `With ${TIPS[t].name.toLowerCase()} type bits: ${v}.`).join(' ')}`;
   if (k === 'tip') a = `${bitText(id)} ${Object.values(ABILITIES).filter(q => q.syn[TIPS[id].kin]).map(q => `${q.name}: ${q.syn[TIPS[id].kin]}.`).join(' ')}`.trim();
   if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
   if (k === 'launcher') a = launcherText(R); if (k === 'gimmick') { a = R.sim; b = R.clash; } if (k === 'blade') a = bladeText(id); if (k === 'core') a = coreText(id); if (k === 'assist') a = assistText(id);

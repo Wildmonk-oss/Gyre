@@ -57,11 +57,12 @@ async function compose(stop = () => false) {
 export { compose };
 export class Music {
   constructor(sound, on = true) { this.s = sound; this.on = on; this.want = ''; }
+  setVol(v) { this.vol = v; this.want = ''; }
   // where: 'menu' far off and muffled, 'prep' closer, 'fight' all of it. hot: the last seconds, or a last slot
   step(where, hot = false) {
     const c = this.s.ctx; if (!c || !this.s.on || !this.on) { if (this.g && this.live) { this.live = false; this.g.gain.setTargetAtTime(0, c.currentTime, .05); } return; }
     if (!this.src) { if (this.busy) return; this.busy = true; compose().then(b => { const s = this.src = c.createBufferSource(), f = this.f = c.createBiquadFilter(), g = this.g = c.createGain(), k = c.createDynamicsCompressor(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0; k.threshold.value = -8; k.ratio.value = 8; s.connect(f); f.connect(g); g.connect(k); k.connect(c.destination); s.start(); this.want = ''; }).catch(e => console.warn('music', e)); return; }
-    const key = where + hot; if (this.live && key === this.want) return; this.live = true; this.want = key; const [v, f] = { menu: [.13, 1100], prep: [.16, 3200], fight: [.27, 16000] }[where] || [.13, 1100], t = c.currentTime; this.g.gain.setTargetAtTime(v, t, .25); this.f.frequency.setTargetAtTime(f, t, .2); if (!this.dip) this.src.playbackRate.setTargetAtTime(hot ? 1.06 : 1, t, .2);
+    const key = where + hot; if (this.live && key === this.want) return; this.live = true; this.want = key; const [v, f] = { menu: [.13, 1100], prep: [.16, 3200], fight: [.27, 16000] }[where] || [.13, 1100], t = c.currentTime; this.g.gain.setTargetAtTime(v * (this.vol ?? 1), t, .25); this.f.frequency.setTargetAtTime(f, t, .2); if (!this.dip) this.src.playbackRate.setTargetAtTime(hot ? 1.06 : 1, t, .2);
   }
   // time stops: the record is grabbed, and let go again
   grab() { const c = this.s.ctx; if (!this.src || !this.live) return; const t = c.currentTime, r = this.src.playbackRate; r.cancelScheduledValues(t); r.setValueAtTime(1, t); r.linearRampToValueAtTime(.35, t + .16); r.linearRampToValueAtTime(1, t + .5); }
