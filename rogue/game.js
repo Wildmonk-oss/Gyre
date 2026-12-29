@@ -13,6 +13,7 @@ import { Board, PARTS } from './blueprint.js';
 import { styleOf, styleSay } from './styles.js';
 import { Music } from './music.js';
 import { Settings } from './settings.js';
+import { Kit as Gui, LOOKS_ } from './gui.js';
 import { fetchSculpt, SCULPT } from './avatar.js';
 import { PROLOGUE, ACT_STORY, ENDING, SAYS, LEGENDS } from './lore.js';
 const SCULPTED = { bull: 1, raptor: 1, knight: 1, serpent: 1, scorpion: 1, moth: 1, dragon: 1, hellbender: 1, salamander: 1, mantis: 1, beetle: 1, king: 1, warlord: 1, wyrm: 1 };
@@ -610,16 +611,18 @@ let ended = 0; function over(win) { if (win && !ended) { ended = 1; return story
 const setup = new Settings(store, {
   apply(k, v, all) {
     if (k === 'mute') { muted = v; if (v) sound.on = false; else if (navigator.userActivation?.hasBeenActive ?? true) sound.start(); } if (k === 'fx') { sound.setVol(v); sfx.setVol(v * 1.25); } if (k === 'music') { music.on = v > 0; music.setVol(v * 1.25); }
-    if (k === 'shake' && view) view.shakeK = v; if (k === 'pic' && v !== 'auto') stage.setQuality(v === 'low' ? 'low' : 'desk'); if (k === 'keys') document.body.classList.toggle('nokeys', !v);
+    if (k === 'shake' && view) view.shakeK = v; if (k === 'pic' && v !== 'auto') stage.setQuality(v === 'low' ? 'low' : 'desk'); if (k === 'look') { gui.set(v); lookB.textContent = v ? 'Look ' + v : 'Old look'; lookB.title = LOOKS_[v]?.name || 'How it was'; } if (k === 'keys') document.body.classList.toggle('nokeys', !v);
   },
   open(on) { const live = mode === 'battle' || mode === 'clash' || mode === 'load'; setup.busy = live; setup.canQuit = mode === 'menu' && !$('#title') && !!run; if (on) { down.clear(); if (bt) bt.stick = null; } },
   how: () => { if (!$('.dialog')) acts.how(); }, quit: () => title(),
 });
 acts.settings = () => setup.show(true);
+// trying out looks: the button beside the gear, or L
+const gui = new Gui(store), lookB = document.createElement('button'), nextLook = () => setup.set('look', (gui.n + 1) % LOOKS_.length); lookB.className = 'look'; lookB.onclick = nextLook; $('#tools').prepend(lookB); addEventListener('keydown', e => { if (e.code === 'KeyL' && mode === 'menu' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) nextLook(); });
 // ---------- loop ----------
 let last = performance.now(), fps = 60, qAt = last + 4000; function tick(now) {
   requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); fps += (1 / Math.max(dt, .001) - fps) * .04; if (now - qAt > 4000 && !document.hidden && setup.v.pic === 'auto') { qAt = now; const L = ['low', 'phone', 'mid', 'desk'], i = L.indexOf(stage.qn); if (mode === 'battle') { if (fps < 34 && i > 0) { stage.setQuality(L[i - 1]); fps = 60; } } else if (fps < 42 && now > 12000 && stage.eyeLv < 3 && (mode === 'menu' || mode === 'clash')) { if (tick.slow) { stage.eyeLv++; fps = 60; } tick.slow = !tick.slow; } else tick.slow = false; }
-  if (document.body.dataset.m !== mode) document.body.dataset.m = mode; if (setup.shown && setup.busy) return; const pace = setup.v.speed;
+  if (document.body.dataset.m !== mode) document.body.dataset.m = mode; gui.tint(run?.d.build.avatar || null); if (setup.shown && setup.busy) return; const pace = setup.v.speed;
   if ((mode === 'menu' || mode === 'prep') && !lg && board.queue.length && !(tick.n = (tick.n || 0) + 1 & 1)) board.work();
   music.step(mode === 'battle' || mode === 'clash' ? 'fight' : mode === 'prep' || mode === 'load' ? 'prep' : 'menu', !!(bt?.f && mode === 'battle' && !bt.endT && bt.brawl.left(0) < .34));
   try { if (mode === 'battle') battleTick(dt * pace); else if (mode === 'clash') clashTick(dt * pace); else if (mode === 'load') { if (!$('#veil').hidden && !$('#veil').className) view.frame(dt, null, { duo: 1 }); } else if (!boardTick(dt)) { board.show(false); arrTick(); view.frame(dt, null, { calm: 1, ...portrait, ...(portrait.solo ? seat : null), ...(portrait.safe?.call ? { safe: portrait.safe() } : null), turn: turned(dt) }); } } catch (x) { const k = String(x?.message), S = tick.said ||= new Set(); if (S.size < 20 && !S.has(k)) { S.add(k); console.error(x); } }   /* each kind of trouble once, not only the first */
