@@ -3,7 +3,7 @@ import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TE
 import { kit, bladeNums, TRICK_OF, XBITS } from './xparts.js';
 import { readout, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
-import { rng } from '../physics.js';
+import { rng, ARENA_PRESETS as ARENAS_ } from '../physics.js';
 import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
 import { STYLES } from './kits.js';
 import { ABILITIES } from './abilities.js';
@@ -46,7 +46,7 @@ export function makeMap(act, r) {
   { const one = (y, t, k = 0) => { const L = rows[y].filter(n => n.type !== 'shop' && n.type !== 'elite'); if (L.length && rows[y].filter(n => n.type === t).length <= k) L[Math.floor(r() * L.length)].type = t; }; one(1, 'event'); one(3, 'shop'); one(4, 'elite'); one(ROWS - 2, 'shop'); }
   for (let y = 0; y < ROWS - 1; y++) { const A = rows[y], Z = rows[y + 1]; let lo = 0; A.forEach((n, i) => { const c = Math.min(Z.length - 1, Math.max(lo, Math.round((i / Math.max(1, A.length - 1)) * (Z.length - 1)))); n.next.push(c); if (r() < .55 && c + 1 < Z.length) n.next.push(c + 1); lo = Math.max(...n.next); if (r() < .5) lo = Math.max(c, lo - 0); }); Z.forEach((_, j) => { if (!A.some(n => n.next.includes(j))) A.reduce((p, n) => Math.abs(n.u - Z[j].u) < Math.abs(p.u - Z[j].u) ? n : p).next.push(j); }); }
   // two mini bosses in the second battle row, so there is always a way round them
-  { const free = y => rows[y].filter(n => n.type !== 'elite'), L = free(2).length > 1 ? free(2) : [...free(2), ...free(4)], ids = Object.keys(MINIS); for (let k = 0; k < 2 && L.length; k++) { const n = L.splice(Math.floor(r() * L.length), 1)[0]; n.type = 'mini'; n.mini = ids.splice(Math.floor(r() * ids.length), 1)[0]; } }
+  { const free = y => rows[y].filter(n => n.type !== 'elite'), L = free(2).length > 1 ? free(2) : [...free(2), ...free(4)], ids = Object.keys(MINIS); if (L.length < 2) L.push(...[...rows[2], ...rows[4]].filter(n => n.type === 'elite').slice(1, 3)); for (let k = 0; k < 2 && L.length; k++) { const n = L.splice(Math.floor(r() * L.length), 1)[0]; n.type = 'mini'; n.mini = ids.splice(Math.floor(r() * ids.length), 1)[0]; } }
   for (const row of rows) for (const n of row) if (['fight', 'elite', 'mini'].includes(n.type)) { const L = REGION_ARENAS[act][n.y < SEAM ? 0 : 1]; n.arena = L[Math.floor(r() * L.length)]; } rows[ROWS - 1][0].arena = BOSS_ARENAS[act]; return rows;
 }
 // each style's common launcher, handed out two to a starter so every run can try all three
@@ -82,6 +82,21 @@ export const FIRST_TOP = { cinderhorn: 'attack', galewing: 'attack', palisade: '
 // who is still to play in a 3-on-3: after everyone has had a turn, everyone may play again
 export const freshOf = (used, n) => { const L = [...Array(n).keys()].filter(i => !used.includes(i)); return L.length ? L : [...Array(n).keys()]; };
 const BEAT = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
+// A save can be from an older build, or half written. Whatever no longer exists is swapped for something plain or left out; if the heart of it is gone, there is no run to go back to (null).
+export function mendSave(d) {
+  try {
+    if (!d || typeof d !== 'object' || !d.build || !AVATARS[d.build.avatar] || !Array.isArray(d.map) || !(d.act >= 0) || !(d.seed > 0)) return null;
+    const HAS = { blade: BLADES, metal: METALS, core: CORES, tip: TIPS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS }, ok = (k, id) => !!HAS[k]?.[id], real = q => q && ok(q.k, q.id), only = (k, L) => (Array.isArray(L) ? L : []).filter(id => ok(k, id));
+    const fix = b => { const P = BASIC[FIRST_TOP[b.avatar]] || BASIC.attack; for (const [k, v] of [['blade', P.blade], ['core', P.core], ['tip', P.tip], ['metal', 'zinc']]) if (!ok(k, b[k])) b[k] = v; if (b.assist && !ok('assist', b.assist)) b.assist = null; b.gm = only('gimmick', b.gm); b.charms = only('charm', b.charms); b.techs = only('tech', b.techs); b.items = only('item', b.items); b.moves = { ...DEFAULT_MOVES, ...(b.moves || {}) }; for (const k in b.moves) if (b.moves[k] && !ok('move', b.moves[k])) b.moves[k] = DEFAULT_MOVES[k] ?? null; b.slots ||= 1; const S = STARTERS.find(q => q.avatar === b.avatar); b.colors ||= S?.colors || STARTERS[0].colors; b.name ||= S?.name || AVATARS[b.avatar].name; if (!assemble(b).ok) Object.assign(b, { blade: P.blade, core: P.core, tip: P.tip, metal: 'zinc', assist: null, gm: [] }); };
+    fix(d.build); if (d.team) { d.team = Array.isArray(d.team) ? d.team.filter(t => t?.build && AVATARS[t.build.avatar]) : []; if (d.team.length !== TEAM || !d.team[d.me]) { delete d.team; delete d.me; } else d.team.forEach(t => fix(t.build)); }
+    d.bag = (d.bag || []).filter(real); if (d.items) d.items = only('item', d.items); if (d.moves) d.moves = only('move', d.moves); if (d.launchers) { d.launchers = only('launcher', d.launchers); if (!d.launchers.length) delete d.launchers; } if (d.launcher && !ok('launcher', d.launcher)) delete d.launcher; if (d.avatars) d.avatars = only('avatar', d.avatars); if (d.bosses) d.bosses = d.bosses.map(id => BOSSES.some(b => b.id === id) ? id : null);
+    if (d.map.length !== ROWS || !d.map.every(r => Array.isArray(r) && r.length && r.every(n => n && Array.isArray(n.next)))) { d.map = makeMap(Math.min(2, d.act), rng(d.seed + d.act * 997)); d.at = null; d.pend = null; }
+    const known = new Set([...REGION_ARENAS.flat(2), ...BOSS_ARENAS, ...RAIL_ARENAS]), odd = a => a && !ARENAS_[a] && !known.has(a); for (const r of d.map) for (const n of r) { if (odd(n.arena)) n.arena = n.type === 'boss' ? BOSS_ARENAS[d.act] : REGION_ARENAS[d.act][n.y < SEAM ? 0 : 1][0]; if (n.mini && !MINIS[n.mini]) { n.mini = null; n.type = 'fight'; } }
+    if (d.at && !d.map[d.at[0]]?.[d.at[1]]) d.at = null; for (const k of ['stock', 'offer']) if (d[k]) d[k] = Array.isArray(d[k]) ? d[k].filter(q => q && (real(q) || q.k === 'pack' || q.k === 'life')) : null;
+    if (d.foe) { const L = [d.foe, ...(d.foe.team || [])]; if (!L.every(q => q?.build && AVATARS[q.build.avatar] && ok('blade', q.build.blade) && ok('tip', q.build.tip) && ok('core', q.build.core) && ok('metal', q.build.metal)) || odd(d.foe.arena)) { d.foe = null; if (['prep', 'reward'].includes(d.pend?.k)) d.pend = null; } } else if (['prep', 'reward'].includes(d.pend?.k)) d.pend = null;
+    if (d.pend?.k === 'reward' && !d.offer?.length) d.pend = null; if (d.pend?.k === 'shop' && !d.stock) d.pend = null; for (const [k, v] of [['lives', 3], ['scrap', 0], ['wins', 0], ['losses', 0], ['clashes', 0], ['best', 0], ['time', 0]]) if (!Number.isFinite(d[k])) d[k] = v; return d;
+  } catch (e) { return null; }
+}
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,

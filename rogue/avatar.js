@@ -36,11 +36,11 @@ vec3 hall(vec3 r,float ro){ float w=.04+ro*.55, h=r.z; vec3 c=mix(vec3(.10,.08,.
 vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuzz){
  float d=dot(n,KEY), nv=clamp(dot(n,v),0.,1.), nv0=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, b=mix(smoothstep(-.10,.20,d),smoothstep(-.45,.65,d),max(fuzz,ro*.35));
  vec3 sh=base*mix(vec3(.24,.20,.36),vec3(.34,.32,.44),up)+base*rim*.45*max(-n.z,0.), c=mix(sh,base*(.80+.30*max(d,0.)),b);
- vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=2./max(ro*ro*ro*ro,.0006), hot=min(pow(nh,g)*(g+8.)*.012,2.6)*b, F=.04+.55*pow(1.-nv,5.)*(1.-ro);
+ vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=2./max(ro*ro*ro*ro,.0006), hot=min(pow(nh,g)*(g+8.)*.012,2.6)*b, F=.04+.55*pow(max(0.,1.-nv),5.)*(1.-ro);
  vec3 E=hall(r,ro); c=mix(c+E*F*(1.-fuzz)+vec3(hot)*(1.-fuzz)*.55, base*E*(.75+.55*b)*1.25+(base*.6+.4)*hot*.9, met);
- if(coat>0.){ vec3 rc=reflect(-v,n0); c=c*(1.-.10*coat)+hall(rc,.06)*(.035+.60*pow(1.-nv0,4.))*coat; }
- c+=base*fuzz*pow(1.-nv0,2.5)*(.35+.5*up);
- float f=pow(1.-nv0,2.8); c+=rim*smoothstep(.34,.72,f*(.5+.6*up))*.62; return c; }
+ if(coat>0.){ vec3 rc=reflect(-v,n0); c=c*(1.-.10*coat)+hall(rc,.06)*(.035+.60*pow(max(0.,1.-nv0),4.))*coat; }
+ c+=base*fuzz*pow(max(0.,1.-nv0),2.5)*(.35+.5*up);
+ float f=pow(max(0.,1.-nv0),2.8); c+=rim*smoothstep(.34,.72,f*(.5+.6*up))*.62; return c; }
 vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
 const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
 ${DETAIL} ${LIGHT}

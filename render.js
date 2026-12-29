@@ -89,7 +89,7 @@ function surface(m, kind, age, seed = 0, gain = 1, rim = null) {
           float top=max(gem.r,max(gem.g,gem.b)); vec3 hue=gem/max(top,.02), deep=gem*mix(hue,hue*hue,.4)*.62, clear=gem*mix(hue,vec3(1.),.35);
           vec3 inside=deep*(.12+.75*id+.45*rim)+clear*lit*on*uGem+mix(gem,vec3(1.),.35)*smoothstep(2.,5.5,lm)*id*id*.6;
           float e=0.; if(vGB.x>0.){ vec3 g=vGE/max(fwidth(vGE),vec3(1e-4)); e=(1.-smoothstep(.2,1.3,min(g.x,min(g.y,g.z))))*(1.-smoothstep(.05,.22,px)); }
-          totalEmissiveRadiance+=(inside*(.55+.45*nv)+gem*.22*pow(1.-nv,2.))*uMilk+mix(gem,vec3(1.),.22)*e*.07; }
+          totalEmissiveRadiance+=(inside*(.55+.45*nv)+gem*.22*pow(max(0.,1.-nv),2.))*uMilk+mix(gem,vec3(1.),.22)*e*.07; }
       #include <emissivemap_fragment>`);
     }
     if (k === 12) { sh.uniforms.uGem = { value: m.userData.gem ?? .5 }; sh.uniforms.uMilk = { value: m.userData.milk ?? .3 }; }
@@ -270,7 +270,7 @@ export class Stage {
     const nd = `precision highp float; varying vec2 vUv; uniform sampler2D t; uniform sampler2D t2; uniform sampler2D t3; uniform vec2 px; uniform float k;`;
     this.m = {
       add: fsm({ t: T(null), k: T(1) }, nd + `void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(min(c.rgb,vec3(60.))*k,c.a*k); }`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, transparent: true }),
-      mix: fsm({ t: T(null), t2: T(null) }, nd + `void main(){ vec4 a=texture2D(t,vUv), b=texture2D(t2,vUv); float c=clamp(b.a,0.,1.); gl_FragColor=vec4(a.rgb*(1.-c)+b.rgb, c); }`),
+      mix: fsm({ t: T(null), t2: T(null) }, nd + `void main(){ vec4 a=texture2D(t,vUv), b=texture2D(t2,vUv); if(isnan(a.r+a.g+a.b)) a=vec4(0.); if(isnan(b.r+b.g+b.b+b.a)) b=vec4(0.); float c=clamp(b.a,0.,1.); gl_FragColor=vec4(a.rgb*(1.-c)+b.rgb, c); }`),
       dof: fsm({ t: T(null), t2: T(null), t3: T(null), px: T(new THREE.Vector2()), foc: T(50), ap: T(1), nf: T(new THREE.Vector2()), k: T(0) }, nd + `uniform float foc,ap; uniform vec2 nf;
         float z(vec2 u){ float d=texture2D(t2,u).x*2.-1.; return 2.*nf.x*nf.y/(nf.y+nf.x-d*(nf.y-nf.x)); }
         float coc(vec2 u){ float c=clamp(ap*abs(1./foc-1./z(u))*foc,0.,1.); return c*(1.-texture2D(t3,u).a); }
@@ -569,7 +569,7 @@ function floorShader(sh) {
       roughnessFactor=clamp(roughnessFactor+(gr.b-.5)*.3-clamp(tr.a,0.,1.)*.22*uWear,.1,1.); if(uCz>0.) roughnessFactor=uCw==1?.10+.25*vn(vW.xy*2.+uCt):.22;`)
     .replace('#include <opaque_fragment>', `
       // analytic occlusion and blurred reflection of each spinning disc: a top at speed is a surface of revolution, so both have closed forms
-      vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Vw=normalize(cameraPosition-vW), Rw=reflect(-Vw,Nw); float fr=.04+.96*pow(1.-max(dot(Nw,Vw),0.),5.);
+      vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Vw=normalize(cameraPosition-vW), Rw=reflect(-Vw,Nw); float fr=.04+.96*pow(max(0.,1.-max(dot(Nw,Vw),0.)),5.);
       for(int i=0;i<${MAXT};i++){ if(i>=uN) break; vec3 dv=uP[i].xyz-vW; float a=uP[i].w, h2=max(dv.z,.05); float d2=dot(dv.xy,dv.xy); float occ=a*a/(a*a+h2*h2*1.2+max(0.,d2-a*a*.55)*2.2); outgoingLight*=1.-.80*occ*occ;
         float dn=dot(Rw,uAx[i]); if(abs(dn)>.02){ float t=dot(dv,uAx[i])/dn; if(t>0.){ vec3 q=vW+Rw*t-uP[i].xyz; float rho=length(q), bl=.12+t*.10; float cv=1.-smoothstep(a-bl,a+bl*.5,rho); float rim=smoothstep(a*.55,a*.98,rho); vec3 cc=mix(uC[i]*.22,vec3(.55),rim); outgoingLight=mix(outgoingLight,cc,cv*fr*1.5*(1.-.5*float(uN>4))); } } }
       // crazy mode: the floor is dark glass that carries the shock of every hit as light
