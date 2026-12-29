@@ -88,7 +88,13 @@ export function drawBase(core, c, d) {
     add([[r0, 0], [w(.4), .12], [w(.72), .5, .16], [w(.9), .78, .22], [w(1), .98, .22], [w(.9), 1.04]], hot(), a => box(a * 12 / TAU, .3, .06), 360); add([[r0, .1], [w(.72), .62], [w(.72), 1.0]], main);
   } else {                                                     // high: a tall stack of rings, like a spring
     const P = [[r0, 0]]; for (let i = 0; i < 4; i++) { const k = i / 4; P.push([w(.1 + k * .9), k + .05], [w(.24 + k * .92), k + .17], [w(.16 + k * .9), k + .21]); } add(P.map(([r, k]) => [Math.min(r, rb), k]), main); add([[w(.1), .44], [w(.52), .47], [w(.52), .5], [w(.1), .53]], acc());
-  } return g;
+  }
+  // heft: a real ratchet is a solid lump. A thick deck closes the top, with a bore through it and three lugs that lock into the blade
+  const R1 = rb * .99, R2 = rb * .52; add([[R1, .8], [R1 * 1.015, .9], [R1 * 1.015, 1.1], [R1 * .95, 1.18], [R2 * 1.16, 1.18], [R2, 1.1], [R2, .35], [r0 * .7, .1]], core === 'metal' && c.metal ? c.metal : main); add([[R2 * 1.5, 1.185], [R2 * 1.42, 1.25], [R2 * 1.2, 1.25], [R2 * 1.12, 1.18]], acc());
+  const lug = new THREE.BoxGeometry(rb * .2, rb * .34, h * .22); many(lug, 3, acc(), (i, a) => { M.position.set(Math.cos(a) * rb * .8, Math.sin(a) * rb * .8, y(1.24)); M.rotation.z = a; });
+  // and as many blunt teeth standing out of its side as its name says
+  if (count && count < 12) { const w2 = Math.min(.34, 1.05 / count), zt2 = y(.78), hh = Math.max(.12, h * .42), re = Math.min(rb * 1.17, rb + .24); for (let i = 0; i < count; i++) { const a = i / count * TAU, o = new THREE.Mesh(tooth([[rb * .8, a - w2], [re * .97, a - w2 * .82], [re, a + w2 * .1], [re * .94, a + w2 * .8], [rb * .8, a + w2]], hh, zt2), i % 2 && count > 2 ? hot() : acc()); g.add(o); } }
+  return g;
 }
 // gear teeth under the base: how many, and how wide, long and tall (mm / 10)
 export const TEETH = { needle: [6, .16, .1, .12], ball: [10, .16, .08, .16], orb: [28, .06, .06, .2], taper: [8, .22, .07, .17], flat: [16, .11, .07, .17], dash: [12, .2, .1, .2], rubber: [5, .34, .09, .18], bearing: [36, .045, .05, .12] };
