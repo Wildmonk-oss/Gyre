@@ -13,7 +13,7 @@ export const KITS = {
     sig: { name: 'Pinfeathers', pips: 6, note: 'Every light hit leaves a feather stuck in the rival, up to six. Land a heavy and they all tear loose at once.' }, qte: { kind: 'seq', n: 4, len: 100, say: 'Loose the volley' } },
   palisade: { el: 'force', light: ['Sword and rim', [L(6, 3, 9, 8, 6), E(9, 4, 16, 8.4, 9, { gd: 20 })]], heavy: ['Shield bash', H(17, 4, 21, 8.8, 11, { gd: 46 })],
     sig: { name: 'Stored force', note: 'The shield keeps what it blocks. A parry stores twice as much. Your next heavy gives it all back, and a full shield goes through guards.' }, qte: { kind: 'time', key: 'h', beats: [52], win: 4, say: 'Drop the gate' } },
-  tidecoil: { el: 'tide', light: ['Running water', [L(6, 3, 9, 9, 4.8), L(6, 3, 9, 9, 4.8, l2), E(8, 4, 16, 9.4, 7.5)]], heavy: ['Coil lash', H(19, 5, 20, 10.4, 12.5, { pull: 1 })],
+  tidecoil: { el: 'tide', light: ['Fang lunge', [L(6, 3, 9, 9, 4.8), L(6, 3, 9, 9, 4.8, l2), E(8, 4, 16, 9.4, 7.5)]], heavy: ['Tail whip', H(19, 5, 20, 10.4, 12.5, { pull: 1 })],
     sig: { name: 'Tide', note: 'The tide rises and falls on its own. Hits at high tide do 35% more and heal you. Pick your moment.' }, qte: { kind: 'time', key: 'l', beats: [40, 76], win: 6, say: 'Ride the swell' } },
   stingshade: { el: 'venom', light: ['Pincer, pincer, tail', [L(5, 3, 8, 7.6, 4.8), L(5, 3, 8, 7.8, 4.8, l2), E(7, 3, 15, 10.6, 8)]], heavy: ['Tail spike', H(18, 3, 21, 11.4, 12.5)],
     sig: { name: 'Ambush', note: 'For a moment after every dash you are in the shade. Strike from it for 55% more damage, and poison.' }, qte: { kind: 'time', key: 'h', beats: [38], win: 3, say: 'Find the gap' } },

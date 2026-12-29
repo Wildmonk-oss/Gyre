@@ -34,6 +34,7 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 | `gear` | `head: {t, b, c, r}` temple, brow, crown height, width (in head space) `sh` shoulder radius and `arm: [from, to, radius]` the bare stretch of the upper arm, for the parts a run bolts on |
 | `arms2` `sword` `big` | a second pair of arms (same keys as the first, plus `lag` and `off`; regions `arm2L`, joints `hand2L`; frames in `F.two`), a weapon joint in the right hand, and a camera that stands further back |
 | `hr` `face` | how big a clenched hand is, and balls `[x y z r]` in head space it keeps out of |
+| `armless` `lift` | a fighter with no arms (`serpent.py`): the tail joints that carry what a run would bolt to them, `[upper, fore, radius, radius]` right then left. `sh` is then a spot on the hood for the smaller shoulder parts; it wears no pauldrons. `lift`: how much higher it floats, so its coil clears the top |
 | `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
 
 `F.up F.fo F.hand` map points from a limb's own space (upper arm and forearm run along +z, elbow points +x; the hand runs along +x, palm down) into the body's. `F.sh F.el F.ha F.hd` are the joints.

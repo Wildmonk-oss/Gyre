@@ -20,6 +20,19 @@ const HEAD = {
 // half-width of the chest by height, both in chest sizes (Avatar.torso draws the same line)
 const SIDE = [[-1.1, .42], [-.6, .5], [-.35, .55], [.05, .86], [.32, 1], [.55, .82], [.68, .4]], girth = z => { for (let i = 1; i < SIDE.length; i++) if (z <= SIDE[i][0]) { const [a, p] = SIDE[i - 1], [b, q] = SIDE[i]; return p + (q - p) * Math.max(0, (z - a) / (b - a)); } return .4; };
 
+// Bodies that are more than a chest and two arms get armour of their own shape. chain: plates bent round a tail or a coil, [joint, how thick it is there] in the order a run adds them; split leaves the crest down the back free.
+// hood: guards on the rim of a snake's hood, in place of shoulders. wing: sleeves on a wing's leading edge, [a or b joint, from, to, how thick], left side.
+const BODY = {
+  serpent: { hood: 1, chain: [[8, .82], [12, .80], [16, .74], [4, .82], [10, .82], [14, .77], [18, .68], [6, .82]], a: 1.0, L: 1.25, off: .24 },
+  dragon: { split: 1, chain: [[11, .77], [15, .76], [19, .70], [8, .77], [13, .77], [17, .73], [22, .62], [25, .50]], a: .52, L: 1.25, off: .22, mats: ['steel', 'dark'] },
+  scorpion: { split: 1, chain: [[13, .60], [9, .64], [18, .56], [6, .66], [23, .51]], a: .62, L: .85, off: .16 },
+  raptor: { wing: [['a', [-.95, .75, -.2], [-.95, 1.6, 1.2], .38], ['b', [-.05, .05, .02], [-.6, .5, .34], .30]] },
+  moth: { wing: [['a', [.13, .75, 1.37], [-.11, 1.64, 2.42], .20], ['b', [.87, -.10, 1.27], [.17, .91, 1.95], .18]] },
+};
+const RIM = [[-.36, .80], [-.19, .94], [-.02, 1.16], [.15, 1.60], [.32, 2.28], [.49, 2.86], [.66, 3.14], [.83, 2.72], [1, 1.25]], rimAt = v => { for (let i = 1; i < RIM.length; i++) if (v <= RIM[i][0]) { const [a, p] = RIM[i - 1], [b, q] = RIM[i]; return p + (q - p) * (v - a) / (b - a); } return 1.25; };
+// a plate bent round something a unit thick: a, half its angle; L, its length; flared a little at the far end, corners drawn in
+const arch = (a, L, th = .14) => once(`arch${a},${L},${th}`, () => { const g = new THREE.BoxGeometry(1, 1, 1, 1, 18, 6), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const e = P.getX(i) * 2, u = P.getY(i) * 2, v = P.getZ(i) * 2, q = u * a, l = v * (1 - .28 * u * u), r = 1 + (e > 0 ? th * (1 - .55 * Math.max(Math.abs(u), Math.abs(v)) ** 4) : 0) + .06 * v; P.setXYZ(i, Math.cos(q) * r, Math.sin(q) * r, l * L / 2); } g.computeVertexNormals(); return g; });
+
 // one spike in the blade's own style, a unit tall along z, hooked toward -x
 const SPIKE = {
   heavy: () => lathe([[0, -.1], [.36, -.08], [.4, .12], [.27, .5], [.2, .62], [.1, .92], [0, 1]], 10), mid: () => horn([[0, 0, -.05], [.12, 0, .4], [.06, 0, .72], [-.16, 0, 1.02]], .3, 14),
@@ -35,7 +48,7 @@ const ONCE = {}, once = (k, f) => ONCE[k] ||= f(), spring = () => once('spring',
 const fromTop = id => once('top' + id, () => { const q = shape(id), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); return g; });
 
 export function dress(A, spec) {
-  const up = spec.look?.up || [], H = A.rig?.gear?.head || HEAD[A.look]; if (!H || !A.tor) return; const { w, d, h } = A.tor, cls = SPIKE[spec.look.cls] ? spec.look.cls : 'mid', k = A.k, rank = rankOf(up), arms = A.arms.filter(q => !q.lag), bins = new Map(), moving = [];
+  const up = spec.look?.up || [], H = A.rig?.gear?.head || HEAD[A.look]; if (!H || !A.tor) return; const { w, d, h } = A.tor, cls = SPIKE[spec.look.cls] ? spec.look.cls : 'mid', k = A.k, rank = rankOf(up), arms = (A.wear || A.arms).filter(q => !q.lag), bins = new Map(), moving = [];
   const tint = (n, c, o) => k[n] ||= k.make(c, o); tint('gold', '#f0b63a', { metal: 1 }); tint('chrome', '#e6ecf6', { metal: 1 }); tint('red', '#d3163c', { glow: .5 }); tint('green', '#3fb84f'); tint('aura', '#5fdcff', { glow: 1.6 }); tint('coal', '#23212c');
   const has = id => up.includes(id), rar = n => +(up.find(q => q.startsWith('r:' + n))?.at(-1) || 1);
 
@@ -56,13 +69,31 @@ export function dress(A, spec) {
 
   // ---- armour that grows ----
   // pauldrons: overlapping plates from the neck down the arm, each tucked under the last, with a rim on each, a badge on the front and a ridge over the top
-  if (rank >= 1) for (const { s, at, r } of sh) {
+  if (rank >= 1 && !A.wear) for (const { s, at, r } of sh) {      // a snake has no shoulders to put them on
     const R = r * (1 + .05 * rank), n = 1 + Math.min(2, rank), trim = rar('metal') > 2 ? 'gold' : rar('metal') > 1 ? 'chrome' : 'acc', o = [at[0] - .05, at[1], at[2] + .1];
     for (let i = 0; i < n; i++) { const a = .42 + i * .50, D = [-.06, s * Math.sin(a), Math.cos(a)], P = o, q = R * (1 - i * .10);      /* all about one centre, each a size smaller, so none cuts through the next */ put(C, ['steel', 'main', 'dark'][i], lathe([[1.0, .06], [1.07, .12], [1.06, .24], [.94, .5], [.7, .76], [.36, .94], [0, 1]], 22), P, D, [q, q, q * .96]); put(C, i === 1 ? 'steel' : trim, band(), [P[0] + D[0] * q * .14, P[1] + D[1] * q * .14, P[2] + D[2] * q * .14], D, [q * 1.05, q * 1.05, q * .75]); }
     { const D = [.12, s * .82, .5], P = D.map((v, j) => o[j] + v * R * .98); put(C, 'main', plate([[-.62, .5], [0, .72], [.62, .5], [.55, -.35], [0, -.85], [-.55, -.35]], .14, .08), P, D, R * .72, [1, 0, 0]); put(C, 'acc', fromTop('gem'), D.map((v, j) => o[j] + v * R * 1.08), D, R * .42); }
     for (let i = 0; i < 6; i++) { const f = (i / 5 - .5) * 2.0, D = [Math.sin(f), s * .30 * Math.cos(f), Math.cos(f) * .95]; put(C, trim, fromTop('nut'), D.map((v, j) => o[j] + v * R * 1.06), D, [.16 * R + .06, .16 * R + .06, .16]); }
     const m = [0, 1, 2, 3, 3][rank]; for (let i = 0; i < m; i++) { const f = m === 1 ? 0 : (i / (m - 1) - .5) * 1.1, L = (.75 + .24 * rank) * (1 - .22 * Math.abs(f)) * (.7 + R * .25); spike(C, i % 2 ? 'acc' : 'steel', [o[0] + Math.sin(f) * R * .8, o[1] + s * R * .62, o[2] + R * .72 * Math.cos(f)], [Math.sin(f) * .7 - .3, s * .8, .9], L, .62 * R); }
     if (rank >= 3) put(C, 'glow', band(), [o[0], o[1] + s * .10 * R, o[2] + .30 * R], [0, s * .55, 1], [R * 1.0, R * 1.0, R * .35]);
+  }
+  const bd = BODY[A.look], trim = rar('metal') > 2 ? 'gold' : rar('metal') > 1 ? 'chrome' : 'acc';
+  if (rank >= 1 && bd?.chain && A.chain) bd.chain.slice(0, [0, 3, 5, 7, 8][rank]).forEach(([j, r], i) => {      // down the coil or the tail
+    const g = A.chain[j], R = r + bd.off; for (const f of bd.split ? [-.92, .92] : [0]) {
+      const n = [Math.cos(f), Math.sin(f), 0], T = [-n[1], n[0], 0], L = bd.mats || ['steel', 'main', 'dark'], m = L[i % L.length]; put(g, trim, arch(bd.a * 1.08, bd.L * 1.10, .07), [0, 0, 0], [0, 0, 1], [R, R, 1], n); put(g, m, arch(bd.a, bd.L, .17), [0, 0, 0], [0, 0, 1], [R, R, 1], n);
+      put(g, 'acc', fromTop(rank >= 4 ? 'gem' : 'nut'), n.map(v => v * R * 1.17), n, .20 + .04 * rank);
+      if (rank >= 2) for (const s of bd.split ? [Math.sign(f)] : [-1, 1]) { const q = f + s * bd.a * .62, D = [Math.cos(q), Math.sin(q), 0]; spike(g, i % 2 ? 'steel' : 'acc', [D[0] * R * 1.08, D[1] * R * 1.08, .1], [D[0], D[1], .55], .5 + .2 * rank, .34, T); }
+    }
+  });
+  if (rank >= 1 && bd?.hood) for (const s of [-1, 1]) for (let i = 0; i <= Math.min(3, rank); i++) {      // up the rim of the hood, each lapping the one below
+    const v = .30 + .155 * i, y = rimAt(v), z = -.15 + 3.75 * v - .42 * Math.max(0, v - .25), t = (rimAt(v + .05) - rimAt(v - .05)) / .375, l = Math.hypot(1, t), N = [0, s / l, -t / l], P = [.14 * v + .02 * i, s * y, z], k = .86 + .06 * rank, at = o => P.map((c, j) => c + N[j] * o);
+    put(C, trim, plate([[-.34, -.56], [.06, -.60], [.24, -.22], [.40, .24], [.74, .86], [.14, .60], [-.26, .30]], .36, .05), at(.02), [1, 0, 0], [k, k * s, 1], N); put(C, i % 2 ? 'main' : 'steel', plate([[-.25, -.46], [.02, -.50], [.15, -.18], [.30, .24], [.52, .62], [.12, .48], [-.18, .24]], .44, .06), at(.02), [1, 0, 0], [k, k * s, 1], N);
+    if (rank >= 3) spike(C, 'steel', at(.10), [-.55, N[1], N[2] + .6], .5 + .2 * rank, .32, [1, 0, 0]);
+  }
+  if (rank >= 1 && bd?.wing && A.fan) for (const { s, a, b } of A.fan) for (const [on, p, q, r] of bd.wing) {      // along the front of a wing
+    const g = on === 'a' ? a : b, P = p.map((v, i) => i === 1 ? v * s : v), Q = q.map((v, i) => i === 1 ? v * s : v), D = Q.map((v, i) => v - P[i]), L = Math.hypot(...D), mid = f => P.map((v, i) => v + D[i] * f), up = [.35, 0, 1];
+    put(g, 'steel', lathe([[.92, 0], [1.06, .12], [1.0, .55], [1.16, .92], [1.0, 1]], 14), P, D, [r, r, L]); for (const f of [.08, .92]) put(g, trim, band(), mid(f), D, [r * 1.12, r * 1.12, .9]);
+    for (let i = 0; i < Math.min(3, rank); i++) spike(g, i % 2 ? 'steel' : 'acc', mid(.25 + i * .27), [up[0], s * .35, up[2]], .45 + .16 * rank, r * .8 + .06, D);
   }
   if (rank >= 1) for (const q of arms) {                    // bracers
     const r = q.r2 * 1.12, L = q.f; put(q.fo, 'main', lathe([[q.r1 * 1.18, 0], [r * 1.04, .5], [r * 1.12, .92], [r * .96, 1]], 18), [0, 0, L * .3], [0, 0, 1], [1, 1, L * .46]); put(q.fo, 'steel', band(), [0, 0, L * .3], [0, 0, 1], [q.r1 * 1.24, q.r1 * 1.24, 1]);
@@ -88,7 +119,7 @@ export function dress(A, spec) {
     'g:coil': () => { for (const q of arms) { const [z0, z1, r] = A.rig?.gear?.arm || [q.u * .3, q.u * .8, q.r0 * 1.22]; put(q.up, 'chrome', spring(), [0, 0, z0], [0, 0, 1], [r, r, z1 - z0]); for (const e of [z0 - .05, z1 + .05]) put(q.up, 'acc', band(), [0, 0, e], [0, 0, 1], [r * .985, r * .985, 1.7]); } },
     'g:twist': () => { if (A.look === 'scorpion') return; /* it has a sting; drills on its elbows only hide the pins */ for (const q of arms) { const D = [1, 0, -.25], at = [q.r1 * .55, 0, -.05]; put(q.fo, 'dark', lathe([[.7, -.35], [1.02, -.2], [1.1, 0], [1.02, .16], [.8, .2]], 22), at, D, q.r1); put(q.fo, 'steel', drill(0), at, D, [q.r1 * .92, q.r1 * .92, 1.9]); put(q.fo, 'acc', drill(1), at, D, [q.r1 * .92, q.r1 * .92, 1.9]); } },
     'g:flip': () => { for (const q of arms) for (let i = 0; i < 3; i++) put(q.fo, i === 1 ? 'acc' : 'main', once('vane', () => horn([[0, 0, -.1], [.30, 0, .35], [.34, 0, .95], [.05, 0, 1.75]], .26, 18).clone().scale(1, .32, 1)), [q.r2 * (.35 - i * .12), q.side * q.r2 * (.72 + i * .1), q.f * (.62 - i * .16)], [.55 - i * .1, q.side * (.42 + i * .16), -.8 + i * .1], [1.15, 1, .95 - i * .14], [1, 0, .4]); },
-    'g:jaw': () => { put(C, 'dark', band(), [d * .08, 0, h * .6], [.2, 0, 1], [d * .62 + .16, w * .62 + .16, 2.4]); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; put(C, i % 2 ? 'steel' : 'acc', horn([[0, 0, 0], [.3, 0, .35], [.15, 0, .95]], .19, 12), [d * .08 + Math.cos(a) * (d * .62 + .16), Math.sin(a) * (w * .62 + .16), h * .6 - .1 * Math.cos(a)], [Math.cos(a) * .35, Math.sin(a) * .35, 1], i % 2 ? .8 : 1.05, out(a)); } },
+    'g:jaw': () => { const low = !!A.wear, z0 = low ? -.40 * h : h * .6, rx = low ? d + .10 : d * .62 + .16, ry = low ? w + .12 : w * .62 + .16;      /* a snake wears it low, clear of its chin */ put(C, 'dark', band(), [d * .08, 0, z0], [low ? 0 : .2, 0, 1], [rx, ry, 2.4]); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; put(C, i % 2 ? 'steel' : 'acc', horn([[0, 0, 0], [.3, 0, .35], [.15, 0, .95]], .19, 12), [d * .08 + Math.cos(a) * rx, Math.sin(a) * ry, z0 - .1 * Math.cos(a)], [Math.cos(a) * .35, Math.sin(a) * .35, 1], i % 2 ? .8 : 1.05, out(a)); } },
     'g:canopy': () => { for (let i = 0; i < 7; i++) { const a = (i - 3) * .42, D = [-.42, Math.sin(a), Math.cos(a)]; put(C, i % 2 ? 'main' : 'acc', once('panel', () => plate([[-.12, .5], [.12, .5], [.62, 2.3], [.3, 2.55], [0, 2.35], [-.3, 2.55], [-.62, 2.3]], .1, .05).clone().rotateX(Math.PI / 2)), [back + .1, 0, h * .42], D, [1, 1, .82 + w * .15], [0, Math.cos(a), -Math.sin(a)]); put(C, 'steel', limb(.09, .05, 2.7), [back + .02, Math.sin(a) * .4, h * .42 + Math.cos(a) * .4], D, .82 + w * .15); } },
     'g:mail': () => { for (const q of arms) for (let i = 0; i < 30; i++) { const t = i / 29, a = t * TAU * 2.3, r = (q.r1 + (q.r2 - q.r1) * (.34 + t * .4)) * 1.12 + .04; put(q.fo, i % 5 ? 'chrome' : 'acc', once('bead', () => new THREE.SphereGeometry(1, 12, 9)), [Math.cos(a) * r, Math.sin(a) * r * q.side, q.f * (.34 + t * .4)], [0, 0, 1], r * .24); } },      // a string of steel balls wound round the forearm
     // charms: a few are worn, the rest hang off the belt

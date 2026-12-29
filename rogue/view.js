@@ -146,8 +146,9 @@ export class FightView {
     if (e.k === 'grip') { this.ring(e.x, 10.6, 6.5, this.L[e.i].spec.colors[2], .3, 0, .16); this.burst(e.x, 10.4, 8, this.L[e.i].spec.colors[2], .5); }
     if (e.k === 'petal') { const p = f.p[e.i]; this.burst(p.x + p.dir * 2, 7, 10, Math.random() < .5 ? '#ff77b0' : '#ffd9ea', .55); }
     const q = e.i != null ? f.p[e.i] : null, col = i => this.L[i].spec.colors[2], sh = REDUCE ? .25 : 1;
-    if (e.k === 'swing') { const big = e.m === 'h' || e.m === 'l3'; this.arc(q.x + q.dir * (big ? 2.4 : 2), e.m === 'l3' ? 7.6 : e.m === 'h' ? 7 : 7, big ? 5.4 : 3.8, col(e.i), q.dir, e.m === 'l3' ? -2.1 : e.m === 'h' ? .7 : -.5); }
-    if (e.k === 'hit') { const z = e.m === 'h' ? 5.4 : e.m === 'l3' ? 9 : 7.2, S = [3.4, 5.6, 8][e.big]; this.star(e.x, z, S * .95, col(1 - e.i)); this.burst(e.x, z, [10, 24, 46][e.big], col(1 - e.i), [.6, .95, 1.35][e.big]); if (e.big && !this.mp) this.ring(e.x, z, S * 1.7, '#ffffff', .24, 0, .1); this.men[e.i].fl = e.big ? 1 : .7; this.shake = Math.max(this.shake, [.16, .5, 1][e.big] * sh); this.punch = Math.max(this.punch, [0, .35, 1][e.big]); }
+    if (e.k === 'swing' && q.o.avatar === 'tidecoil' && e.pose !== 'h') { const s = e.pose === 'l3' ? 4.4 : 3.2; for (const u of [1, -1]) this.arc(q.x + q.dir * 3, 7 + u * s * .3, s, col(e.i), q.dir, u > 0 ? -.5 : -2.1); }      // jaws, closing from above and below
+    else if (e.k === 'swing') { const big = e.m === 'h' || e.m === 'l3'; this.arc(q.x + q.dir * (big ? 2.4 : 2), e.m === 'l3' ? 7.6 : e.m === 'h' ? 7 : 7, big ? 5.4 : 3.8, col(e.i), q.dir, e.m === 'l3' ? -2.1 : e.m === 'h' ? .7 : -.5); }
+    if (e.k === 'hit') { const z = e.m === 'h' ? 5.4 : e.m === 'l3' ? (f.p[1 - e.i].o.avatar === 'tidecoil' ? 7.2 : 9) : 7.2, S = [3.4, 5.6, 8][e.big]; this.star(e.x, z, S * .95, col(1 - e.i)); this.burst(e.x, z, [10, 24, 46][e.big], col(1 - e.i), [.6, .95, 1.35][e.big]); if (e.big && !this.mp) this.ring(e.x, z, S * 1.7, '#ffffff', .24, 0, .1); this.men[e.i].fl = e.big ? 1 : .7; this.shake = Math.max(this.shake, [.16, .5, 1][e.big] * sh); this.punch = Math.max(this.punch, [0, .35, 1][e.big]); }
     if (e.k === 'block') { this.burst(e.x, 7, 8, '#9fd0ff', .6); this.ring(e.x, 7, 5, '#9fd0ff', .22); this.shake = Math.max(this.shake, .12 * sh); this.shield[e.i].k = 1; } if (e.k === 'wall') { this.ring(e.x, 7, 9, '#ffffff', .4, 0, .12); this.shield[e.i].k = 1.6; }
     if (e.k === 'parry') { this.star(e.x, 8, 9, '#ffe14a'); this.ring(e.x, 8, 14, '#ffe14a', .4, 0, .1); this.burst(e.x, 8, 40, '#ffe14a', 1.2); this.shake = .4 * sh; this.punch = .8; }
     if (e.k === 'crush') { this.star(e.x, 6.5, 11, '#ff5a3a'); this.burst(e.x, 7, 60, '#9fd0ff', 1.3); this.shake = .9 * sh; this.men[e.i].fl = 1; } if (e.k === 'special') { this.zoom = { i: e.i, l: .42 }; this.ring(q.x, 6, 20, col(e.i), .5, 0, .1); this.burst(q.x, 5, 40, col(e.i), .9); }
@@ -205,10 +206,16 @@ export class FightView {
   // ice: { ang: where each top will go, f: how hard, 0 to 1, left: of the time }
   // what a blow puts into the metal, seen: a streak of gold from the one who was hit to their own top
   streak(i, n, col) { const L = this.lv, b = this.liveB?.[i]?.s; if (!L || !b || REDUCE) return; const c = Math.cos(-L.th), s = Math.sin(-L.th), X = b[0] - L.O.x / 100, Y = b[1] - L.O.y / 100, x = (X * c - Y * s) * this.size, y = (X * s + Y * c) * this.size, z = (b[2] - L.z) * this.size, x0 = this.men[i].root.position.x, y0 = this.men[i].root.position.y, zb = this.men[i].root.position.z; for (let k = 0; k < n; k++) { const d = this.sd[this.si = (this.si + 1) % this.N], a = 4.4 + Math.random() * 2.4; d.x = x0 + (Math.random() - .5) * 3; d.y = y0 + (Math.random() - .5) * 3; d.z = zb + 5 + Math.random() * 4; d.vx = (x - d.x) * a; d.vy = (y - d.y) * a; d.vz = (z - d.z) * a + 9; d.l = d.m = .3 + Math.random() * .12; d.s = 1.5; this.sp.setColorAt(this.si, C(col).multiplyScalar(2.4)); } this.sp.instanceColor.needsUpdate = true; }
-  frost(dt, B, L, ice) {
-    this.liveB = B;
-    const th = L.th, C0 = Math.cos(-th), S0 = Math.sin(-th), loc = b => { const x = b[0] - L.O.x / 100, y = b[1] - L.O.y / 100; return [(x * C0 - y * S0) * this.size, (x * S0 + y * C0) * this.size]; };
-    const G = this.ice_ ||= [0, 1].map(i => {
+  // Everything stopped time brings with it, built and drawn once behind the loading screen. Left to the first freeze, the page stands still while the card makes it.
+  async chill(stop = () => false) {
+    if (this.chilled) return; const st = this.stage, G = this.iced(), L = [...G.flatMap(q => [q.g, q.arrow]), ...this.spots()]; for (const o of L) o.visible = true; this.scene.environment = st.scene.environment;
+    const left = st.issue(L, this.scene, this.cam); while (left() && !stop()) await new Promise(q => setTimeout(q, 15)); for (const o of L) o.visible = false; if (stop()) return;
+    // the card finishes a shader only when it is really drawn, so rings, stars, arcs and particles all go through once, whether or not they are out yet
+    const was = [], t = st.r.getRenderTarget(); this.scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); try { this.overlay(st.B[5]); } finally { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } st.r.setRenderTarget(t); } this.chilled = true; await st.settled();
+  }
+  spots() { return this.spot ||= [0, 1].map(i => { const m = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.75, 40), new THREE.MeshBasicMaterial({ color: i ? '#4aa8ff' : '#ff4a32', transparent: true, opacity: .9, depthWrite: false })); m.renderOrder = -1; this.scene.add(m); return m; }); }
+  iced() {
+    return this.ice_ ||= [0, 1].map(i => {
       const u = { t: { value: 0 }, k: { value: 0 }, f: { value: 0 }, h: { value: 0 }, len: { value: 1 }, own: { value: i ? 0 : 1 } }, g = new THREE.Group(), COL = 'uniform float own; vec3 hue(float f){ return own>.5?mix(vec3(.55,.75,.95),vec3(.85,.95,1.),f):f<.5?mix(vec3(1.,.82,.18),vec3(1.,.5,.06),f*2.):mix(vec3(1.,.5,.06),vec3(1.,.09,.05),f*2.-1.); } ';
       const link = new THREE.TorusGeometry(.5, .17, 6, 14), chain = new THREE.MeshStandardMaterial({ color: '#ffc52e', metalness: .9, roughness: .28, emissive: '#ff9d10', emissiveIntensity: .5, transparent: true }); link.scale(1.35, .82, 1);
       const bands = [[.16, .1, 1, .35], [.95, .5, .98, .1]].map(([tilt, yaw, r, z]) => { const n = 30, m = new THREE.InstancedMesh(link, chain, n), o = new THREE.Object3D(); for (let j = 0; j < n; j++) { const a = j / n * TAU; o.position.set(Math.cos(a) * 5 * r, Math.sin(a) * 5 * r, 0); o.rotation.set(j % 2 ? Math.PI / 2 : 0, 0, 0); o.rotation.order = 'ZYX'; o.rotation.z = a + Math.PI / 2; o.updateMatrix(); m.setMatrixAt(j, o.matrix); } const w = new THREE.Group(), y = new THREE.Group(); y.add(m); y.rotation.x = tilt; w.add(y); w.rotation.z = yaw; w.position.z = 2 + z; w.scale.z = .8; w.spin = m; m.frustumCulled = false; g.add(w); return w; });
@@ -216,7 +223,12 @@ export class FightView {
       const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, vertexShader: UV, fragmentShader: 'varying vec2 u; varying vec3 p; uniform float t,k,f,h,len; ' + COL + 'void main(){ float x=u.x*len, y=(u.y-.5)*7., head=4.6, b=len-head; float w=x<b?1.05+.35*f:3.3*(len-x)/head; float d=w-abs(y); if(d<0.) discard; float edge=1.-smoothstep(.0,.42,d), run=smoothstep(.55,1.,fract(x*.22-t*(1.2+2.6*f))); vec3 c=mix(hue(f)*(1.25+.8*run+h*1.6),vec3(.05,.02,0.),edge*.9); gl_FragColor=vec4(c,(x<b?smoothstep(0.,2.,x):1.)*k); }' })); arrow.renderOrder = -2; arrow.frustumCulled = false;
       this.scene.add(g, arrow); g.visible = arrow.visible = false; return { u, g, arrow, bands, chain, len: 0, h: 0, f: 0 };
     });
-    const spot = this.spot ||= [0, 1].map(i => { const m = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.75, 40), new THREE.MeshBasicMaterial({ color: i ? '#4aa8ff' : '#ff4a32', transparent: true, opacity: .9, depthWrite: false })); m.renderOrder = -1; this.scene.add(m); return m; }); spot.forEach((m, i) => { const r = this.men[i]?.root; m.visible = !!ice && !!r?.visible; if (m.visible) m.position.set(r.position.x, r.position.y, r.position.z - (this.men[i].fold || 0) * 3.4 + .25); });
+  }
+  frost(dt, B, L, ice) {
+    this.liveB = B;
+    const th = L.th, C0 = Math.cos(-th), S0 = Math.sin(-th), loc = b => { const x = b[0] - L.O.x / 100, y = b[1] - L.O.y / 100; return [(x * C0 - y * S0) * this.size, (x * S0 + y * C0) * this.size]; };
+    const G = this.iced();
+    const spot = this.spots(); spot.forEach((m, i) => { const r = this.men[i]?.root; m.visible = !!ice && !!r?.visible; if (m.visible) m.position.set(r.position.x, r.position.y, r.position.z - (this.men[i].fold || 0) * 3.4 + .25); });
     this.cold = (this.cold || 0) + ((ice ? 1 : 0) - (this.cold || 0)) * (1 - Math.exp(-dt * (ice ? 16 : 11)));
     G.forEach((q, i) => {
       const u = q.u, b = B[i].s, on = !!ice; u.k.value += ((on ? 1 : 0) - u.k.value) * (1 - Math.exp(-dt * (on ? 18 : 26))); u.t.value += dt; if (on) { if (ice.f[i] > q.f + .004) q.h = 1; q.f = ice.f[i]; q.ang = ice.ang[i]; } else q.f *= Math.exp(-dt * 6); q.h *= Math.exp(-dt * 7); u.h.value = q.h; u.f.value += (Math.min(1, Math.pow(q.f, .8) * 1.12) - u.f.value) * (1 - Math.exp(-dt * 12));
