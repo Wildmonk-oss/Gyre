@@ -3,7 +3,7 @@
 export const STASIS = { len: 285, reach: .1, auto: 3.6, again: 1.7, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
 // ---- stamina ----
 // Swings and dashes cost breath, and it comes back when you stop. Swing without it and the rest is paid in spin.
-export const COST = { l: 11, h: 27, d: 7, u: 20 }, BREATH = { max: 100, back: 17 };
+export const COST = { l: 11, h: 25, d: 7, u: 20 }, BREATH = { max: 100, back: 17 };
 // ---- bits ----
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
@@ -25,7 +25,11 @@ export const BEATIT = { flat: 'It tires fast. Get through the start and it has n
 const kind = n => n[0] === 'l' ? 'l' : n === 'h' ? 'h' : null;
 // The bit's say in the fight, in the same form as a signature (signature.js)
 const RULE = {
-  begin(f, q, n) { f.brawl.swing(q.i, kind(n)); },
+  // a wound-up heavy shrugs off lights, so it takes a heavy, a grab or a dodge to answer one
+  arm: (q, n) => q.st === 'h' && (q.chg || 0) > 3 && n[0] === 'l',
+  // hold the heavy at the top of its swing and it keeps growing
+  hold(f, q, I, M) { if (!f.P || q.st !== 'h' || q.o.avatar === 'kabuto' || !I.hh || q.f !== M.s - 1 || (q.chg || 0) >= 34) return false; q.chg = (q.chg || 0) + 1; if (q.chg % 11 === 0) f.emit('charge', { i: q.i, n: q.chg / 11, x: q.x }); return true; },
+  begin(f, q, n) { q.chg = 0; q.rushed = !!q.rush; q.rush = 0; f.brawl.swing(q.i, kind(n)); if (q.rushed) { const m = f.brawl.mul[q.i]; m[0] *= 1.25; m[1] *= 1.35; } },
   dmg: (f, q, o, n) => f.brawl.dmg(q.i, n),
   land(f, q, o, n) { f.brawl.landed(q.i, n); },
   took(f, q, o, d) { f.brawl.wait[q.i] = 0; },
@@ -41,20 +45,25 @@ export class Brawl {
   pay(i, k) { const c = this.cost(i, k), short = Math.max(0, c - this.breath[i]); this.gain(i, -c); this.burn[i] += short * .0032 + (k === 'l' || k === 'h' ? this.bit[i].burn || 0 : 0); return short > 0; }
   can(i, k) { return this.breath[i] >= this.cost(i, k); }
   swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i]; this.pay(i, k); let D = 1, K = 1; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
-  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] : 1); }
-  landed(i) { this.rip[i] = false; if (this.free[i]) this.truck = false; }
+  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
+  // lights are for opening them up; it is the finisher and the heavy that move metal
+  heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .4 : .62 : 1; }
+  grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }
+  // a perfect dodge: breath back, and the next few swings are free
+  flurry(i) { this.gain(i, 45); this.free[i] = true; this.flow = this.flow || [0, 0]; this.flow[i] = 75; }
+  landed(i, n) { const k = kind(n); if (k && !this.free[i]) this.gain(i, COST[k] * .45); this.rip[i] = false; if (this.free[i]) this.truck = false; }
   dashed(i) { this.rail[i] = 6; }
   // time stops. by: who called it
-  open() { this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
+  open() { this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
   shut() { this.free = [false, false]; this.rail = [0, 0]; }
   // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a spirit bar it cost
-  store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * (this.bit[i].held || 1)); this.blows[i]++; } this.cost_[i] += d * (b.drain || 1); }
+  store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } this.cost_[i] += d * (b.drain || 1); }
   add(i, x, y, v) { const F = this.force[i]; F[0] += x * v; F[1] += y * v; }
   // a swing that finds no fighter but does find the rival's frozen top still counts, for about half
   clang(i) { const f = this.f, q = f.p[i], M = q.M[q.st], T = this.T?.[1 - i], P = f.P?.[i]; if (!M || !T || !P || q.f !== M.s + 1 || q.done || !kind(q.st) || this.rang?.[i]) return; const x = T[0] - P[0], y = T[1] - P[1], l = Math.hypot(x, y) || 1; if (l > M.reach) return; const b = this.bit[i]; (this.rang ||= [0, 0])[i] = 1; this.add(1 - i, x / l, y / l, M.kb * .5 * (b.knock || 1) * this.mul[i][1]); q.meter = Math.min(100, q.meter + 3); f.stop = Math.max(f.stop, 3); f.emit('clang', { i: 1 - i, big: q.st === 'h' ? 1 : 0 }); }
   // one frame. on: time is stopped
   tick(on) {
-    const f = this.f; for (let i = 0; i < 2; i++) { if (on) this.clang(i); const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (q.st === 'dash' && q.f === 1) this.pay(i, 'd'); if (!f.q && f.stop <= 0 && !(on && (act || q.st === 'guard'))) this.gain(i, BREATH.back * (b.back || 1) * (on ? 1 : .8) / 60); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
+    const f = this.f; for (let i = 0; i < 2; i++) { if (on) this.clang(i); if (this.flow?.[i] > 0 && !f.q && f.stop <= 0 && --this.flow[i] === 0) this.free[i] = false; const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (q.st === 'dash' && q.f === 1) this.pay(i, 'd'); if (!f.q && f.stop <= 0 && !(on && (act || q.st === 'guard'))) this.gain(i, BREATH.back * (b.back || 1) * (on ? 1 : .8) / 60); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
   }
   // the launch that is waiting in top i: how hard, in metres a second, and which way
   launch(i, ko) { const F = Math.hypot(...this.force[i]); return ko ? 3.4 : F <= .02 ? 0 : Math.min(3.3, .35 + 1.12 * Math.pow(F, .82)); }
