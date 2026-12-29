@@ -38,18 +38,21 @@ const RULE = {
 };
 export class Brawl {
   constructor(f, tips = []) {
-    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.burn = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
+    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.from = [1, 1]; this.lost = [0, 0]; this.steal = [1, 1]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
     this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.rules = [...q.rules, RULE]; q.wall = this.bit[i].wall || 1; });
   }
-  // spin: how much each top has, 0 to 1, told by the game. burn: what this freeze has cost it so far, paid when time comes back
-  win(i, n) { this.burn[i] = Math.max(-.08, this.burn[i] - n); }
-  left(i) { return Math.max(0, this.spin[i] * Math.max(.7, Math.min(1, 1 - .55 * this.cost_[i])) + .16 * this.cost_[1 - i] * this.spin[i] - this.burn[i]); }
+  // spin: how much each top has, 0 to 1, told by the game. While time runs the fighter's health simply follows it; in a freeze the fight changes it, and bill() is the difference
+  sync(i, s = this.spin[i]) { const q = this.f.p[i]; q.hp = Math.max(.02, Math.min(1, s)) * q.o.max; q.took = q.o.max - q.hp; }
+  bill(i) { return this.from[i] - this.left(i); }
+  spend(i, n) { const q = this.f.p[i], m = q.o.max; n = Math.min(n * m, Math.max(0, q.hp - .02 * m)); q.hp = Math.min(m, q.hp - n); q.took = m - q.hp; if (q.floor > 0) q.floor = Math.max(0, q.floor - n); }
+  win(i, n) { if (this.f.p[i].st !== 'ko') this.spend(i, -n); }
+  left(i) { return this.f.p[i].hp / this.f.p[i].o.max; }
   cost(i, k) { const b = this.bit[i]; let c = COST[k] || 0; if (this.free[i] || !c) return 0; c *= b.cost || 1; if (k === 'h') c *= b.heavy || 1; if (b.mix && (k === 'l' || k === 'h')) c *= this.last[i] === k ? 1.25 : .75; return c + (k === 'l' || k === 'h' ? b.burn || 0 : 0); }
   can(i, k) { return this.left(i) - this.cost(i, k) >= FUMES; }
   // returns true when there was nothing left to pay with
-  pay(i, k) { if (this.miss?.[i]) { this.burn[i] += this.miss[i]; this.miss[i] = 0; } const c = this.cost(i, k); if (c && !this.can(i, k)) { this.paid[i] = 0; return true; } this.burn[i] += c; this.paid[i] = c; if (this.bit[i].miss && k === 'h') (this.miss ||= [0, 0])[i] = c * (this.bit[i].miss - 1); return false; }
+  pay(i, k) { if (this.miss?.[i]) { this.spend(i, this.miss[i]); this.miss[i] = 0; } const c = this.cost(i, k); if (c && !this.can(i, k)) { this.paid[i] = 0; return true; } this.spend(i, c); this.paid[i] = c; if (this.bit[i].miss && k === 'h') (this.miss ||= [0, 0])[i] = c * (this.bit[i].miss - 1); return false; }
   swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i], dry = this.pay(i, k); let D = dry ? .5 : 1, K = D; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
-  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
+  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * (b.drain || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
   // lights are for opening them up; it is the finisher and the heavy that move metal
   heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .26 : .46 : 1; }
   grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }
@@ -58,19 +61,18 @@ export class Brawl {
   landed(i, n) { const k = kind(n); if (this.miss) this.miss[i] = 0; if (k && this.paid[i]) { this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON); this.paid[i] = 0; } this.rip[i] = false; if (this.free[i]) this.truck = false; }
   dashed(i) { this.rail[i] = 6; }
   // the bill for a heavy that never landed
-  settle() { for (let i = 0; i < 2; i++) if (this.miss?.[i]) { this.burn[i] += this.miss[i]; this.miss[i] = 0; } }
+  settle() { for (let i = 0; i < 2; i++) if (this.miss?.[i]) { this.spend(i, this.miss[i]); this.miss[i] = 0; } }
   // time stops. by: who called it
-  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.burn = [0, 0]; this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
+  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.lost = [0, 0]; this.sync(0); this.sync(1); this.from = [this.left(0), this.left(1)]; this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
   shut() { this.free = [false, false]; this.rail = [0, 0]; }
-  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a spirit bar it cost
-  store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } this.cost_[i] += d * (b.drain || 1); }
+  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost, a quarter of which goes to the one who threw it
+  store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } if (P) { this.lost[i] += d; if (d > 0) this.win(j, .22 * d * this.steal[j]); } else this.cost_[i] += d; }
   add(i, x, y, v) { const F = this.force[i]; F[0] += x * v; F[1] += y * v; }
   // a swing that finds no fighter but does find the rival's frozen top still counts, for about half
   clang(i) { const f = this.f, q = f.p[i], M = q.M[q.st], T = this.T?.[1 - i], P = f.P?.[i]; if (!M || !T || !P || q.f !== M.s + 1 || q.done || !kind(q.st) || this.rang?.[i]) return; const x = T[0] - P[0], y = T[1] - P[1], l = Math.hypot(x, y) || 1; if (l > M.reach) return; const b = this.bit[i]; (this.rang ||= [0, 0])[i] = 1; if (this.miss) this.miss[i] = 0; if (this.paid[i]) { this.win(i, this.paid[i] * .4); this.paid[i] = 0; } this.add(1 - i, x / l, y / l, M.kb * .5 * (b.knock || 1) * this.mul[i][1]); q.meter = Math.min(100, q.meter + 3); f.stop = Math.max(f.stop, 3); f.emit('clang', { i: 1 - i, big: q.st === 'h' ? 1 : 0 }); }
   // one frame. on: time is stopped
   tick(on) {
-    const f = this.f; if (!on) for (const q of f.p) if (q.hp > 0 && q.st !== 'ko') { const z = q.o.max / q.slots; q.hp = Math.min(Math.ceil(q.hp / z - 1e-3) * z, q.hp + z / 170); q.took = q.o.max - q.hp; }      // a slot that was only cracked closes up again
- for (let i = 0; i < 2; i++) { if (on) this.clang(i); if (this.flow?.[i] > 0 && !f.q && f.stop <= 0 && --this.flow[i] === 0) this.free[i] = false; const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
+    const f = this.f; if (!on) { this.sync(0); this.sync(1); } for (let i = 0; i < 2; i++) { if (on) this.clang(i); if (this.flow?.[i] > 0 && !f.q && f.stop <= 0 && --this.flow[i] === 0) this.free[i] = false; const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
   }
   // the launch that is waiting in top i: how hard, in metres a second, and which way
   launch(i, ko) { const F = Math.hypot(...this.force[i]); return ko ? 3.4 : F <= .02 ? 0 : Math.min(3.3, .35 + 1.12 * Math.pow(F, .82)); }

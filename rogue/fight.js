@@ -4,6 +4,8 @@ import { moveTable } from './moves.js';
 import { KITS, RULES } from './kits.js';
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
+// how much of a blow comes off the spin in the live fight
+const TOLL = .7;
 export const FPS = 60, HALF = 15, GAP = 6, ROOM = 7.4;   // ROOM: how close two fighters stand in the live fight
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -26,7 +28,7 @@ export class Fight {
   // every signature and style gets a say, in turn
   sig(k, q, ...a) { for (const R of q.rules) if (R[k]) R[k](this, q, ...a); }
   arm(q, n) { return q.rules.some(R => R.arm?.(q, n)); }
-  heal(q, n) { q.hp = Math.min(q.o.max, q.hp + n); q.took = Math.max(0, q.took - n); }
+  heal(q, n) { if (this.live) n *= TOLL; q.hp = Math.min(q.o.max, q.hp + n); q.took = Math.max(0, q.took - n); }
   emit(k, d) { this.ev.push({ k, ...d }); }
   get left() { return Math.max(0, (this.len - this.t) / FPS); }
   // Live: the fighters ride the tops. D: how far apart the two tops are. While the tops run free they stand in the middle of theirs; once time stops they have the width of it to fight on.
@@ -95,7 +97,7 @@ export class Fight {
       case 'tw': if (q.f > 38 && q.f < 72) { if (Math.abs(o.x - q.x) > 6.4) q.x += q.dir * .85; if (!q.done && Math.abs(o.x - q.x) < 7) { q.done = true; this.hit(q, o, { dmg: 15, hs: 34, bs: 20, kb: 1, gd: 45, m: 6, big: 2 }, 'tw'); } } if (q.st === 'tw' && q.f >= 88) this.go(q, 'idle'); return;
       case 'dash': { if (this.live && q.f >= 6 && q.buf && 'lhsu'.includes(q.buf)) { this.go(q, 'idle'); q.rush = 1; break; } if (this.live && q.f >= 12 && q.buf === 'd') { this.go(q, 'idle'); break; } const L = 13, k = (q.T.has('quickstep') ? 1.35 : 1) * (q.o.trait === 'slick' ? 1.3 : 1); if (q.f <= L) q.x += q.dd * .62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L); q.inv = q.f > 1 && q.f < 11 ? 2 : 0; if (q.f >= (this.live ? 14 : q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle'); return; }
       case 'hurt': case 'blocked': case 'stun': case 'crush': q.x += q.v; q.v *= .86; if (q.f >= q.lock) { q.st === 'crush' && (q.guard = 60); this.go(q, 'idle'); } return;
-      case 'ko': if (this.live) { if (q.f >= 105 && !q.out) { q.hp = q.o.max * (q.slots - 1) / q.slots; q.took = q.o.max - q.hp; q.guard = 100; q.inv = 50; q.combo = 0; this.go(q, 'idle'); this.emit('up', { i: q.i }); } return; } q.x += q.v; q.v *= .93; return;
+      case 'ko': if (this.live) { if (q.f >= 105 && !q.out) {  q.guard = 100; q.inv = 50; q.combo = 0; this.go(q, 'idle'); this.emit('up', { i: q.i }); } return; } q.x += q.v; q.v *= .93; return;
     }
     if (q.buf === 's' && q.meter >= 100) return this.special(q); if (q.buf === 's') q.buf = null;
     if (q.buf === 'u') { q.buf = null; if (q.M.sk && q.cd <= 0) return this.skill(q); }
@@ -113,7 +115,7 @@ export class Fight {
     if (id === 'grab' && on && !q.done && d < S.reach) { q.done = true; H({ unblock: 1, hs: 40, kb: .7, big: 2 }); }
     if (id === 'rush' && on) { q.inv = 2; if (d > S.reach - 1) q.x += q.dir * .55; if (!q.done && d <= S.reach) { q.done = true; H(); } }
     if (id === 'blink') { if (f < S.s) q.inv = 2; if (f === S.s - 4) { q.x = clamp(o.x + q.dir * 6.4, -HALF, HALF); q.dir = o.x >= q.x ? 1 : -1; this.emit('dash', { i: q.i }); } if (on && !q.done && Math.abs(o.x - q.x) <= S.reach) { q.done = true; H(); } }
-    if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + 14); this.emit('mend', { i: q.i }); }
+    if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + (this.live ? 9 : 14)); this.emit('mend', { i: q.i }); }
     if (f >= S.s + S.a + S.r) this.go(q, 'idle');
   }
   special(q) { q.meter = 0; q.buf = null; this.go(q, 'sp'); q.n = 0; q.qk = 1; const o = this.p[1 - q.i]; o.brace = 0; this.stop = 14; this.emit('special', { i: q.i }); if (this.live) { q.qk = 1.15; o.brace = .3; } else if (q.i === this.human) this.ask('special', KITS[q.spk].qte); else this.ask('brace', { kind: 'time', key: 'g', beats: [46], win: 5, say: 'Brace' }); }
@@ -178,15 +180,15 @@ export class Fight {
     if (!armor) { this.go(o, 'hurt'); o.lock = M.hs + (ctr && o.o.style === 'brute' ? 18 : 0); o.v = q.dir * M.kb * (t === 'bounce' ? 1.5 : 1) * (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) * (o.o.avatar === 'cinderhorn' ? .7 : 1); if ((hv && t === 'pull') || M.pull) o.v = -q.dir * .2; if (hv && this.rule.heavy) o.v *= 1.4; } if (hv && q.i === this.human && !this.chained && (was === 'stun' || was === 'crush')) { if (this.live) this.push(o.i, .45, 0, 2, 'chain'); else { this.chained = true; this.ask('chain', { kind: 'seq', n: 4, len: 105, say: 'Punish' }); } } return true;
   }
   mk(q) { return q.T.has('channel') ? 1.4 : 1; }
-  // ---- spirit in slots, in the live fight ----
-  // One freeze can break one slot and no more. Once it has gone the rest of the spirit is out of reach until time has run again: later blows only fill the arrow.
-  // Out of a freeze nothing breaks a slot at all. floor: what is left when this one goes. shut: it has gone
-  mark() { this.marked = this.P; for (const q of this.p) { const z = q.o.max / q.slots; q.floor = Math.max(0, (Math.ceil(q.hp / z - 1e-3) - 1) * z); q.shut = false; } }
+  // ---- one bar, in the live fight: the spin of the top is the health of its fighter ----
+  // hp is the spin, and the game keeps it so. One freeze can knock one slot's worth out of it and no more: after that blows only fill the arrow. Start one with a slot or less and it can be your last.
+  // floor: what the rival cannot get below this time. shut: they have got there. What you spend on your own swings comes on top, so the floor goes down with it.
+  mark() { this.marked = this.P; for (const q of this.p) { q.floor = Math.max(0, q.hp - q.o.max / q.slots); q.shut = false; } }
   spare(o, d) {
-    const z = o.o.max / o.slots; if (!this.P) return Math.max(0, Math.min(d, o.hp - (Math.ceil(o.hp / z - 1e-3) - 1) * z - z * .04)); if (this.marked !== this.P) this.mark(); if (!(o.floor > 0) || o.hp - d > o.floor + .01) return d;
-    d = Math.max(0, o.hp - o.floor); if (!o.shut) { o.shut = true; this.emit('slot', { i: o.i, x: o.x, left: Math.round(o.floor / z), of: o.slots }); this.push(o.i, .5, 0, 2, 'slot'); this.stop = Math.max(this.stop, 12); } return d;
+    if (!this.P) return Math.max(0, Math.min(d, o.hp - .04 * o.o.max)); if (this.marked !== this.P) this.mark(); if (o.floor < .01 * o.o.max || o.hp - d > o.floor + .01) return d;
+    d = Math.max(0, o.hp - o.floor); if (!o.shut) { o.shut = true; this.emit('slot', { i: o.i, x: o.x, last: o.floor <= o.o.max / o.slots }); this.push(o.i, .5, 0, 2, 'slot'); this.stop = Math.max(this.stop, 12); } return d;
   }
-  hurt(q, o, d) { if (this.live && o.hp > 0) d = this.spare(o, d); if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
+  hurt(q, o, d) { if (this.live && o.hp > 0) d = this.spare(o, d * TOLL); if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
   after(q, o) {
     if (this.over) return; this.sig('tick', q, o); if (this.over) return; if (this.rule.rails && q.st === 'hurt' && Math.abs(q.x) > HALF - .2 && !(q.zap > this.t)) { q.zap = this.t + 45; q.v = -Math.sign(q.x) * .3; this.emit('zap', { i: q.i, x: q.x }); this.hurt(o, q, 6); if (this.over) return; }
     if (q.hang && o.st !== 'sp') q.hang = 0; if (q.cd > 0) q.cd--;
