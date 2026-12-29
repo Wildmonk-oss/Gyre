@@ -5,7 +5,7 @@ masses and then fused by Blender's voxel remesher into ONE skin, so a limb grows
 feather, claw) are laid over it as clean separate surfaces. Everything is bound to the joints rogue/avatar.js drives and written as one mesh, `skin`.
 
 The model has no colours of its own, only which of the fighter's five goes where, so it follows the paint of the top it stands on:
-  COLOR_0 = main, acc, steel, glow (what is left is dark)     _DET = open to the light, how far along a horn, how sharp the edge, 1 for a smooth claw
+  COLOR_0 = main, acc, steel, glow (what is left is dark)     _DET = open to the light, how far along a horn, how sharp the edge (on hair: how far round the lock), 1 for a smooth claw
 """
 import json, math, struct
 import bpy, bmesh
@@ -30,11 +30,11 @@ def spline(P, n):
 
 class Geo:
     """A piece: points, faces, u (0 to 1 along it, for horn ridges), a colour name and the joint or region it belongs to."""
-    def __init__(s, v, f, u=None, col='main', on='body'): s.v = np.asarray(v, float); s.f = f; s.u = np.zeros(len(s.v)) if u is None else np.asarray(u, float); s.col = col; s.on = on; s.horn = s.claw = s.hair = s.iron = False
+    def __init__(s, v, f, u=None, col='main', on='body'): s.v = np.asarray(v, float); s.f = f; s.u = np.zeros(len(s.v)) if u is None else np.asarray(u, float); s.col = col; s.on = on; s.horn = s.claw = s.hair = s.iron = False; s.hard = 0; s.seg = 2; s.k = None
     def set(s, col=None, on=None): s.col = col or s.col; s.on = on or s.on; return s
     def ridged(s): s.horn = True; return s                                  # steel + ridged = real horn: rings and a darker root
-    def tress(s): s.hair = True; return s                                   # dark + tress = a lock of hair: strands from root (u 0) to tip
-    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw, g.hair, g.iron = s.horn, s.claw, s.hair, s.iron; return g
+    def tress(s, n=6): s.hair = True; s.k = np.abs((np.arange(len(s.v)) % n) / n * 2 - 1); return s                                   # dark + tress = a lock of hair: strands from root (u 0) to tip
+    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw, g.hair, g.iron, g.hard, g.seg, g.k = s.horn, s.claw, s.hair, s.iron, s.hard, s.seg, s.k; return g
     def move(s, d=(0, 0, 0), R=None, k=1): s.v = (s.v * k) @ (np.eye(3) if R is None else R).T + np.asarray(d, float); return s
     def to(s, frame): s.v = frame(s.v); return s                            # from a limb's own space into the body's
     def grow(s, k, about): s.v = (s.v - about) * k + about; return s         # bigger or smaller about a point
@@ -43,7 +43,11 @@ def forged(gs):
     """Dark parts that are blackened steel, not leather."""
     for g in gs: g.iron = g.col == 'dark'
     return gs
-def SWAP(n): return n[:-1] + 'R' if n.endswith('L') else n
+def crisp(gs, w=.03, seg=2):
+    """Pieces with true flat faces: every sharp edge is planed off w wide and worn bright, instead of being shaded round. seg=1 costs half as much, for small or many."""
+    for g in gs if isinstance(gs, list) else [gs]: g.hard, g.seg = w, seg
+    return gs
+def SWAP(n): return '+'.join(q.split(':')[0][:-1] + 'R' + q[len(q.split(':')[0]):] if q.split(':')[0].endswith('L') else q for q in n.split('+'))
 def pair(gs):
     """Those made for the left, and their mirror images."""
     gs = gs if isinstance(gs, list) else [gs]; return gs + [g.flip() for g in gs]
@@ -72,6 +76,15 @@ def ball(c, r, R=None, col='main', on='body', n=20):
     r = np.array([r] * 3 if np.isscalar(r) else r, float); m = n // 2 + 1; th = np.linspace(.02, math.pi - .02, m); a = np.arange(n) / n * 2 * math.pi
     v = np.array([(math.sin(t) * math.cos(b), math.sin(t) * math.sin(b), math.cos(t)) for t in th for b in a]) * r; v = v @ (np.eye(3) if R is None else R).T + np.asarray(c, float)
     f = [(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(m - 1) for j in range(n)] + [tuple(range(n)), tuple((m - 1) * n + j for j in range(n))[::-1]]; return Geo(v, f, None, col, on)
+def bar(S, side=(0, 1, 0), ch=.38, under=.25, col='dark', on='body'):
+    """An eight-sided bar, the building block of anything with angles: S = [(point, half-width, height above, height below)...]. ch and under: how much of the
+    corners is cut away above and below. `side` runs across it; above is where the way along crossed with `side` points."""
+    P = np.array([q[0] for q in S], float); T = np.gradient(P, axis=0); V = []
+    for p, t, (_, w, h, d) in zip(P, T, S):
+        t = unit(t); b = np.asarray(side, float); b = unit(b - t * b.dot(t)); n = np.cross(t, b)
+        V += [p + b * x + n * z for x, z in ((-w, -d * (1 - under)), (-w * (1 - under), -d), (w * (1 - under), -d), (w, -d * (1 - under)), (w, h * (1 - ch)), (w * (1 - ch), h), (-w * (1 - ch), h), (-w, h * (1 - ch)))]
+    L = len(S); return Geo(V, [(i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j) for i in range(L - 1) for j in range(8)] + [tuple(range(8))[::-1], tuple((L - 1) * 8 + j for j in range(8))], None, col, on)
+def rivet(p, d, r=.07, col='acc', on='body'): return lathe([(r, -r * .8), (r, r * .25), (r * .55, r * .7)], p, d, 8, col=col, on=on)
 def lathe(prof, c=(0, 0, 0), axis=(0, 0, 1), n=28, squash=(1, 1), col='main', on='body', x=(1, 0, 0)):
     """Turned shape: prof = [(radius, height along axis)...] from bottom to top; closed at both ends."""
     z = unit(axis); x = np.asarray(x, float); x = x - z * x.dot(z); x = unit(x if np.linalg.norm(x) > 1e-3 else np.cross(z, [0, 1, 0])); y = np.cross(z, x); a = np.arange(n) / n * 2 * math.pi
@@ -165,7 +178,9 @@ class Fighter:
     # which joints move a point, for the soft regions: body neck head arm[L|R] tail wing[L|R]; any joint's name for a hard part
     def bind(s, P, region):
         W = np.zeros((len(P), len(s.bones))); I = s.ix; reg = region
-        if reg == 'body': W[:, 0] = 1
+        if ':' in reg:                                                      # shared between joints: 'chest:.4+halfL:.6'
+            for q in reg.split('+'): b, k = q.split(':'); W[:, I[b]] += float(k)
+        elif reg == 'body': W[:, 0] = 1
         elif reg in ('arm2L', 'arm2R'): V = s.two.bind(P, 'arm' + reg[-1]); W[:, 0] = V[:, 0]; W[:, I['half2R']:I['half2R'] + 8] = V[:, 3:11]
         elif reg in ('armL', 'armR', 'foreL', 'foreR'):
             q = reg[-1]; Q = P * A(1, 1 if q == 'L' else -1, 1); r0 = s.rig['r0']; e = step(-.45 * s.rig['r1'], .45 * s.rig['r1'], (Q - s.el) @ unit(s.dU + s.dF)); w = step(-.3, .3, (Q - s.ha) @ s.dF) * (e > .5); a = step(0, 1.1 * r0, (Q - s.sh) @ s.dU); W[:, I['half' + q]] = (1 - a) * (1 - e); W[:, I['up' + q]] = a * (1 - e); W[:, I['fo' + q]] = e * (1 - w); W[:, I['hand' + q]] = e * w
@@ -206,7 +221,14 @@ class Fighter:
             ob = to_mesh([g]); bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ob.data); bm.free()
             if sub: bake(ob, ('SUBSURF', dict(levels=sub, render_levels=sub)))
             if thin < 1 and not g.horn and len(g.f) > 150: bake(ob, ('DECIMATE', dict(ratio=thin, use_collapse_triangulate=True)))
-            v, N, t = arrays(ob.data); bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on), soft=False))
+            wear = None
+            if g.hard:                                                          # plane the edges, then let the big faces keep their own direction
+                ob.data.materials.append(None); ob.data.materials.append(None); bake(ob, ('BEVEL', dict(width=g.hard, segments=g.seg, limit_method='ANGLE', angle_limit=math.radians(24), material=1, use_clamp_overlap=True))); me = ob.data; n_ = np.zeros((len(me.vertices), 3)); big = np.zeros(len(n_), bool)
+                for f in me.polygons:
+                    if f.material_index != 1 or f.area > g.hard ** 2 * 30: big[list(f.vertices)] = True
+                    n_[list(f.vertices)] += np.array(f.normal) * (f.area ** 1.5 + 1e-9) * (1 if f.material_index == 1 else 40)
+                wear = np.where(big, .5, .08); hardN = n_ / (np.linalg.norm(n_, axis=1)[:, None] + 1e-12)
+            v, N, t = arrays(ob.data); N = N if wear is None else hardN; bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=wear if wear is not None else g.k if g.k is not None and len(g.k) == len(v) else np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on), soft=False))
         return s
     def write(s, path):
         o = s.out; b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())

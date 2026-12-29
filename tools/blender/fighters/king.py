@@ -18,7 +18,7 @@ def build():
     b += [loft([(-.15, 0, 1.6), (.0, 0, 2.2), (.25, 0, 2.7)], [(.55, .62), (.44, .5), (.42, .46)], 18, up=(1, 0, 0), col='main', on='neck'), ball(H((-.02, 0, .55))[0], (.72, .66, .85), None, 'main', 'head')]
     arm = [loft([F.sh + A(0, -.3, .1), F.sh, F.up((0, 0, .8))[0], F.up((0, 0, 1.8))[0], F.el, F.fo((0, 0, .6))[0], F.fo((0, 0, 1.6))[0], F.ha], [.55, .58, .5, .4, .4, .46, .36, .3], 16, 40, on='armL', col='main')]
     lean = [loft([T.sh + A(-.1, -.45, .1), T.sh, T.up((0, 0, .8))[0], T.up((0, 0, 1.7))[0], T.el, T.fo((0, 0, .5))[0], T.fo((0, 0, 1.5))[0], T.ha], [.36, .36, .34, .24, .25, .31, .2, .17], 14, 40, on='arm2L', col='main')]; s2, c2 = open_hand(T, 1.0, 4, w=.33, L=1.25, r=.092, wrist=(.17, .18), spread=10, claw=dict(L=.50, r=.9, col='glow'), on='arm2L'); lean += [g.set('main') for g in s2]
-    F.flesh(b + pair(arm + lean), vox=.08, smooth=5, tris=11000); glove, knuck = fist(F, 1.34, wrist=(.27, .29)); F.flesh(pair(glove), vox=.05, smooth=2, tris=6500, marks=knuck)
+    F.flesh(b + pair(arm + lean), vox=.08, smooth=5, tris=11000); F.add(pair(gauntlet(F, 1.34, plate='main', knuckle='dark', cuff=(.52, .47), reach=-.50)))
     # breastplate: a keeled shell, split down the middle where the light shows
     def breast(u, v):
         a = math.radians((u - .5) * 205); z = 1.75 - v * 2.95; w = np.interp(v, [0, .2, .45, .75, 1], [1.05, 1.62, 1.66, 1.12, .88]); d = np.interp(v, [0, .25, .5, .8, 1], [.62, 1.12, 1.24, .92, .80]); return A(math.cos(a) * d + .16 * max(0, 1 - abs(a) * 2.2) * math.sin(v * math.pi), math.sin(a) * w, z - .35 * max(0, 1 - abs(a) * 1.3) * v ** 2 - (.32 * math.cos(a) ** 6 if v < .01 else .32 * math.cos(a) ** 6 * (1 - v)))
@@ -35,9 +35,8 @@ def build():
     sh += lame(F.sh + A(-.05, -.35, .22), rot(-20, 0, 0), (1.12, .98, 1.12), 12, 66, 'chest', 210, 180, 'main', 'dark', flare=.16, thick=.12)
     sh += [horn([F.sh + A(-.1 + x, .42 + d, .72), F.sh + A(-.2 + x * 1.5, .95 + d * 1.5, 1.35), F.sh + A(-.45 + x * 2.0, 1.05 + d * 2, L)], r, on='halfL') for x, d, L, r in ((0, 0, 2.35, .30), (.52, -.05, 1.75, .22), (-.55, -.05, 1.85, .22))]
     # arm plates
-    sh += tube(F.up, .95, 1.85, lambda v: .62 - .06 * v, 'upL', 'main') + tube(F.fo, .55, 2.35, lambda v: .52 + .10 * v ** 2.2, 'foL', 'dark', 'dark', .11, .05, tilt=.1, n=34) + tube(F.fo, 2.05, 2.42, lambda v: .52 - .03 * v, 'foL', 'main', 'main', .12, .05, n=30) + tube(F.fo, .28, .8, lambda v: .60 - .04 * v, 'foL', 'main')
+    sh += tube(F.up, .95, 1.85, lambda v: .62 - .06 * v, 'upL', 'main') + tube(F.fo, .55, 2.35, lambda v: .52 + .10 * v ** 2.2, 'foL', 'dark', 'dark', .11, .05, tilt=.1, n=34) + tube(F.fo, .28, .8, lambda v: .60 - .04 * v, 'foL', 'main')
     el = lambda P: F.el + (F.up(P) - F.sh); sh += lame(F.el, np.array([el([(1, 0, 0)])[0] - F.el, el([(0, 1, 0)])[0] - F.el, el([(0, 0, 1)])[0] - F.el]).T @ rot(0, 90, 0), (.62, .62, .66), 0, 72, 'foL', 359, 0, 'dark', 'main'); sh += [horn([F.fo((.55, 0, z))[0], F.fo((1.0, 0, z - .1))[0], F.fo((1.38, 0, z - .55))[0]], .2, on='foL') for z in (1.0, 1.55)]
-    sh += [ball(F.hand([(1.36, (i - 1.5) * .368, .44)])[0], (.17, .15, .12), col='dark', on='handL', n=10) for i in range(4)]
     F.add(pair(sh + c2 + tube(T.fo, 1.35, 2.2, lambda v: .30 + .1 * v, 'fo2L', 'dark', 'steel', .07, .04)), thin=.45)
     # gorget, mask and helm
     F.add(shell(lambda u, v: A(math.cos(u * 2 * math.pi) * (.92 - .30 * v) + .04 + .14 * v, math.sin(u * 2 * math.pi) * (1.12 - .42 * v), 1.62 + v * .85), 30, 6, .11, .05, 'dark', 'main', 'neck', closed=True), thin=.45)

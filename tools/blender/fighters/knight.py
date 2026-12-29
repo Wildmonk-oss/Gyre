@@ -96,17 +96,8 @@ def build():
     out = unit(np.cross(F.dF, F.dU)); out = out if out[1] > 0 else -out; ex = F.up((1, 0, 0))[0] - F.sh; ez = unit(F.dU + F.dF)
     arm += [g.set(on='foL') for g in [loft([F.el + out * o - ex * x + ez * z for o, x, z in ((.60, .10, -.92), (.74, .12, -.45), (.78, .16, 0), (.74, .12, .45), (.60, .10, .92))], [(.05, .10), (.09, .46), (.13, .60), (.09, .46), (.05, .10)], 14, 13, up=out, sec='lens', cap=0, col='steel')]] + [lathe([(.03, .16), (.13, .12), (.18, .02), (.12, -.05)], F.el + out * .82 - ex * .14, out, 10, col='acc', on='foL')]
     F.add(pair(arm))
-    # gauntlets: a bell cuff, a plate over the back of the hand, knuckles, and lames down the closed fingers
-    k = 1.22; hp = lambda *P: F.hand([(x * k, y * k, z * k) for x, y, z in P]); clench, part = fist(F, k, col='steel', wrist=(.27, .29)); hard = []
-    for i in range(4):
-        y = (i - 1.5) * .275; l = [.96, 1.04, .98, .85][i]; x_ = [-.02, .03, .0, -.07][i]; pth = hp((.72 + x_, y, .14), (1.02 + x_, y, .17), (1.19 + x_, y, -.12 * l), (1.17 + x_, y, -.41 * l), (.86 + x_, y, -.54 * l), (.56, y, -.44 * l)); C = spline(pth, 33); T = np.gradient(C, axis=0)
-        for j, (a, b) in enumerate([(6, 13), (11, 18), (17, 24)]):
-            def lame(u, v, a=a, b=b, y=y, j=j): i0 = a + (b - a) * v; q = int(min(31, i0)); f = i0 - q; c = C[q] * (1 - f) + C[q + 1] * f; t = unit(T[q]); s = F.hand([(0, 1, 0)])[0] - F.ha; n = np.cross(t, s); n = -n if n @ (c - hp((.6, y, -.2))[0]) < 0 else n; th = (u * 2 - 1) * 1.5; return c + (n * math.cos(th) + s * math.sin(th)) * k * (.200 - .02 * v - .004 * j)
-            hard += [g.set(on='handL') for g in shell(lame, 6, 3, .05, col='steel')]
-        hard.append(ball(hp((.98 + x_, y, .33))[0], (.13, .125, .11), col='acc', on='handL', n=10))
-    F.flesh(pair(clench), vox=.055, smooth=3, tris=3000, marks=part)
-    def meta(u, v): th = (u * 2 - 1) * 1.45; return hp((-.22 + (1.02 - .24 * abs(u - .5) * 2) * v, (.50 + .13 * v) * math.sin(th * .92), .06 + .36 * math.cos(th * .92) + .05 * math.exp(-(th / .15) ** 2)))[0]
-    hard += [g.set(on='handL') for g in shell(meta, 11, 4, .08, col='main')]
+    # gauntlets: hinged plate, tucked into a bell cuff
+    hard = gauntlet(F, 1.22, plate='steel', hinge='dark', cuff=(.39, .38), reach=-.36)
     hard += [g.set(on='foL') for g in tube(F.fo, 'foL', 1.45, 2.45, lambda v: .44 + .36 * (1 - v) ** 1.6, m=5, col='steel', rims=(0,), ridge=.05)]; F.add(pair(hard))
 
     # ---- helm: gorget lames, skull with a comb, a snouted visor on a pivot

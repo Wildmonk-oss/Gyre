@@ -16,8 +16,8 @@ def build():
     arm = pair([loft([F.sh + A(0, -.3, .1), F.sh, F.up((0, 0, .8))[0], F.up((0, 0, 1.8))[0], F.el, F.fo((0, 0, .6))[0], F.fo((0, 0, 1.6))[0], F.ha], [.58, .62, .54, .44, .43, .5, .4, .32], 16, 40, on='armL', col='dark')])
     pad = lambda P: -.035 * np.exp(-((((P[:, 2] * 1.5) % 1) - .5) / .13) ** 2) * (np.abs(P[:, 1]) < 1.7) * (P[:, 2] < .3)                    # quilting round the middle
     F.flesh(b + arm, vox=.08, smooth=5, tris=10000, marks=[pad])
-    gk = 1.34; grip, knuck = fist(F, gk, col='dark', wrist=(.30, .30), fr=roll); left, tips = open_hand(F, 1.36, 4, w=.42, L=1.05, r=.122, wrist=(.28, .29), spread=9, pitch=(12, -20, -44), claw=dict(L=.30, r=.96, hook=34, col='dark'), col='dark')
-    F.flesh(left + [g.flip() for g in grip], vox=.05, smooth=2, tris=8500, marks=[lambda P, m=m: m(P) * (P[:, 1] < 0) for m in knuck])
+    gk = 1.34; F.add([g.flip() for g in gauntlet(F, gk, fr=roll, knuckle='steel', hinge='dark', cuff=(.50, .46), reach=-.45)]); left, tips = open_hand(F, 1.36, 4, w=.42, L=1.05, r=.122, wrist=(.28, .29), spread=9, pitch=(12, -20, -44), claw=dict(L=.30, r=.96, hook=34, col='dark'), col='dark')
+    F.flesh(left, vox=.05, smooth=2, tris=5000)
     F.add(tips)
     # breastplate: broad, flat-fronted, with a ridge and a shoulder yoke
     def breast(u, v): a = math.radians((u - .5) * 215); z = 1.6 - v * 2.35; w = np.interp(v, [0, .2, .5, 1], [1.12, 1.62, 1.68, 1.28]); d = np.interp(v, [0, .25, .5, 1], [.72, 1.16, 1.30, 1.08]); c = abs(math.cos(a)) ** .75 * np.sign(math.cos(a)); return A(c * d, math.sin(a) * w, z - .30 * max(0, math.cos(a)) ** 6 * (1 - v))

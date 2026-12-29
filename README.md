@@ -30,7 +30,7 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
-1. Pick one of eleven tops, including a dragon, a river hellbender, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick. Drag the fighter (or use the arrow keys) to turn it all the way round.
+1. Pick one of eleven tops, including a dragon, a river frog, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick. Drag the fighter (or use the arrow keys) to turn it all the way round.
 2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss drawn at random from five. Three acts, three lives.
 3. Launch with a minigame: timing, mash or rhythm, depending on your launcher (common, rare or prize).
 4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
@@ -64,7 +64,8 @@ On a touch screen, tap the on-screen buttons.
 | File | Job |
 | --- | --- |
 | `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
-| `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which |
+| `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which. |
+| `wings.js` | the 3 to 5 jagged blades round the edge of a top, with their inlays, ribs and fins. Looks only. `WING` in `rogue/data.js` says which blade gets which |
 | `cover.js` | the gem-cut plastic cover on top of a blade: one design per character (`COVERS` in `rogue/data.js`), fitted to any blade's outline |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |

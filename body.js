@@ -1,5 +1,5 @@
 // What a top looks like between its real outline and the floor: the cross-section of the bare metal blade, and the base under it. The plastic on top is in cover.js.
-// Looks only. The simulator never reads any of this; the widest line of every body is the outline it collides, and nothing sticks out past it by more than a hair.
+// Looks only. The simulator never reads any of this; the outline it collides is as far out as anything reaches, and nothing sticks out past it by more than a hair.
 // Used when a spec carries `look: { body, h }`. Lengths in cm (scene units), angles in radians.
 import * as THREE from 'three';
 const TAU = Math.PI * 2, fr = x => x - Math.floor(x), tri = x => Math.abs(fr(x) - .5) * 2, box = (x, w, s = .05) => { const u = fr(x); return Math.max(0, Math.min(1, u / s, (w - u) / s)); };
@@ -32,6 +32,13 @@ export const BODIES = {
   whip: { p: [[1.05, 0], [.55, .18, .14], [.1, .38, .16], [0, .44], [0, .48], [.1, .52, .1], [.36, .68, .2], [.76, 1, .16]], m: (a, k, n, s) => box(a * 2 * n / TAU + s * k * 1.1, .3, .12) },
   // ---- the dragon's own: a scaled hide drawn up to a fanged edge, with three serpents lying along the top of it, heads out over the fangs ----
   wyrm: { p: [[1.05, 0], [.66, .14, .1], [.3, .32, .16], [.04, .45, .06], [0, .5], [0, .58], [.08, .64, .1], [.3, .78, .16], [.58, 1, .06]], m: (a, k, n) => tri(a * 24 / TAU + Math.round(k * 9) * .5) },
+  // ---- built up: stacked, ribbed, shingled ----
+  tier: { p: [[1.0, 0], [.72, .1], [.72, .2], [.36, .22], [.36, .4], [0, .43], [0, .66], [.26, .69], [.26, .84], [.54, .87], [.56, 1]], m: () => 0 },
+  saucer: { p: [[1.05, 0], [.6, .16], [.22, .34], [0, .45], [0, .53], [.2, .66], [.52, .82], [.95, 1]], m: () => 0 },
+  crystal: { p: [[1.0, 0], [.52, .2, .22], [.12, .42, .26], [0, .48, .02], [0, .6, .02], [.08, .66, .34], [.26, .86, .3], [.54, 1, .1]], m: (a, k) => tri(a * 9 / TAU + (k > .55 ? .5 : 0)) },
+  vent: { p: [[1.0, 0], [.68, .14], [.42, .18, .2], [.14, .42, .3], [0, .47], [0, .58], [.04, .62, .3], [.08, .84, .3], [.26, .9], [.4, 1]], m: (a, k) => box(a * 32 / TAU, .46, .1) },
+  rope: { p: [[1.0, 0], [.64, .15, .12], [.24, .34, .2], [0, .48, .05], [0, .64, .05], [.1, .76, .2], [.3, .9, .18], [.52, 1, .05]], m: (a, k, n, s) => .5 + .5 * Math.cos(a * 15 + s * k * 13) },
+  shingle: { p: [[1.0, 0], [.72, .12, .12], [.5, .16, .2], [.3, .32, .2], [.12, .36, .2], [0, .48, .04], [0, .6, .04], [.04, .64, .24], [.18, .78, .24], [.2, .82, .24], [.42, 1, .12]], m: (a, k, n, s) => fr(s * a * 18 / TAU + (Math.round(k * 5) % 2) * .5) },
   // ---- in between ----
   claw: { p: [[1.0, 0], [.6, .16, .16], [.2, .38, .24], [0, .5, .03], [0, .72, .03], [.1, .78, .28], [.14, .84, .28], [.42, 1, .1]], m: (a, k, n, s) => chip(s * (a + k * .5), 14, k < .5 ? 6 : 33) },
   bell: { p: [[1.0, 0], [.76, .1, .1], [.46, .24, .16], [.18, .42, .16], [0, .6], [0, .74], [.12, .88], [.4, 1]], m: (a, k, n) => .5 - .5 * Math.cos(a * n * 2) },
@@ -42,13 +49,17 @@ export const BODIES = {
 const lerpK = (P, q) => { for (let i = 1; i < P.length; i++) if (q <= P[i][0]) { const [x, y] = P[i - 1], [X, Y] = P[i]; return X - x < 1e-6 ? Y : y + (Y - y) * (q - x) / (X - x); } return 1; };
 const NR = 720, at = (R, a) => R[((Math.round(a / TAU * NR) % NR) + NR) % NR] * 100;
 
-// c: { R outline (m), ri, z0, z1, lo, hi (bevel insets), n lobes, dir, ring(profile, seg, material), metal }. Returns the rim mesh, and the height of its top face so the cover can
+// c: { R outline (m), build how high it stands (BUILDS in rogue/data.js), base the narrower one it is drawn with when it carries wings (wings.js), ri, z0, z1, lo, hi (bevel insets), n lobes, dir, ring(profile, seg, material), metal }. Returns the rim mesh, and the height of its top face so the cover can
 // follow it down to the edge.
 export function drawBody(name, c) {
-  const B = BODIES[name] || BODIES.bell, { R, ri, z0, z1, n, dir } = c, H = z1 - z0, zk = k => z0 + H * k, belly = B.p.findIndex(q => q[0] === 0), bev = k => (c.lo * (1 - k) + c.hi * k) * .8;
-  const prof = [{ r: ri, z: z0 + .05 }, ...B.p.map(([d, k, w], i) => ({ d: d + bev(k), z: zk(k), min: ri + (i > belly ? .2 : .05), f: w ? a => w * B.m(a, k, n, dir) : null })), { r: ri + .16, z: z1 }, { r: ri + .1, z: z1 + .03 }, { r: ri + .02, z: z1 - .1 }];
-  const rim = c.ring(prof, NR, c.metal), up = B.p.slice(belly), top = (a, r) => zk(lerpK(up, Math.max(0, at(R, a) - r)));
-  return { rim, top, foot: Math.max(ri, Math.min(...Array.from(R)) * 100 - 1.0) };
+  const B = BODIES[name] || BODIES.bell, { R, ri, z0, z1, n, dir } = c, base = c.base || R, ix = a => ((Math.round(a / TAU * NR) % NR) + NR) % NR, back = a => (R[ix(a)] - base[ix(a)]) * 100, cut = base !== R, H = z1 - z0, zk = k => z0 + H * k, bev = k => (c.lo * (1 - k) + c.hi * k) * .8, low = Math.min(...base) * 100, foot = cut ? 1.08 : Math.max(ri, low - 1.0);
+  let p = B.p; if (cut) {                                       // with wings there is no wall anywhere: one long cone from the edge down to the base, and a low dome above it. The body's own steps show in it as terraces, more or less of them (build.step), never upright
+    const f = B.p.findIndex(q => q[0] === 0), l = B.p.findLastIndex(q => q[0] === 0), a = B.p[f][1], b = B.p[l][1], { m = .64, step: q = .3 } = c.build || {}, D = low - foot - .04, U = low - ri - .2, d0 = B.p[0][0], d1 = B.p.at(-1)[0] || 1;
+    p = [...B.p.slice(0, f).map(([d, k, w = 0]) => [D * ((1 - q) * (1 - k / a) + q * d / d0), k / a * m, w * .4]), [0, m, 0], ...B.p.slice(l + 1).map(([d, k, w = 0]) => { const u = (k - b) / (1 - b); return [U * ((1 - q) * u + q * d / d1), m + u * (1 - m), w * .4]; })];
+  }
+  const belly = p.findIndex(q => q[0] === 0), prof = [cut ? { r: foot - .3, z: z0 - .02 } : { r: ri, z: z0 + .05 }, ...p.map(([d, k, w], i) => ({ d: d + bev(k), z: zk(k), min: cut ? i > belly ? ri + .1 : .9 : ri + (i > belly ? .2 : .05), f: cut ? w ? a => w * B.m(a, k, n, dir) + back(a) : back : w ? a => w * B.m(a, k, n, dir) : null })), { r: ri + (cut ? .06 : .16), z: z1 }, { r: ri + .1, z: z1 + .03 }, { r: ri + .02, z: z1 - .1 }];
+  const rim = c.ring(prof, NR, c.metal), up = p.slice(belly), top = (a, r) => zk(lerpK(up, Math.max(0, at(base, a) - r)));
+  return { rim, top, belly: zk((p[belly][1] + p.findLast(q => q[0] === 0)[1]) / 2), foot };
 }
 
 // The base, one design per core: it carries the taper on from the blade's belly to the tip. c: { rb radius under the blade, zb its height, cz core height, gr and gz the gear, ring, plas, colors }
@@ -57,17 +68,17 @@ export function drawBase(core, c) {
   const add = (P, mat, f, seg = 240) => g.add(c.ring(P.map(([r, k, q]) => ({ r, z: y(k), f: q && f ? a => q * f(a, k) : null })), seg, mat)), M = new THREE.Object3D();
   const many = (geo, count, mat, put) => { const m = new THREE.InstancedMesh(geo, mat, count); for (let i = 0; i < count; i++) { M.position.set(0, 0, 0); M.rotation.set(0, 0, 0); put(i, i / count * TAU); M.updateMatrix(); m.setMatrixAt(i, M.matrix); } g.add(m); };
   if (core === 'tri' ) {                                       // three keels on a slim cone
-    add([[r0, 0], [w(.18), .3], [w(.42), .7], [w(.6), 1.04]], main); const s = new THREE.Shape([[r0 * .8, y(.02)], [w(.42), y(.12)], [rb * .98, y(.8)], [rb * .98, y(1.05)], [r0 * .8, y(1.05)]].map(q => new THREE.Vector2(...q))), k = new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 1 }); k.translate(0, 0, -.1); k.rotateX(Math.PI / 2); many(k, 3, acc(), (i, a) => { M.rotation.z = a; });
+    add([[r0, 0], [w(.18), .3], [w(.42), .7], [w(.6), 1.04]], main); const s = new THREE.Shape([[r0 * .8, y(.02)], [w(.34), y(.16)], [rb * 1.02, y(.98)], [rb * .8, y(1.05)], [r0 * .8, y(1.05)]].map(q => new THREE.Vector2(...q))), k = new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 1 }); k.translate(0, 0, -.1); k.rotateX(Math.PI / 2); many(k, 3, acc(), (i, a) => { M.rotation.z = a; });
   } else if (core === 'quad') {                                // a stepped block with four feet
-    const f = a => box(a * 4 / TAU, .34, .06); add([[r0, 0], [w(.34), .06, .16], [w(.36), .34, .16], [w(.66), .38, .24], [w(.68), .68, .24], [w(.98), .72, .3], [w(1), 1.04, .3]], main, f); add([[w(.3), .4], [w(.62), .44], [w(.62), .64], [w(.3), .68]], acc());
+    const f = a => box(a * 4 / TAU, .34, .06); add([[r0, 0], [w(.26), .2, .1], [w(.44), .36, .16], [w(.62), .62, .2], [w(.84), .78, .24], [w(1), 1.04, .26]], main, f); add([[w(.3), .4], [w(.56), .5], [w(.68), .62], [w(.4), .68]], acc());
   } else if (core === 'penta') {                               // five petals opening upward
     const f = a => .5 - .5 * Math.cos(a * 5); add([[r0, 0, .02], [w(.14), .2, .1], [w(.36), .46, .24], [w(.7), .76, .4], [w(1), 1.0, .46], [w(.96), 1.05, .46]], hot(), f); add([[r0, 0], [w(.2), .4], [w(.5), .8], [w(.62), 1.04]], main);
   } else if (core === 'nona') {                                // a turbine: eighteen twisted ribs
     add([[r0, 0], [w(.3), .22, .1], [w(.62), .52, .16], [w(.9), .82, .18], [w(1), 1.04, .14]], main, (a, k) => .5 + .5 * Math.cos(a * 18 + k * 3.2), 540); add([[w(.86), .93], [w(1.0), .94], [w(1.01), 1.0], [w(.86), 1.03]], acc());
   } else if (core === 'low') {                                 // a flat saucer with slots cut through its edge
-    add([[r0, 0], [w(.4), .12], [w(.82), .5, .22], [w(1), .7, .3], [w(1), .9, .3], [w(.9), 1.04]], hot(), a => box(a * 12 / TAU, .3, .06), 360); add([[r0, .1], [w(.72), .62], [w(.72), 1.0]], main);
+    add([[r0, 0], [w(.4), .12], [w(.72), .5, .16], [w(.9), .78, .22], [w(1), .98, .22], [w(.9), 1.04]], hot(), a => box(a * 12 / TAU, .3, .06), 360); add([[r0, .1], [w(.72), .62], [w(.72), 1.0]], main);
   } else {                                                     // high: a tall stack of rings, like a spring
-    const P = [[r0, 0]]; for (let i = 0; i < 4; i++) { const k = i / 4; P.push([w(.12 + k * .9), k + .03], [w(.2 + k * .98), k + .09], [w(.2 + k * .98), k + .16], [w(.06 + k * .85), k + .21]); } add(P.map(([r, k]) => [Math.min(r, rb), k]), main); add([[w(.1), .44], [w(.52), .47], [w(.52), .5], [w(.1), .53]], acc());
+    const P = [[r0, 0]]; for (let i = 0; i < 4; i++) { const k = i / 4; P.push([w(.1 + k * .9), k + .05], [w(.24 + k * .92), k + .17], [w(.16 + k * .9), k + .21]); } add(P.map(([r, k]) => [Math.min(r, rb), k]), main); add([[w(.1), .44], [w(.52), .47], [w(.52), .5], [w(.1), .53]], acc());
   } return g;
 }
 // gear teeth under the base: how many, and how wide, long and tall (mm / 10)
