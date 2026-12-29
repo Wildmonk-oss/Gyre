@@ -1,9 +1,10 @@
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
 export const STASIS = { len: 285, reach: .1, auto: 3.6, again: 1.7, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
-// ---- stamina ----
-// Swings and dashes cost breath, and it comes back when you stop. Swing without it and the rest is paid in spin.
-export const COST = { l: 11, h: 25, d: 7, u: 20 }, BREATH = { max: 100, back: 17 };
+// ---- spin is the ammunition ----
+// Every swing is paid for out of the top's own spin, as a share of a full one. Land it and most of that is won back; miss and it is gone. Dashes are free.
+// Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
+export const COST = { l: .017, h: .045, d: 0, u: .04 }, WON = .6, FUMES = .08;
 // ---- bits ----
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
@@ -11,13 +12,13 @@ export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defe
 export const EDGE = 1.15, BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 const B = (type, plan, good, bad, o) => ({ type, plan, good, bad, ...o });
 export const BITS = {
-  flat: B('attack', 'Rush', 'Heavies cost far less and store more force.', 'Your breath comes back slowly. Win early.', { heavy: .58, knock: 1.4, back: .92, dmg: 1.14 }),
-  rubber: B('attack', 'All in', 'Everything you land hits a third harder and stores much more force.', 'Every swing also burns your own spin.', { dmg: 1.33, knock: 1.5, burn: .006 }),
-  dash: B('attack', 'Rail rider', 'After a rail dash, your swings in the next freeze cost nothing and the first to land hits like a truck.', 'Without a rail it is only an ordinary bit.', { rail: 1, dmg: 1.12, knock: 1.1 }),
-  needle: B('defense', 'Counter', 'Hard to launch. After a parry your next blow does double.', 'Blows you start yourself are weak.', { held: .6, dmg: .8, riposte: 2 }),
-  orb: B('defense', 'Wall', 'Blocking gives breath back instead of costing it, and heavies barely crack your guard.', 'You hit a little softer.', { guard: 11, wall: .4, dmg: .95, held: .78 }),
-  ball: B('stamina', 'Patience', 'Hold back and it builds: the next blow lands up to twice as hard.', 'Take a hit and you lose the build-up.', { wait: .3, back: 1.12, held: 1 }),
-  bearing: B('stamina', 'Long game', 'Your breath comes back much faster, and blows take more spin.', 'They store little force, so knockouts are rare.', { back: 1.45, dmg: .78, knock: .55, drain: 1.25 }),
+  flat: B('attack', 'Rush', 'Heavies cost far less and store more force.', 'Miss with one and it costs double. Pick your moment.', { heavy: .5, knock: 1.4, miss: 2, dmg: 1.2, cost: .85 }),
+  rubber: B('attack', 'All in', 'Everything you land hits a third harder and stores much more force.', 'Every swing costs half as much spin again, landed or not.', { dmg: 1.36, knock: 1.5, burn: .006, cost: .85 }),
+  dash: B('attack', 'Rail rider', 'After a rail dash, your swings in the next freeze cost nothing and the first to land hits like a truck.', 'Without a rail it is only an ordinary bit.', { rail: 1, dmg: 1.22, knock: 1.2, cost: .8 }),
+  needle: B('defense', 'Counter', 'Hard to launch. After a parry your next blow does nearly double.', 'Blows you start yourself are weak.', { held: .65, dmg: .8, riposte: 1.9 }),
+  orb: B('defense', 'Wall', 'Every blow you block winds your spin back up, and heavies barely crack your guard.', 'You hit a little softer.', { guard: .005, wall: .4, dmg: .9, held: .9 }),
+  ball: B('stamina', 'Patience', 'Hold back and it builds: the next blow lands up to twice as hard.', 'Take a hit and you lose the build-up.', { wait: .3, held: 1 }),
+  bearing: B('stamina', 'Long game', 'Swings cost half the spin, and your blows take more of theirs.', 'They store little force, so knockouts are rare.', { cost: .5, dmg: .78, knock: .55, drain: 1.25 }),
   taper: B('balance', 'Mix-up', 'Switch between lights and heavies and each one hits 25% harder and costs less.', 'Repeat a string and it costs more.', { mix: 1.25 }),
 };
 // how to beat each one, for the card before a round
@@ -33,37 +34,43 @@ const RULE = {
   dmg: (f, q, o, n) => f.brawl.dmg(q.i, n),
   land(f, q, o, n) { f.brawl.landed(q.i, n); },
   took(f, q, o, d) { f.brawl.wait[q.i] = 0; },
-  block(f, q, o, parry) { const w = f.brawl, b = w.bit[q.i]; w.gain(q.i, b.guard ?? (parry ? 12 : -5)); if (parry && b.riposte) w.rip[q.i] = true; },
+  block(f, q, o, parry) { const w = f.brawl, b = w.bit[q.i]; w.win(q.i, (b.guard || 0) + (parry ? .02 : 0)); if (parry && b.riposte) w.rip[q.i] = true; },
 };
 export class Brawl {
   constructor(f, tips = []) {
-    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.breath = [BREATH.max, BREATH.max]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.burn = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
+    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.burn = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
     this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.rules = [...q.rules, RULE]; q.wall = this.bit[i].wall || 1; });
   }
-  gain(i, n) { this.breath[i] = Math.max(0, Math.min(BREATH.max, this.breath[i] + n)); }
-  cost(i, k) { const b = this.bit[i]; let c = COST[k] || 0; if (this.free[i]) return 0; if (k === 'h') c *= b.heavy || 1; if (b.mix && (k === 'l' || k === 'h')) c *= this.last[i] === k ? 1.2 : .75; return Math.round(c); }
-  pay(i, k) { const c = this.cost(i, k), short = Math.max(0, c - this.breath[i]); this.gain(i, -c); this.burn[i] += short * .0032 + (k === 'l' || k === 'h' ? this.bit[i].burn || 0 : 0); return short > 0; }
-  can(i, k) { return this.breath[i] >= this.cost(i, k); }
-  swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i]; this.pay(i, k); let D = 1, K = 1; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
+  // spin: how much each top has, 0 to 1, told by the game. burn: what this freeze has cost it so far, paid when time comes back
+  win(i, n) { this.burn[i] = Math.max(-.08, this.burn[i] - n); }
+  left(i) { return Math.max(0, this.spin[i] * Math.max(.7, Math.min(1, 1 - .55 * this.cost_[i])) + .16 * this.cost_[1 - i] * this.spin[i] - this.burn[i]); }
+  cost(i, k) { const b = this.bit[i]; let c = COST[k] || 0; if (this.free[i] || !c) return 0; c *= b.cost || 1; if (k === 'h') c *= b.heavy || 1; if (b.mix && (k === 'l' || k === 'h')) c *= this.last[i] === k ? 1.25 : .75; return c + (k === 'l' || k === 'h' ? b.burn || 0 : 0); }
+  can(i, k) { return this.left(i) - this.cost(i, k) >= FUMES; }
+  // returns true when there was nothing left to pay with
+  pay(i, k) { if (this.miss?.[i]) { this.burn[i] += this.miss[i]; this.miss[i] = 0; } const c = this.cost(i, k); if (c && !this.can(i, k)) { this.paid[i] = 0; return true; } this.burn[i] += c; this.paid[i] = c; if (this.bit[i].miss && k === 'h') (this.miss ||= [0, 0])[i] = c * (this.bit[i].miss - 1); return false; }
+  swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i], dry = this.pay(i, k); let D = dry ? .5 : 1, K = D; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
   dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
   // lights are for opening them up; it is the finisher and the heavy that move metal
   heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .26 : .46 : 1; }
   grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }
-  // a perfect dodge: breath back, and the next few swings are free
-  flurry(i) { this.gain(i, 45); this.free[i] = true; this.flow = this.flow || [0, 0]; this.flow[i] = 75; }
-  landed(i, n) { const k = kind(n); if (k && !this.free[i]) this.gain(i, COST[k] * .45); this.rip[i] = false; if (this.free[i]) this.truck = false; }
+  // a perfect dodge: a little spin back, and the next few swings are free
+  flurry(i) { this.win(i, .02); this.free[i] = true; this.flow = this.flow || [0, 0]; this.flow[i] = 75; }
+  landed(i, n) { const k = kind(n); if (this.miss) this.miss[i] = 0; if (k && this.paid[i]) { this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON); this.paid[i] = 0; } this.rip[i] = false; if (this.free[i]) this.truck = false; }
   dashed(i) { this.rail[i] = 6; }
+  // the bill for a heavy that never landed
+  settle() { for (let i = 0; i < 2; i++) if (this.miss?.[i]) { this.burn[i] += this.miss[i]; this.miss[i] = 0; } }
   // time stops. by: who called it
-  open() { this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
+  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.burn = [0, 0]; this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
   shut() { this.free = [false, false]; this.rail = [0, 0]; }
   // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a spirit bar it cost
   store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } this.cost_[i] += d * (b.drain || 1); }
   add(i, x, y, v) { const F = this.force[i]; F[0] += x * v; F[1] += y * v; }
   // a swing that finds no fighter but does find the rival's frozen top still counts, for about half
-  clang(i) { const f = this.f, q = f.p[i], M = q.M[q.st], T = this.T?.[1 - i], P = f.P?.[i]; if (!M || !T || !P || q.f !== M.s + 1 || q.done || !kind(q.st) || this.rang?.[i]) return; const x = T[0] - P[0], y = T[1] - P[1], l = Math.hypot(x, y) || 1; if (l > M.reach) return; const b = this.bit[i]; (this.rang ||= [0, 0])[i] = 1; this.add(1 - i, x / l, y / l, M.kb * .5 * (b.knock || 1) * this.mul[i][1]); q.meter = Math.min(100, q.meter + 3); f.stop = Math.max(f.stop, 3); f.emit('clang', { i: 1 - i, big: q.st === 'h' ? 1 : 0 }); }
+  clang(i) { const f = this.f, q = f.p[i], M = q.M[q.st], T = this.T?.[1 - i], P = f.P?.[i]; if (!M || !T || !P || q.f !== M.s + 1 || q.done || !kind(q.st) || this.rang?.[i]) return; const x = T[0] - P[0], y = T[1] - P[1], l = Math.hypot(x, y) || 1; if (l > M.reach) return; const b = this.bit[i]; (this.rang ||= [0, 0])[i] = 1; if (this.miss) this.miss[i] = 0; if (this.paid[i]) { this.win(i, this.paid[i] * .4); this.paid[i] = 0; } this.add(1 - i, x / l, y / l, M.kb * .5 * (b.knock || 1) * this.mul[i][1]); q.meter = Math.min(100, q.meter + 3); f.stop = Math.max(f.stop, 3); f.emit('clang', { i: 1 - i, big: q.st === 'h' ? 1 : 0 }); }
   // one frame. on: time is stopped
   tick(on) {
-    const f = this.f; for (let i = 0; i < 2; i++) { if (on) this.clang(i); if (this.flow?.[i] > 0 && !f.q && f.stop <= 0 && --this.flow[i] === 0) this.free[i] = false; const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (q.st === 'dash' && q.f === 1) this.pay(i, 'd'); if (!f.q && f.stop <= 0 && !(on && (act || q.st === 'guard'))) this.gain(i, BREATH.back * (b.back || 1) * (on ? 1 : .8) / 60); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
+    const f = this.f; if (!on) for (const q of f.p) if (q.hp > 0 && q.st !== 'ko') { const z = q.o.max / q.slots; q.hp = Math.min(Math.ceil(q.hp / z - 1e-3) * z, q.hp + z / 170); q.took = q.o.max - q.hp; }      // a slot that was only cracked closes up again
+ for (let i = 0; i < 2; i++) { if (on) this.clang(i); if (this.flow?.[i] > 0 && !f.q && f.stop <= 0 && --this.flow[i] === 0) this.free[i] = false; const q = f.p[i], b = this.bit[i], act = q.busy && !['hurt', 'blocked', 'stun', 'crush'].includes(q.st); if (this.rail[i] > 0) this.rail[i] -= 1 / 60; if (on && b.wait && !act && q.st !== 'hurt' && f.stop <= 0 && ++this.idle[i] % 38 === 0) this.wait[i] = Math.min(3, this.wait[i] + 1); }
   }
   // the launch that is waiting in top i: how hard, in metres a second, and which way
   launch(i, ko) { const F = Math.hypot(...this.force[i]); return ko ? 3.4 : F <= .02 ? 0 : Math.min(3.3, .35 + 1.12 * Math.pow(F, .82)); }
