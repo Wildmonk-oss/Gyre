@@ -22,6 +22,8 @@ function shove(m) {
 }
 onmessage = e => {
   const m = e.data; try {
+    // where would it go from here? The opening two seconds, alone, and only where it went
+    if (m.fn === 'path') { const q = new RogueBaker(m.cfg), P = []; while (q.sim.t < 1.9 && !q.sim.over && !q.done) { q.chunk(.02); const s = q.sim.bodies[0].s; P.push(s[0], s[1]); } const F = new Float32Array(P); postMessage({ path: m.k, P: F }, [F.buffer]); return; }
     if (m.fn === 'bake') { id = m.id; back = []; b = null; live = !!m.cfg.live; now = 0; b = new RogueBaker(m.cfg); more(); } else if (!b || m.id !== id) return;
     else if (m.fn === 'use') use(m); else if (m.fn === 'at') { now = m.t; if (b.sim.t <= now + AHEAD) more(); } else if (m.fn === 'shove') { now = m.t; shove(m); } else if (m.fn === 'stop') { b = null; back = []; }
   } catch (x) { trip(x); }

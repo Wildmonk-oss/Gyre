@@ -142,3 +142,9 @@ body.kit .sheet .slots .callout{position:static;translate:none;width:auto;height
 .slots .callout{overflow:hidden}.slots em i{font-style:normal}@media(max-aspect-ratio:1/1),(max-height:560px){.slots em i{display:none}.slots .callout b{white-space:nowrap}}
 @media(max-aspect-ratio:1/1){body.kit .sheet header:has(nav) h2{display:none}body.kit .sheet header:has(nav) .done{margin:0 auto 0 4px;min-width:130px}body.kit .sheet header:not(:has(nav)) h2{max-width:calc(100% - 140px)!important}.mates b{font-size:min(3.5vw,20px)}}
 @media(max-aspect-ratio:1/1){body.kit .sheet .slots .callout em{display:block}}
+/* the five launches, each with the mark it leaves */
+body.kit #launch:not(.live)>.stance{grid-template-columns:repeat(5,minmax(0,1fr))!important}#launch>.stance button{display:grid!important;justify-items:center;align-content:center;gap:1px;padding:2px 0!important}#launch>.stance svg{width:38px;height:38px}#launch>.stance button[aria-pressed=true] svg path{stroke:#fff}
+.bits .how2{margin:0;font:500 15px/1.35 var(--disp)}.bits .how2 b{color:var(--k-acc)}.bits .how2 span{opacity:.75}
+@media(min-aspect-ratio:1/1){body.kit #launch:not(.live)>.bits>p.how2{grid-column:2/5;grid-row:1;-webkit-line-clamp:2;font-size:15px}body.kit #launch:not(.live)>.bits>p.vs~p.how2{display:none}}
+body[data-m=prep]:not(.setup) #gl{cursor:grab;touch-action:none}
+.panel{overflow-x:clip}
