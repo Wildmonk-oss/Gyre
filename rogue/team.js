@@ -6,7 +6,9 @@ import { EL } from './fx.js';
 import { styleOf } from './styles.js';
 import { VOICE } from './lore.js';
 import { ABILITIES } from './abilities.js';
-import { BIT_TYPE } from './run.js';
+import { INSTINCT } from './instinct.js';
+import { FIRST_TOP } from './run.js';
+import { BIT_TYPE } from './xparts.js';
 import { faceUrl } from './tag.js';
 export const TYPE_NAME = { attack: 'Attack', defense: 'Defence', stamina: 'Stamina', balance: 'Balance' };
 const hue = av => { const E = EL[KITS[av]?.el] || EL.force; return KITS[av]?.el === 'dread' ? ['#ff1f2e', '#7a0a14'] : [E.c[0], E.c[1]]; }, cut = av => `<img alt="" src="${faceUrl(av)}" draggable="false">`;
@@ -17,9 +19,9 @@ export const trio = (L, used, on, mine) => `<div class="trio${mine ? ' mine' : '
 
 // ---- the calling: five answer, three are bound ----
 export const calling = L => `<div class="ritual"><i class="ring a"></i><i class="ring b"></i><header><h2>Who answers?</h2><p>Five hear you. <b>Bind three.</b></p></header><div class="souls">${L.map((id, i) => { const [a, b] = hue(id); return `<button class="soul" data-a="soul:${i}" aria-pressed="false" style="--i:${i};--c:${a};--d:${b}"><i class="beam"></i>${cut(id)}<b>${AVATARS[id].name}</b><small>${styleOf(id).name}</small><em class="seal" aria-hidden="true"></em></button>`; }).join('')}</div><div class="about"></div><div class="end"><button class="go" data-a="bind" disabled>Bind three</button><button class="quiet" data-a="title">Menu</button></div></div>`;
-export const about = (id, f) => { const A = AVATARS[id], V = VOICE[id], Z = styleOf(id), K = KITS[id], bar = (n, v, t) => `<div><span>${n}</span><i style="--v:${Math.round(Math.max(.05, Math.min(1, v)) * 100)}%"></i><b>${t}</b></div>`; return `<q style="--c:${hue(id)[0]}">${V.say}</q><div class="who"><p><b>${A.name}, ${Z.name.toLowerCase()}.</b> ${Z.plan} ${V.fit}</p><p class="sub">${['', 'Easy to pick up', 'Takes a few fights', 'Hard, and worth it'][V.hard]}. Likes ${TYPE_NAME[V.bits].toLowerCase()} bits. <b>${A.special}:</b> ${A.sp}</p></div><div class="bars three">${bar('Power', (f.pow - .7) / .6, Math.round(f.pow * 100))}${bar('Speed', (f.spd - .7) / .6, Math.round(f.spd * 100))}${bar('Toughness', (f.max - 70) / 70, f.max)}</div>`; };
+export const about = (id, f) => { const A = AVATARS[id], V = VOICE[id], Z = styleOf(id), K = KITS[id], bar = (n, v, t) => `<div><span>${n}</span><i style="--v:${Math.round(Math.max(.05, Math.min(1, v)) * 100)}%"></i><b>${t}</b></div>`; return `<q style="--c:${hue(id)[0]}">${V.say}</q><div class="who"><p><b>${A.name}, ${Z.name.toLowerCase()}.</b> ${Z.plan} ${V.fit}</p><p class="sub">${['', 'Easy to pick up', 'Takes a few fights', 'Hard, and worth it'][V.hard]}. Likes ${TYPE_NAME[V.bits].toLowerCase()} bits. <b>${A.special}:</b> ${A.sp}</p><p class="sub"><b>Its top, ${INSTINCT[FIRST_TOP[id]].name.toLowerCase()}:</b> ${INSTINCT[FIRST_TOP[id]].note}</p></div><div class="bars three">${bar('Power', (f.pow - .7) / .6, Math.round(f.pow * 100))}${bar('Speed', (f.spd - .7) / .6, Math.round(f.spd * 100))}${bar('Toughness', (f.max - 70) / 70, f.max)}</div>`; };
 
-// ---- the capsule machine: five turns of the handle, keep two ----
+// ---- the capsule machine: three turns of the handle, keep two ----
 const CAPS = ['#ff4b6e', '#ffc21a', '#37d6c0', '#7a5cff', '#4aa8ff', '#ff8a2a'];
 export function machine(L, icon) {
   const balls = Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, r = Math.sqrt(i / 26) * 52, x = 100 + Math.cos(a) * r * 1.05, y = 92 + Math.sin(a) * r * .62 + 18, c = CAPS[i % 6]; return `<g class="ball" style="--n:${i % 7}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="${c}"/><path d="M${(x - 13).toFixed(1)} ${y.toFixed(1)}a13 13 0 0026 0z" fill="#fff" opacity=".88"/><path d="M${(x - 13).toFixed(1)} ${y.toFixed(1)}h26" stroke="#0b0b14" stroke-width="2.4"/><circle cx="${(x - 4).toFixed(1)}" cy="${(y - 5).toFixed(1)}" r="3" fill="#fff" opacity=".85"/></g>`; }).join('');

@@ -30,8 +30,8 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
-1. Five spirits answer and you bind three of them. Each brings a plain top of the kind that suits it: attack, defence, stamina or balance. The blade it was made for is somewhere on the way.
-2. Pick how you launch (timing, mash or rhythm), keep two abilities out of the capsule machine, and open one sealed part.
+1. Five spirits answer and you bind three of them. Each brings a plain top of the kind that suits it: attack, defence, stamina or balance, and each kind has one small thing it does by itself: attack follows through, defence shrugs off big hits, stamina sidesteps a rush, balance steadies. The blade it was made for is somewhere on the way.
+2. Pick how you launch (timing, mash or rhythm), keep two of the three abilities the capsule machine drops, and take one of three extras.
 3. Climb the map: battles, tough rivals, mini bosses, shops, encounters, a workbench, and a boss drawn at random from five. Three acts, three lives, and every fight a little harder than the last.
 4. A match is three on three and hidden: you find out who they sent in the tunnel. First to 4 points, 7 against a boss. Outlast them for 1, burst them for 2, over the edge for 2, out through the Xtreme zone for 3.
 5. While the tops spin nothing steers them but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
@@ -67,6 +67,7 @@ Controllers work everywhere, and two can play on one screen. On a touch screen, 
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, abilities, the rail, and what a brawl does to the tops |
 | `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches |
+| `rogue/instinct.js` | what each kind of top does by itself |
 | `rogue/moves.js`, `rogue/abilities.js`, `rogue/launch.js` | fighting moves, spin abilities, launchers. `rogue/launchui.js` is the minigames |
 | `rogue/stadiums.js`, `rogue/art.js` | rail stadiums and their art |
 | `rogue/fight.js` | fighting rules, frame data and the rival's brain |

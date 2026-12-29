@@ -84,6 +84,8 @@ export const XBITS = {}; for (const q of NEW) {
   TIPS[q.id] = { name: q.name, note: q.plan, mu, E, m: q.m, gear, rings: SHAPE[q.shape], nums: q.nums, teeth: q.teeth, kin: q.kin, rarity: q.rarity, lift, lock: lockOf(q.nums[4]), deco: DECO[q.id], ...x };
   XBITS[q.id] = { type: q.type, plan: q.plan, ...fold(worth(q.type, q.nums), q.f) };
 }
+// attack, defence, stamina or balance: the bit decides which kind of top it is
+export const BIT_TYPE = { flat: 'attack', rubber: 'attack', dash: 'attack', needle: 'defense', orb: 'defense', ball: 'stamina', bearing: 'stamina', taper: 'balance', ...Object.fromEntries(Object.entries(XBITS).map(([k, v]) => [k, v.type])) };
 export const kin = t => TIPS[t]?.kin || t;
 // how hard a bit throws itself off the rail, and how soon it can again: more teeth bite harder, ten let go sooner, and some barely catch at all
 export const railOf = t => { const q = TIPS[t], d = q?.nums?.[3] ?? 25; return { v: .8 + d * .0072, gap: (q?.teeth === 10 ? .62 : q?.teeth === 16 ? .95 : 1) * (d <= 5 ? 2.2 : 1) }; };

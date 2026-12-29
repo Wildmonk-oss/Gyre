@@ -1,6 +1,7 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
 import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS, ASSISTS, OWN } from './data.js';
-import { kit, bladeNums, XBITS } from './xparts.js';
+import { kit, bladeNums, BIT_TYPE } from './xparts.js';
+export { BIT_TYPE };
 import { clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng, ARENA_PRESETS as ARENAS_ } from '../physics.js';
@@ -54,11 +55,6 @@ export function makeMap(act, r) {
 // each style's common launcher, handed out two to a starter so every run can try all three
 const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank', jadecrown: 'ripcord', deepwater: 'clicker', wildfire: 'crank', blossom: 'clicker', hornbreaker: 'ripcord' };
 const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
-// everyone starts with three bits, one for each way of fighting, so there is always a choice to make
-export const BIT_TYPE = { flat: 'attack', rubber: 'attack', dash: 'attack', needle: 'defense', orb: 'defense', ball: 'stamina', bearing: 'stamina', taper: 'balance', ...Object.fromEntries(Object.entries(XBITS).map(([k, v]) => [k, v.type])) };
-const START_BITS = own => ['flat', 'needle', 'ball'].filter(t => BIT_TYPE[t] !== BIT_TYPE[own]).slice(0, 2).map(id => ({ k: 'tip', id }));
-// what a rival reaches for after losing to you: the type that beats yours
-export const answerTo = (tip, act, r) => { const want = { attack: 'defense', stamina: 'attack', defense: 'stamina', balance: ['attack', 'defense', 'stamina'][Math.floor(r * 3)] }[BIT_TYPE[tip]], L = Object.keys(BIT_TYPE).filter(t => BIT_TYPE[t] === want && TIPR[t].rarity <= act + 1); return L[Math.floor(r * 97) % L.length] || null; };
 // Every fighter starts with a plain top of the kind that suits the way it fights (FIRST_TOP): common metal, no gimmick, no abilities, one bit.
 export const BASIC = {
   attack: { name: 'Attack', line: 'Fast and rough. Hits hard, tires early.', blade: 'talon', tip: 'flat', core: 'tri' },
@@ -76,7 +72,7 @@ const LEVEL = { marrow: .72, vorhelm: .76, zephyrax: .9, hollow: .96, vesper: .9
 const AVATAR_RARITY = 2;
 export const DRAFT = ['avatar', 'path', 'item', 'sealed'];
 // ---- the team: three avatars, each with a top of its own. d.build and d.worn are always the one in your hand; the others wait in d.team ----
-export const TEAM = 3, CALLED = 5, KEEP = 2;
+export const TEAM = 3, CALLED = 5, CAPSULES = 3, KEEP = 2;
 // what each brings to a first match, before you have changed anything
 export const FIRST_TOP = { cinderhorn: 'attack', galewing: 'attack', palisade: 'defense', tidecoil: 'stamina', stingshade: 'attack', duskmoth: 'balance', longwei: 'balance', riverjaw: 'stamina', emberskink: 'attack', orchid: 'balance', kabuto: 'defense' };
 // who is still to play in a 3-on-3: after everyone has had a turn, everyone may play again
@@ -89,7 +85,7 @@ export function mendSave(d) {
     const HAS = { blade: BLADES, metal: METALS, core: CORES, tip: TIPS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS }, ok = (k, id) => !!HAS[k]?.[id], real = q => q && ok(q.k, q.id), only = (k, L) => (Array.isArray(L) ? L : []).filter(id => ok(k, id));
     const fix = b => { const P = BASIC[FIRST_TOP[b.avatar]] || BASIC.attack; for (const [k, v] of [['blade', P.blade], ['core', P.core], ['tip', P.tip], ['metal', 'zinc']]) if (!ok(k, b[k])) b[k] = v; if (b.assist && !ok('assist', b.assist)) b.assist = null; b.gm = only('gimmick', b.gm); b.charms = only('charm', b.charms); b.techs = only('tech', b.techs); b.items = only('item', b.items); b.moves = { ...DEFAULT_MOVES, ...(b.moves || {}) }; for (const k in b.moves) if (b.moves[k] && !ok('move', b.moves[k])) b.moves[k] = DEFAULT_MOVES[k] ?? null; b.slots ||= 1; const S = STARTERS.find(q => q.avatar === b.avatar); b.colors ||= S?.colors || STARTERS[0].colors; b.name ||= S?.name || AVATARS[b.avatar].name; if (!assemble(b).ok) Object.assign(b, { blade: P.blade, core: P.core, tip: P.tip, metal: 'zinc', assist: null, gm: [] }); };
     // the opening used to ask for a kind of top as well. A run saved in the middle of it goes on from the same question, or the one after that
-    if (d.draft) { const k = d.draft.offer?.[0]?.k, n = d.draft.offer?.length; if (k === 'top' || k === 'path') { d.draft.i = 1; d.draft.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); } else d.draft.i = k === 'avatar' ? 0 : k === 'item' && n === 5 ? 2 : 3; }
+    if (d.draft) { const k = d.draft.offer?.[0]?.k; if (k === 'top' || k === 'path') { d.draft.i = 1; d.draft.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); } else if (k === 'item' && d.draft.offer.every(o => o.k === 'item')) { d.draft.i = 2; d.draft.offer = d.draft.offer.slice(0, CAPSULES); } else { d.draft.i = k === 'avatar' ? 0 : 3; if (d.draft.i === 3) d.draft.offer = d.draft.offer.filter(o => o.k !== 'gimmick' && o.k !== 'tip'); } if (d.draft.i === 3 && !d.draft.offer.length) delete d.draft; }
     fix(d.build); if (d.team) { d.team = Array.isArray(d.team) ? d.team.filter(t => t?.build && AVATARS[t.build.avatar]) : []; if (d.team.length !== TEAM || !d.team[d.me]) { delete d.team; delete d.me; } else d.team.forEach(t => fix(t.build)); }
     d.bag = (d.bag || []).filter(real); if (d.items) d.items = only('item', d.items); if (d.moves) d.moves = only('move', d.moves); if (d.launchers) { d.launchers = only('launcher', d.launchers); if (!d.launchers.length) delete d.launchers; } if (d.launcher && !ok('launcher', d.launcher)) delete d.launcher; if (d.avatars) d.avatars = only('avatar', d.avatars); if (d.bosses) d.bosses = d.bosses.map(id => BOSSES.some(b => b.id === id) ? id : null);
     if (d.map.length !== ROWS || !d.map.every(r => Array.isArray(r) && r.length && r.every(n => n && Array.isArray(n.next)))) { d.map = makeMap(Math.min(2, d.act), rng(d.seed + d.act * 997)); d.at = null; d.pend = null; }
@@ -102,14 +98,14 @@ export function mendSave(d) {
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
-      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: START_BITS(S.tip), map: makeMap(0, r), bosses: [], stage: 'map' });
+      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: [], map: makeMap(0, r), bosses: [], stage: 'map' });
   }
   // a stripped-down top for this fighter, and the opening picks
   static begin(id, seed, top = 'attack') {
     const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
   }
   draftRoll() {
-    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, CALLED); q.offer = L.map(id => ({ k: 'avatar', id })); return; } if (DRAFT[q.i] === 'item') { const L = Object.keys(ABILITIES).map(id => [r() ** (1 / [0, 1, .75, .5][ABILITIES[id].rarity]), id]).sort((a, z) => z[0] - a[0]).slice(0, 5); q.offer = L.map(([, id]) => ({ k: 'item', id, rarity: ABILITIES[id].rarity })); q.got = null; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; }
+    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, CALLED); q.offer = L.map(id => ({ k: 'avatar', id })); return; } if (DRAFT[q.i] === 'item') { const L = Object.keys(ABILITIES).map(id => [r() ** (1 / [0, 1, .75, .5][ABILITIES[id].rarity]), id]).sort((a, z) => z[0] - a[0]).slice(0, CAPSULES); q.offer = L.map(([, id]) => ({ k: 'item', id, rarity: ABILITIES[id].rarity })); q.got = null; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; }
     const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'item' ? d.items.includes(id) : false;
     for (const k of kinds.slice(0, 3)) { const x = r() * 100, want = x < 10 ? 3 : x < 40 ? 2 : 1, all = Object.keys(T[k]).filter(i => !owned(k, i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; const id = pick(r, L); out.push({ k, id, rarity: T[k][id].rarity }); } q.offer = out;
   }
@@ -169,9 +165,9 @@ export class Run {
     else if (M0) { const { hp: _h, pow: _p, drop, trick, ...L } = clone(M0), b = this.d.build;
       o = node.mini === 'mimic' ? { ...L, avatar: b.avatar, blade: b.blade, metal: b.metal, core: b.core, tip: b.tip, gm: [...b.gm], colors: [b.colors[1], b.colors[0], b.colors[2]], trim: b.trim, charms: [], techs: [...b.techs] } : { ...L, charms: [], techs: [] }; }
     else for (let k = 0; k < 60; k++) {
-      // the first rivals of a run carry the same four plain tops you do; then common parts; and only from the second map on, the good ones
+      // the first rivals of a run carry the same four plain tops you do; then common parts; and only from the second map on, the good ones, gimmicks and assist blades
       const green = !step && !el, cap = !act && step < 2 ? 1 : act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap && !T[i].s?.only), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
-      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? pick(r, ['zinc', 'blued', 'redbrass', 'brass', 'copper']) : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act || (el && step) || (step > 1 && r() < .35) ? [pick(r, G)] : [], assist: (el && step > 1) || (act && r() < .35) ? pick(r, Object.keys(ASSISTS).filter(k => ASSISTS[k].rarity <= act + 2)) : null, charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
+      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? pick(r, ['zinc', 'blued', 'redbrass', 'brass', 'copper']) : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act ? [pick(r, G)] : [], assist: act && (el || r() < .35) ? pick(r, Object.keys(ASSISTS).filter(k => ASSISTS[k].rarity <= act + 2)) : null, charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
       const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = AVATARS[o.avatar].colors || pick(r, P); if (green) { const B = BASIC[pick(r, Object.keys(BASIC))]; Object.assign(o, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc' }); }
       o.name = pick(r, 'Cinder Salt Hollow Crooked Static Velvet Midnight Copper Bitter Sunken Lucky Rusted Feral Polar Wicked Tidal Dusty Molten'.split(' ')) + ' ' + pick(r, 'Anvil Jackal Comet Lantern Thistle Magpie Kiln Piston Gimlet Tusk Badger Cyclone Mantis Hornet Rook Heron Vandal'.split(' ')); o.rival = pick(r, RIVALS); if (assemble(o).ok) break;
     }

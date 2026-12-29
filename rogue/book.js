@@ -2,6 +2,8 @@
 // uses, so whatever is added or changed turns up here by itself.
 import { AVATARS, BLADES, GIMMICKS, MATS, CHARMS, TECHS, TIPR, CORER, ASSISTS, STARTERS, BOSSES, OWN } from './data.js';
 import { ABILITIES } from './abilities.js';
+import { INSTINCT } from './instinct.js';
+import { BIT_TYPE } from './xparts.js';
 import { MOVE_LIST } from './moves.js';
 import { LAUNCHERS } from './launch.js';
 import { icon, info, says } from './icons.js';
@@ -42,7 +44,7 @@ export function page(board, { style, home, shut }) {
     kinds = `<div class="kinds">${K(PART).map(k => b('kind', k, k === at.kind, `${PART[k][0]} <i>${PART[k][1]().length}</i>`)).join('')}</div>`;
     const pic = k => at.kind === 'top' ? board.tag('all', k, topOf(k), icon('blade', TOPS[k].blade, 1)) : icon(at.kind, k), nm = k => at.kind === 'top' ? TOPS[k].name : info({ k: at.kind, id: k }).name;
     grid = L.map(k => b('id', k, k === id, `${pic(k)}<small>${nm(k)}</small>`)).join('');
-    if (at.kind === 'top') { const t = TOPS[id]; name = t.name; sub = `${t.who}’s top`; text = `<div class="made">${[['blade', t.blade], ['metal', t.metal], ['core', t.core], ['tip', t.tip]].map(([k, v]) => `<button data-a="book:part:${k}.${v}">${icon(k, v)}<small>${info({ k, id: v }).name}</small></button>`).join('')}</div>`; }
+    if (at.kind === 'top') { const t = TOPS[id], Q = INSTINCT[BIT_TYPE[t.tip]]; name = t.name; sub = `${t.who}’s top`; text = `<p><strong>${Q.name}.</strong> ${Q.note}</p><div class="made">${[['blade', t.blade], ['metal', t.metal], ['core', t.core], ['tip', t.tip]].map(([k, v]) => `<button data-a="book:part:${k}.${v}">${icon(k, v)}<small>${info({ k, id: v }).name}</small></button>`).join('')}</div>`; }
     else { const q = info({ k: at.kind, id }); name = q.name; sub = `${q.rar} ${q.kind.toLowerCase()}`; text = `<p>${says(q)}</p>`; const o = at.kind === 'blade' && K(OWN).find(a => OWN[a] === id); if (o) text += `<button class="link" data-a="book:part:who.${o}">${icon('avatar', o)}<span>Made for ${AVATARS[o].name}</span></button>`; }
     show = MODEL.includes(at.kind) ? '<div class="one" id="one"></div>' : `<div class="one flat">${icon(at.kind, id)}</div>`;
   } else if (at.tab === 'who') {

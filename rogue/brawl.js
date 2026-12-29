@@ -25,9 +25,6 @@ export const BITS = {
   taper: B('balance', 'Mix-up', { mix: 1.25 }),
   ...XBITS,
 };
-// how to beat each one, for the card before a round
-const BEAT = { flat: 'It tires fast. Get through the start and it has nothing left.', rubber: 'Every swing burns its spin. Guard and let it burn.', dash: 'After a rail dash it comes in swinging for free. Guard, then answer.', needle: 'It waits for a parry. Bait the guard, then heavy.', orb: 'It lives behind its guard. Make it swing first, or grab.', ball: 'It holds back to build one big blow. Tag it and the build-up is gone.', bearing: 'It hardly launches you, but it outlasts you. Go for the knockout.', taper: 'It never does the same thing twice. Watch what it did last.' };
-export const beatIt = id => { const b = BITS[id]; if (BEAT[id]) return BEAT[id]; return b.riposte ? BEAT.needle : b.wall ? BEAT.orb : b.first >= .2 ? 'Its first hit of a freeze is the big one. Guard that and it is ordinary.' : b.soak ? 'It shrugs off your first hit. Open with a light, not your best blow.' : b.burn ? BEAT.rubber : b.rail ? BEAT.dash : b.early >= .15 ? 'It is at its worst early on. Survive until it drops under 60% spin.' : b.late >= .15 ? 'It hits harder once it is low. Finish it, do not let it linger.' : b.wait ? BEAT.ball : b.chain ? 'Every hit in a row is harder than the last. Break the string.' : b.mix ? BEAT.taper : b.type === 'stamina' ? BEAT.bearing : b.type === 'attack' ? BEAT.flat : b.held < .8 ? 'It will not be moved. Beat it on spin, not with a knockout.' : 'No weak point. Out-fight it.'; };
 const kind = n => n[0] === 'l' ? 'l' : n === 'h' ? 'h' : null;
 // The bit's say in the fight, in the same form as a signature (signature.js)
 const RULE = {

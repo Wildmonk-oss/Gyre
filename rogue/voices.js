@@ -1,7 +1,7 @@
 // The spirits, in their own words. play: how I fight. who: who I get on with. want: what to build under me. yes, no, meh: what I think of a part you hold up.
 // fav: the number it cares about. gm: gimmicks it asks for by name. win, lose: after a match. last: when there is one life left.
 import { GIMMICKS, OWN } from './data.js';
-import { BIT_TYPE } from './run.js';
+import { BIT_TYPE } from './xparts.js';
 import { VOICE } from './lore.js';
 export const TALK = {
   cinderhorn: { fav: 'bite', gm: ['stage', 'fused'], play: 'I walk at them. They hit me, I keep walking. Every heavy I land sends them somewhere they did not want to go.', who: 'If you hate waiting, good. So do I. If you back off, I will be embarrassed for both of us.', want: 'Give me an attack bit and something with teeth. I will spin out early. They will be gone earlier.', yes: ['Yes. That one is going to hurt somebody.', 'Bolt it on. Now.'], no: ['What is this for? Hiding?', 'It is soft. Put it back.'], meh: 'Fine. I will hit them with it.', win: 'Told you. Forward.', lose: 'I did not lose. I ran out of ring.', last: 'One left? Then we stop being gentle.' },
