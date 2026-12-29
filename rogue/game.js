@@ -11,7 +11,7 @@ import { pack } from './host.js';
 import { finishOf, FINISH, lipAt, LIPS, SEAM } from './stadiums.js';
 import { Board, PARTS, partOf } from './blueprint.js';
 import { styleOf, styleSay } from './styles.js';
-import { Music } from './music.js';
+import { Music, SONGS, songOf } from './music.js';
 import { Settings } from './settings.js';
 import { Kit as Gui, pairOf } from './gui.js';
 import { fetchSculpt, SCULPT } from './avatar.js';
@@ -23,7 +23,7 @@ import { STANCES } from './bake.js';
 import { TIPS, AVATARS, GIMMICKS, STARTERS, BOSSES, ACTS, EVENTS, METALS, MATS, BLADES, TRAITS, ASSISTS } from './data.js';
 import { graph } from './graph.js';
 import { npc, MET } from './people.js';
-import { worldMap } from './worldmap.js';
+import { worldMap, regionOf } from './worldmap.js';
 import { Pads, spots, start as firstSpot, step as moveFocus, back as goBack, tabs } from './pad.js';
 import { icon, face, info, says, card as cardOf, setArt } from './icons.js';
 import { STATS, NUMS, bitText, moveText } from './plain.js';
@@ -753,7 +753,7 @@ function padStep(now) {
 // ---------- mute and settings ----------
 const setup = new Settings(store, {
   apply(k, v, all) {
-    if (k === 'mute') { muted = v; if (v) sound.on = false; else if (navigator.userActivation?.hasBeenActive ?? true) sound.start(); } if (k === 'fx') { sound.setVol(v); sfx.setVol(v * 1.25); } if (k === 'music') { music.on = v > 0; music.setVol(v * 1.25); }
+    if (k === 'mute') { muted = v; if (v) sound.on = false; else if (navigator.userActivation?.hasBeenActive ?? true) sound.start(); } if (k === 'fx') { sound.setVol(v); sfx.setVol(v * 1.25); } if (k === 'music') { music.on = v > 0; music.setVol(v * 1.25); } if (k === 'song') music.pick = v;
     if (k === 'shake' && view) view.shakeK = v; if (k === 'pic' && v !== 'auto') stage.setQuality(v === 'low' ? 'low' : 'desk'); if (k === 'keys') document.body.classList.toggle('nokeys', !v);
   },
   open(on) { const live = mode === 'battle' || mode === 'clash' || mode === 'load'; setup.busy = live; setup.canQuit = mode === 'menu' && !$('#title') && !!run; if (on) { down.clear(); if (bt) bt.stick = null; } },
@@ -775,7 +775,7 @@ let last = performance.now(), fps = 60, qAt = last + 4000; function tick(now) {
   padStep(now);
   if (document.body.dataset.m !== mode) { document.body.dataset.m = mode; if (mode !== 'prep') film('setup', false); } gui.tint(run?.d.build.avatar || null); if (setup.shown && setup.busy) return; const pace = setup.v.speed;
   if ((mode === 'menu' || mode === 'prep') && !lg && board.queue.length && !(tick.n = (tick.n || 0) + 1 & 1)) board.work();
-  music.step(mode === 'battle' || mode === 'clash' ? 'fight' : mode === 'prep' || mode === 'load' ? 'prep' : 'menu', !!(bt?.f && mode === 'battle' && !bt.endT && bt.brawl.left(0) < .34));
+  music.song(foe?.versus && mode !== 'menu' ? foe.song ||= Object.keys(SONGS)[Math.random() * 4 | 0] : run?.d.map ? songOf(regionOf(run.d.act, run.d.at?.[0] || 0)) : ''); music.step(mode === 'clash' ? 'fight' : mode === 'battle' ? !bt?.f || bt.tun != null ? 'prep' : bt.sta ? bt.sta.t < 36 ? 'freeze' : 'fight' : bt.endT || bt.brink ? 'freeze' : 'spin' : mode === 'prep' || mode === 'load' ? 'prep' : 'menu', !!(bt?.f && mode === 'battle' && !bt.endT && bt.brawl.left(0) < (music.hot ? .4 : .34)));
   try { if (mode === 'battle') battleTick(dt * pace); else if (mode === 'clash') clashTick(dt * pace); else if (mode === 'load') shotFrame(dt); else if (!boardTick(dt)) { board.show(false); arrTick(); if (mode === 'prep' && document.body.classList.contains('setup') && (ringUp.busy || ringFor !== foe)) return; /* the curtain is down: leave the graphics card to the arena */ const o = { calm: 1, ...portrait, ...(portrait.solo ? seat : null), ...(portrait.safe?.call ? { safe: portrait.safe() } : null), turn: turned(dt) }; mode === 'prep' && ringFor === foe && !ringUp.busy && !document.body.classList.contains('arrive') ? tourTick(dt, o) : view.frame(dt, null, o); } } catch (x) { const k = String(x?.message), S = tick.said ||= new Set(); if (S.size < 20 && !S.has(k)) { S.add(k); console.error(x); } }   /* each kind of trouble once, not only the first */
 }
 stage.full = true; stage.eyeLv = small ? 1 : 0; // a real photo studio for the metal to reflect; until it lands (or if it never does) the built one serves
@@ -786,4 +786,4 @@ import('three/addons/loaders/GLTFLoader.js').then(m => {
   const next = async () => { while (left.length) { const i = Math.max(0, left.indexOf(now())), L = left.splice(i, 1)[0]; try { await fetchSculpt(L, new URL('./models/' + L + '.glb', import.meta.url).href, m.GLTFLoader); if ($('.panel.pick') && now() === L) { shown = ''; view.key = null; answered(); } else if ($('.panel.lore') && now() === L) acts.legends(); } catch (e) { console.warn('sculpt', L, e); } } }; for (let i = 0; i < 4; i++) next();
 }).catch(e => console.warn('sculpt', e));
 try { stage.resize(innerWidth, innerHeight); stage.setArena(makeArena(ARENA_PRESETS.basin), ACTS[0].pal); view = new FightView(stage); setup.start(); title(); requestAnimationFrame(tick); setTimeout(() => { if (mode === 'menu') warmUp(); }, 700); const h = self.claude?.hot; h?.ready?.(d => { if (d?.run && !store.get('run')) { store.set('run', d.run); title(); } }); } catch (x) { console.error(x); ui.innerHTML = '<p id="boot">This game needs WebGL 2, and this browser would not give it any.</p>'; }
-self.__gb = { board, resume: () => resume(), get ring() { return [ringFor === foe, ringUp.busy, tour.t]; }, tourOn: () => tour.f === foe && tour.t > .2, tourAt: t => { tour.t = t; }, dome, energy, PLACES, replace(id) { const k = arenaKey; arenaKey = ''; arena(foe.arena, foe.theme, id); }, get show() { return show_; }, get mode() { return mode; }, get run() { return run; }, get bt() { return bt; }, acts, stage, get worker() { return worker; }, get view() { return view; }, press, lift, sound };
+self.__gb = { board, music, setup, resume: () => resume(), get ring() { return [ringFor === foe, ringUp.busy, tour.t]; }, tourOn: () => tour.f === foe && tour.t > .2, tourAt: t => { tour.t = t; }, dome, energy, PLACES, replace(id) { const k = arenaKey; arenaKey = ''; arena(foe.arena, foe.theme, id); }, get show() { return show_; }, get mode() { return mode; }, get run() { return run; }, get bt() { return bt; }, acts, stage, get worker() { return worker; }, get view() { return view; }, press, lift, sound };
