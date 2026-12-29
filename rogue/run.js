@@ -49,11 +49,16 @@ export function makeMap(act, r) {
 // each style's common launcher, handed out two to a starter so every run can try all three
 const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank', jadecrown: 'ripcord', deepwater: 'clicker', wildfire: 'crank', blossom: 'clicker', hornbreaker: 'ripcord' };
 const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
+// everyone starts with three bits, one for each way of fighting, so there is always a choice to make
+export const BIT_TYPE = { flat: 'attack', rubber: 'attack', dash: 'attack', needle: 'defense', orb: 'defense', ball: 'stamina', bearing: 'stamina', taper: 'balance' };
+const START_BITS = own => ['flat', 'needle', 'ball'].filter(t => BIT_TYPE[t] !== BIT_TYPE[own]).slice(0, 2).map(id => ({ k: 'tip', id }));
+// what a rival reaches for after losing to you: the type that beats yours
+export const answerTo = (tip, act, r) => { const want = { attack: 'defense', stamina: 'attack', defense: 'stamina', balance: ['attack', 'defense', 'stamina'][Math.floor(r * 3)] }[BIT_TYPE[tip]], L = Object.keys(BIT_TYPE).filter(t => BIT_TYPE[t] === want && TIPR[t].rarity <= act + 1); return L[Math.floor(r * 97) % L.length] || null; };
 export const DRAFT = [{ title: 'Pick your blade', kinds: ['blade'] }, { title: 'Pick a gimmick', kinds: ['gimmick'] }, { title: 'Pick a metal', kinds: ['metal'] }, { title: 'Pick what it stands on', kinds: ['tip', 'core', 'tip'] }, { title: 'Pick an edge to start with', kinds: ['move', 'item', 'charm', 'launcher'] }];
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
-      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: [], map: makeMap(0, r), bosses: [], stage: 'map' });
+      build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: START_BITS(S.tip), map: makeMap(0, r), bosses: [], stage: 'map' });
   }
   // ---- the opening draft: five picks of three, each rolled with its own rarity. The starter's own part is always the one you can keep. ----
   draftRoll() {
@@ -66,6 +71,8 @@ export class Run {
     q.offer = out;
   }
   // take card j, or keep what the starter came with (j < 0)
+  // no bit twice, and always one of each type to choose between
+  kit() { const d = this.d, seen = new Set([d.build.tip]); d.bag = d.bag.filter(q => q.k !== 'tip' || (!seen.has(q.id) && seen.add(q.id))); for (const t of ['flat', 'needle', 'ball']) if (![...seen].some(q => BIT_TYPE[q] === BIT_TYPE[t])) { d.bag.push({ k: 'tip', id: t }); seen.add(t); } }
   draftPick(j) {
     const d = this.d, b = d.build, q = d.draft, c = q.offer[j];
     if (c) { const { k, id } = c;

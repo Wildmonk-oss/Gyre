@@ -46,6 +46,12 @@ export function decorate(stage, ar, key) {
   const T = THEMES[key], g = stage.arena, f = stage.floorMesh; if (!T || !g || !f) return; const X = textures(key), R = ar.R * 100;
   const geo = f.geometry.clone(), P = geo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = .5 + P.getX(i) / (2.1 * R); uv[i * 2 + 1] = .5 + P.getY(i) / (2.1 * R); } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const d = new THREE.Mesh(geo, flat(X.floor, { opacity: .85 })); d.position.z = .012; d.renderOrder = 1; g.add(d);
+  // the exits: the wide mouth is the Xtreme zone, the others are Over
+  if (ar.gap) ar.gap.forEach(([a0, w], i) => {
+    const xt = i === 0, col = xt ? '#ff1f2e' : '#ffb400', r0 = R + .7, r1 = R + ar.tray * 100 - .4, mid = a0 + w / 2, pad = .02; const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40, 1, a0 + pad, w - pad * 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .85 })); m.position.z = -4.42; g.add(m);
+    const c = document.createElement('canvas'), t = xt ? 'XTREME' : 'OVER'; c.width = 512; c.height = 128; const x = c.getContext('2d'); x.font = '800 108px "Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 16; x.strokeStyle = '#000'; x.strokeText(t, 256, 68, 480); x.fillStyle = '#fff'; x.fillText(t, 256, 68, 480); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const wd = Math.min(2 * r0 * Math.sin(w / 2) * .86, xt ? 13 : 9), p = new THREE.Mesh(new THREE.PlaneGeometry(wd, wd / 4), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); const rm = (r0 + r1) / 2; p.position.set(Math.cos(mid) * rm, Math.sin(mid) * rm, -4.36); p.rotation.z = mid + Math.PI / 2; p.renderOrder = 2; g.add(p);
+  });
   const out = (ar.cfg.frame ? ar.cfg.frame * 1.42 : ar.R * 1000 * 1.2) / 10, far = out + 9;
   const c = new THREE.Mesh(new THREE.PlaneGeometry(far * 2.5, far * 2.5), flat(X.crest)); c.position.z = -4.72; g.add(c);
   // banners face inward only, so the camera looks straight through the near ones

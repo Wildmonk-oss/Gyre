@@ -419,6 +419,7 @@ export class Sim {
       }
       if (open && rc > w.R - 0.03) this.kerb(b, nx, ny, off, w.lip);
     }
+    if (ar.cfg.fade && this.panels && this.panels[panelAt(s[X], s[X + 1], this.panels.length)] <= 0) open = true;
     if (!open && rc < w.R + 0.01) {
       let o = off, a = 0; if (this.wm) { a = dm.atan2(ny, nx); const y = this.wallAt(a), f = this.wphi(b); o += y * f; }
       const F0 = this.wallF; this.wallPlane(b, nx, ny, o, w.top, 'w' + b.id); if (this.wm && this.wallF > F0) this.pushWall(a, (this.wallF - F0) * this.wphi(b));
@@ -794,7 +795,7 @@ export class Sim {
       if (b.alive) { alive++; last = b; }
     }
     for (const b of this.bodies) if (b.active && b.s[X + 2] < -0.4) b.active = false;
-    if (!this.over && this.tops > 1 && alive <= 1) this.over = { winner: last ? last.id : -1, t: this.t, how: this.lastHow() };
+    if (!this.over && this.tops > 1 && alive <= 1) this.over = { winner: last ? last.id : -1, t: this.t, how: this.lastHow(), p: (q => q && [q.s[X], q.s[X + 1], q.s[X + 2]])(this.bodies.slice(0, this.tops).find(q => q !== last)) };
     if (!this.over && this.tops === 1 && alive === 0) this.over = { winner: -1, t: this.t, how: this.bodies[0].fin };
   }
   lastHow() { let h = '', t = -1; for (let i = 0; i < this.tops; i++) { const b = this.bodies[i]; if (b.fin && b.finT >= t) { t = b.finT; h = b.fin; } } return h; }
@@ -870,6 +871,7 @@ export function makeArena(cfg) {
     rho(x, y, t); const r = t[0], gx = t[1], gy = t[2];
     if (r > R) {
       if (open) { o[0] = x * x + y * y > 3.1 ? -1 : BENCH; o[1] = o[2] = 0; return; }
+      if (cfg.fade && r > R + 0.003) { o[0] = x * x + y * y > 3.1 ? -1 : BENCH; o[1] = o[2] = 0; return; }
       if (gap) {                                          // behind the wall line there is only the pocket floor
         let hole = r > R + 0.003;
         if (!hole) { const a = dm.atan2(y, x); for (const q of gap) { let d = a - q[0]; d -= Math.floor(d / TAU) * TAU; if (d < q[1]) { hole = true; break; } } }
@@ -892,6 +894,8 @@ export function makeArena(cfg) {
     wall: open ? null : { R, top: hR + cfg.wall * 1e-3, lip: hR + 0.008 }, rail,
   };
 }
+// a fading wall is made of panels, numbered round from angle 0
+export const panelAt = (x, y, n) => { let a = dm.atan2(y, x) / TAU; a -= Math.floor(a); return Math.min(n - 1, Math.floor(a * n)); };
 const deg = Math.PI / 180, BENCH = -0.0475;                // the bench top the stadium stands on
 // Opening positions: evenly spaced, thrown inwards at an angle, the way two players launch across a stadium.
 export const LV = [0.2, 0.3];
