@@ -14,10 +14,13 @@ ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout cor
 ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
 export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xsumo', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates'], ['xdrop', 'xdouble', 'xsumo', 'xinf', 'xline']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
-export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
+// A round is this long, in seconds of spinning: the clock stops while time is stopped. When it runs out the top with more spin takes a point.
+// The Xtreme exit starts behind a bumper. It drops by itself after DROP seconds, or at once if a top is launched into it hard enough.
+export const ROUND = 15, DROP = 6;
+export const FINISH = { time: ['Time up', 1], spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
 // Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
 export function finishOf(over, ar) {
-  if (!over || over.winner < 0) return null; const h = over.how; if (h === 'Burst' || h === 'Shattered') return 'burst'; if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
+  if (!over || over.winner < 0) return null; const h = over.how; if (h === 'Time') return 'time'; if (h === 'Burst' || h === 'Shattered') return 'burst'; if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
   if (h === 'Ring out' && ar.gap && over.p) { const a = Math.atan2(over.p[1], over.p[0]), T = Math.PI * 2; let best = 0, d = 9; ar.gap.forEach((g, i) => { let q = a - (g[0] + g[1] / 2); q -= Math.round(q / T) * T; q = Math.max(0, Math.abs(q) - g[1] / 2); if (q < d) { d = q; best = i; } }); return best === 0 ? 'xtreme' : 'over'; } return 'over';
 }
 export const BOSS_ARENAS = ['xinf', 'xdouble', 'xdrop'];

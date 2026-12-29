@@ -1,3 +1,4 @@
+import { STYLE_OF, RULES_OF } from './styles.js';
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
 export const STASIS = { len: 285, reach: .1, auto: 3.6, again: 1.7, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
@@ -39,7 +40,7 @@ const RULE = {
 export class Brawl {
   constructor(f, tips = []) {
     this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.from = [1, 1]; this.lost = [0, 0]; this.steal = [1, 1]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
-    this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.rules = [...q.rules, RULE]; q.wall = this.bit[i].wall || 1; });
+    this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.fs = STYLE_OF[q.o.avatar] || 'brawler'; q.rules = [...q.rules, RULE, RULES_OF[q.fs]]; q.wall = (this.bit[i].wall || 1) * (q.fs === 'guardian' ? .5 : 1); });
   }
   // spin: how much each top has, 0 to 1, told by the game. While time runs the fighter's health simply follows it; in a freeze the fight changes it, and bill() is the difference
   sync(i, s = this.spin[i]) { const q = this.f.p[i]; q.hp = Math.max(.02, Math.min(1, s)) * q.o.max; q.took = q.o.max - q.hp; }
@@ -88,10 +89,10 @@ export class Brawl {
 // The nearest thing to a sure exit for a top standing here, as a world angle. Null in a closed ring.
 export function exitFrom(ar, panels, at) {
   let best = null, s = -9; const add = (a, worth) => { const r = ar.polar(a, ar.R), x = Math.cos(a) * r - at[0], y = Math.sin(a) * r - at[1], v = worth - Math.hypot(x, y) * 6; if (v > s) { s = v; best = Math.atan2(y, x); } };
-  if (ar.gap) ar.gap.forEach((g, i) => add(g[0] + g[1] / 2, i ? 2 : 2.8)); if (panels) panels.forEach((v, i) => { if (v <= .3) add((i + .5) / panels.length * Math.PI * 2, v <= 0 ? 2 : 1); }); return best;
+  if (ar.gap) ar.gap.forEach((g, i) => add(g[0] + g[1] / 2, i ? 2 : ar.shut ? 1.4 : 2.8)); if (panels) panels.forEach((v, i) => { if (v <= .3) add((i + .5) / panels.length * Math.PI * 2, v <= 0 ? 2 : 1); }); return best;
 }
 // Is a launch from here pointed at a way out? 'xtreme', 'over', or null. at: the top. a: the way it will go
 export function linedUp(ar, panels, at, a) {
   const c = Math.cos(a), n = Math.sin(a), o = [0, 0, 0, 0]; let r = 0; for (; r < .5; r += .004) { ar.rho(at[0] + c * r, at[1] + n * r, o); if (o[0] >= ar.R) break; } const p = Math.atan2(at[1] + n * r, at[0] + c * r), T = Math.PI * 2;
-  if (ar.gap) for (let i = 0; i < ar.gap.length; i++) { let q = p - (ar.gap[i][0] + ar.gap[i][1] / 2); q -= Math.round(q / T) * T; if (Math.abs(q) < ar.gap[i][1] / 2 * .8) return i ? 'over' : 'xtreme'; } if (panels) { let k = p / T; k -= Math.floor(k); if (panels[Math.min(panels.length - 1, Math.floor(k * panels.length))] <= .3) return 'over'; } return null;
+  if (ar.gap) for (let i = 0; i < ar.gap.length; i++) { let q = p - (ar.gap[i][0] + ar.gap[i][1] / 2); q -= Math.round(q / T) * T; if (Math.abs(q) < ar.gap[i][1] / 2 * .8) return i ? 'over' : ar.shut ? 'gate' : 'xtreme'; } if (panels) { let k = p / T; k -= Math.floor(k); if (panels[Math.min(panels.length - 1, Math.floor(k * panels.length))] <= .3) return 'over'; } return null;
 }

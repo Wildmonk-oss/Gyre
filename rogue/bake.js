@@ -3,7 +3,7 @@ import { Baker } from '../baker.js';
 import { openers, rng } from '../physics.js';
 import { launcherRpm } from '../parts.js';
 import { Gimmicks } from './gimmicks.js';
-import './stadiums.js';
+import { ROUND } from './stadiums.js';
 export const STANCES = { center: { name: 'Hold centre', note: 'Drops in upright and slow. Best for stamina.', v: .35, tilt: .5, rpm: 1 }, strike: { name: 'Straight at them', note: 'Fast and direct. First hit lands early and hard.', v: 1.6, tilt: 1.2, rpm: .985 }, sweep: { name: 'Sweep the wall', note: 'Rides the edge first. Feeds rail and coil gimmicks.', v: 1.4, tilt: 1.4, rpm: .99, turn: 1.1 } };
 export class RogueBaker extends Baker {
   constructor(cfg) {
@@ -14,7 +14,7 @@ export class RogueBaker extends Baker {
   }
   chunk(d) {
     this.hook.chunkEnd(); if (this.sim.over && this.sim.t > this.sim.over.t + 2.4 && !this.done) { this.done = true; this.why = 'rest'; this.hook.finish(); }
-    if (!this.done && this.sim.t >= 45 && !this.sim.over) this.judge(); const h = this.hook; const self = this, was = h.held; if (!was) this.hold = null;
+    if (!this.done && this.sim.t >= (this.hook.live ? ROUND : 45) && !this.sim.over) this.judge(); const h = this.hook; const self = this, was = h.held; if (!was) this.hold = null;
     const orig = h.clash; h.clash = (s, e) => { orig.call(h, s, e); if (h.held) self.hold = h.held; }; const c = super.chunk(d); h.clash = orig; return c;
   }
   // nobody sits through a stalemate: after 34 seconds the faster top takes it

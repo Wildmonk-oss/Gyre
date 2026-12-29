@@ -33,15 +33,16 @@ export class Hand {
     const keep = []; top.traverse(o => { keep.push([o, o.userData]); o.userData = {}; }); this.top = new THREE.Group(); const c = top.clone(true); for (const [o, u] of keep) o.userData = u; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.visible = true; c.traverse(o => { o.visible = true; o.frustumCulled = false; }); this.top.add(c); const box = new THREE.Box3().setFromObject(c); this.lift = -1.75 - box.max.z; this.top.position.set(HX, 0, this.lift); R.add(this.top);
     R.traverse(o => { o.frustumCulled = false; });
   }
+  nose() { const p = new THREE.Vector3(HX, 0, -2); this.rig.updateWorldMatrix(true, false); return p.applyMatrix4(this.rig.matrixWorld); }
   hit() { this.clicks++; this.kick = 1; }
   fire() { this.out = 0; }
   // cam: the fight view's camera. where: the spot in the picture (-1 to 1) and the size, as a share of its height
   update(dt, cam, [nx, ny, size]) {
-    this.t += dt; const D = 13, s = 2 * D * Math.tan(cam.fov * Math.PI / 360) * size / 7.2, e = ease(this.t / .9), v = this.v ||= new THREE.Vector3(), r = this.root; v.set(nx + (1 - e) * .9, ny - (1 - e) * 1.1, .5).unproject(cam).sub(cam.position).normalize(); const f = this.f ||= new THREE.Vector3(); cam.getWorldDirection(f);
-    r.position.copy(cam.position).addScaledVector(v, D / Math.max(.3, v.dot(f))); r.quaternion.copy(cam.quaternion).multiply(this.q ||= new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); r.scale.setScalar(s);
-    this.kick = (this.kick || 0) * Math.exp(-dt * 16); const g = this.rig; g.rotation.set(.2 + Math.sin(this.t * 1.3) * .012, Math.sin(this.t * 1.7) * .014, .16); g.position.set(3, 0, 1.6 + Math.sin(this.t * 1.9) * .05);
+    this.t += dt; const D = 13, s = 2 * D * Math.tan(cam.fov * Math.PI / 360) * size / 7.2, e = ease(this.t / .9), v = this.v ||= new THREE.Vector3(), r = this.root; v.set(nx - (1 - e) * .9, ny - (1 - e) * 1.1, .5).unproject(cam).sub(cam.position).normalize(); const f = this.f ||= new THREE.Vector3(); cam.getWorldDirection(f);
+    r.position.copy(cam.position).addScaledVector(v, D / Math.max(.3, v.dot(f))); r.quaternion.copy(cam.quaternion).multiply(this.q ||= new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); r.scale.set(-s, s, s); /* turned about, so the launcher points across the picture at the rival */
+    this.kick = (this.kick || 0) * Math.exp(-dt * 16); const g = this.rig; g.rotation.set(.24 + Math.sin(this.t * 1.3) * .012, Math.sin(this.t * 1.7) * .014, -.5); g.position.set(3, 0, 1.6 + Math.sin(this.t * 1.9) * .05);
     if (this.style === 'mash') { this.turn += (this.clicks * 1.25 - this.turn) * (1 - Math.exp(-dt * 18)); this.move.rotation.z = -this.turn - .6; } if (this.style === 'rhythm') { this.turn += (this.clicks * Math.PI / 6 - this.turn) * (1 - Math.exp(-dt * 30)); this.move.rotation.y = this.turn; this.pawl.rotation.y = -this.kick * .5; } if (this.style === 'timing' && this.out == null) this.move.position.x = -this.kick * .5;
-    if (this.out != null) { const u = this.out += dt, a = ease(u / .16), b = Math.max(0, u - .07); if (this.style === 'timing') this.move.position.x = -26 * ease(u / .3); g.position.x += a * 1.5 * Math.exp(-u * 5); g.position.z += a * 1.4 * Math.exp(-u * 4); g.rotation.y += a * .22 * Math.exp(-u * 4); for (const p of this.prongs) p.scale.setScalar(1 + .25 * a); this.top.position.set(HX - b * 10, b * b * 260, this.lift - b * 5 - b * b * 8); this.top.rotation.set(0, 0, u * 60); }
+    if (this.out != null) { const u = this.out += dt, a = ease(u / .16); if (this.style === 'timing') this.move.position.x = -26 * ease(u / .3); g.position.x += a * 1.5 * Math.exp(-u * 5); g.position.z += a * 1.4 * Math.exp(-u * 4); g.rotation.y += a * .22 * Math.exp(-u * 4); for (const p of this.prongs) p.scale.setScalar(1 + .25 * a); }
     this.kit.eye.value.copy(cam.position); this.kl.eye.value.copy(cam.position);
   }
 }
