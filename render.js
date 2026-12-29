@@ -3,6 +3,7 @@ import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
 import { build, N, METALS, RIMS, bore } from './parts.js';
 import { coverGeometry } from './cover.js';
+import { plan, drawWings } from './wings.js';
 import { drawBody, drawBase, TEETH } from './body.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
@@ -47,7 +48,7 @@ function surface(m, kind, age, seed = 0, gain = 1, rim = null) {
         ${k === 0 || k === 7 ? `dRough=(fin-.5)*.10+(mid-.5)*.08; dN=(vec3(n3(sp*60.),n3(sp*60.+9.),n3(sp*60.+21.))-.5)*.10*near;
           diffuseColor.rgb*=.97+.06*big; float hi=smoothstep(.5,.95,n3(sp*5.)+.25*n3(sp*21.)-.12)*uAge; diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*1.2+.22,vec3(.95)),clamp(sc*.95+hi*.22,0.,1.)); dRough+=sc*.25+uAge*.12;
           float grime=smoothstep(.45,.85,big*.6+mid*.55)*uAge; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.31,.28),grime*.72);` : ''}
-        ${k === 12 ? `vec3 gem=diffuseColor.rgb; float gl=dot(gem,vec3(.3,.6,.1)), veil=smoothstep(.50,.78,n3(vec3(sp.x*1.7+sp.z,sp.y*1.7,sp.z*3.)+mid*.35)); gem=max(mix(vec3(gl),gem,1.35),vec3(.010)); diffuseColor.rgb=gem*mix(.10,.16,veil)+sc*.05; dRough=sc*.12;` : ''}
+        ${k === 12 ? `vec3 gem=diffuseColor.rgb; float gl=dot(gem,vec3(.3,.6,.1)), veil=smoothstep(.50,.78,n3(vec3(sp.x*1.7+sp.z,sp.y*1.7,sp.z*3.)+mid*.35)); gem=max(mix(vec3(gl),gem,1.35),vec3(.010)); diffuseColor.rgb=gem*mix(.50,.60,veil)+sc*.06; dRough=sc*.12+(mid-.5)*.05;` : ''}
         ${k === 9 ? `float v1=abs(n3(vO*2.1+uSeed+n3(vO*5.)*1.4)-.5), v2=abs(n3(vO*4.6+uSeed*2.+n3(vO*9.))-.5); float ve=smoothstep(.07,.0,v1)+.5*smoothstep(.04,.0,v2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.25,.28),clamp(ve,0.,1.)*.62); dRough=ve*.08;` : ''}
         ${k === 10 ? `float nf=1.-smoothstep(.001,.008,px); float g1=n3(vO*22.+uSeed), g2=n3(vO*64.+uSeed), pt=smoothstep(.74,.86,n3(vO*15.+3.)); diffuseColor.rgb*=.72+.42*g1; diffuseColor.rgb*=mix(1.,.55+.9*g2,near); diffuseColor.rgb*=1.-.5*pt; dRough=(g2-.5)*.1; dN=(vec3(g2,n3(vO*64.+9.),0.)-.5)*.5*nf;` : ''}
         ${k === 11 ? `vec2 wv=vec2(ang*rad*9.,vO.z*9.); if(length(cross(dFdx(vO),dFdy(vO)).xy)<.8*length(cross(dFdx(vO),dFdy(vO)))) wv=vO.xy*9.; vec2 ce=floor(wv), fr=fract(wv); float tw=mod(ce.x+ce.y,4.)<2.?1.:0.; float th=tw>.5?fr.x:fr.y; float sh=.55+.75*sin(th*3.1416); diffuseColor.rgb*=mix(1.,sh*(tw>.5?1.35:.8),mid); dRough=(tw-.5)*.10; dN=(tw>.5?vec3(cos(th*3.1416),0.,0.):vec3(0.,cos(th*3.1416),0.))*.12*mid;` : ''}
@@ -69,10 +70,10 @@ function surface(m, kind, age, seed = 0, gain = 1, rim = null) {
       #include <roughnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,uRb,bw);`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(uHot.w>.001){ float da=ang-uHot.x; da-=floor(da/6.2831853+.5)*6.2831853; vec2 hd=vec2(da*rad,vO.z-uHot.y)/uHot.z; float g=exp(-dot(hd,hd))*uHot.w; totalEmissiveRadiance+=vec3(9.,2.6,.45)*g*g; }`);
-    // cut, polished, coloured plastic: light goes in, bends, bounces twice off the facets underneath and comes back out dyed, split a little into its colours
+    // coloured plastic, cut like a stone but moulded and a little milky. Most of what you see is its own colour; uMilk is how much still comes from inside: light goes in, bends, bounces twice off the facets underneath and comes back out dyed, split a little into its colours
     if (k === 12) {
       sh.vertexShader = sh.vertexShader.replace('varying vec3 vO;', 'varying vec3 vO; attribute vec3 gA,gE; attribute vec2 gB; varying vec3 vGA,vGE; varying vec2 vGB;').replace('vO=position;', 'vO=position; vGA=gA; vGB=gB; vGE=gE;');
-      sh.fragmentShader = sh.fragmentShader.replace('uniform float uAge', 'uniform float uGem; varying vec3 vGA,vGE; varying vec2 vGB; uniform float uAge').replace('#include <emissivemap_fragment>', `
+      sh.fragmentShader = sh.fragmentShader.replace('uniform float uAge', 'uniform float uGem,uMilk; varying vec3 vGA,vGE; varying vec2 vGB; uniform float uAge').replace('#include <emissivemap_fragment>', `
         { mat3 toO=transpose(normalMatrix); vec3 oN=normalize(toO*normal), oV=normalize(toO*normalize(vViewPosition)), rd=refract(-oV,oN,.60); float nv=clamp(dot(oN,oV),0.,1.);
           vec3 n1,n2; float id, rim=0.;
           if(vGB.x>0.){ float ca=cos(vGA.z), sa=sin(vGA.z); vec3 h=vO+rd*(.55*min(vGB.x,vGB.y)/max(.35,abs(rd.z))); vec2 q=h.xy-vGA.xy; q=vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)/vGB; float R=length(q), th=atan(q.y,q.x);
@@ -88,10 +89,10 @@ function surface(m, kind, age, seed = 0, gain = 1, rim = null) {
           float top=max(gem.r,max(gem.g,gem.b)); vec3 hue=gem/max(top,.02), deep=gem*mix(hue,hue*hue,.4)*.62, clear=gem*mix(hue,vec3(1.),.35);
           vec3 inside=deep*(.12+.75*id+.45*rim)+clear*lit*on*uGem+mix(gem,vec3(1.),.35)*smoothstep(2.,5.5,lm)*id*id*.6;
           float e=0.; if(vGB.x>0.){ vec3 g=vGE/max(fwidth(vGE),vec3(1e-4)); e=(1.-smoothstep(.2,1.3,min(g.x,min(g.y,g.z))))*(1.-smoothstep(.05,.22,px)); }
-          totalEmissiveRadiance+=inside*(.55+.45*nv)+gem*.22*pow(1.-nv,2.)+mix(gem,vec3(1.),.22)*e*.20; }
+          totalEmissiveRadiance+=(inside*(.55+.45*nv)+gem*.22*pow(1.-nv,2.))*uMilk+mix(gem,vec3(1.),.22)*e*.07; }
       #include <emissivemap_fragment>`);
     }
-    if (k === 12) sh.uniforms.uGem = { value: m.userData.gem ?? .95 };
+    if (k === 12) { sh.uniforms.uGem = { value: m.userData.gem ?? .5 }; sh.uniforms.uMilk = { value: m.userData.milk ?? .3 }; }
     if (!rim) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(uBurn>.001){ float nb=n3(vO*vec3(.9,.9,.5)), q=uBurn*clamp(smoothstep(3.2,-5.2,vO.z)*1.15+nb*.95-.62,0.,1.); totalEmissiveRadiance+=mix(vec3(1.1,.07,.008),vec3(2.6,1.05,.26),q)*q*q*1.7; }`);
   }; m.customProgramCacheKey = () => (rim ? 'rim' : 'surf') + k; return m;
@@ -119,16 +120,18 @@ function ringMesh(profile, R, seg, mat, crisp = true) {        // profile: [inse
 }
 // Painting a blade takes a tenth of a second in some browsers, so the last few are kept.
 const SKINS = new Map();
+// How rough a metal is drawn: satin at best, never a mirror, and still in the order the table has them
+const satin = m => m.solid || m.plastic ? m.rough : .44 + .5 * m.rough;
 function skin(spec, c) {                                        // planar textures painted from the real contour
   const Z = innerWidth * devicePixelRatio > 1500 && innerWidth > 900 ? 2048 : 1024, mk = () => { const e = document.createElement('canvas'); e.width = e.height = Z; const x = e.getContext('2d'); x.translate(Z / 2, Z / 2); x.scale(Z / 5.6, Z / 5.6); return [e, x]; };
-  const tex = (e, srgb) => { const t = new THREE.CanvasTexture(e); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }, key = Z + JSON.stringify([spec.blade, spec.spin, spec.colors, trimOn(spec.trim)]), old = SKINS.get(key); if (old) { SKINS.delete(key); SKINS.set(key, old); return [tex(old[0], true), tex(old[1], false)]; }
+  const tex = (e, srgb) => { const t = new THREE.CanvasTexture(e); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }, key = Z + JSON.stringify([spec.blade, spec.spin, spec.colors, trimOn(spec.trim), !!spec.look?.wings]), old = SKINS.get(key); if (old) { SKINS.delete(key); SKINS.set(key, old); return [tex(old[0], true), tex(old[1], false)]; }
   const [ce, C] = mk(), [me, M] = mk(), b = spec.blade, metal = METALS[b.metal], n = Math.max(1, Math.round(b.lobes)), dir = spec.spin;
   const inner = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; const hex = v => '#' + new THREE.Color(v).getHexString(), mc = hex(metal.color);
-  C.fillStyle = mc; C.fillRect(-3, -3, 6, 6); M.fillStyle = `rgb(0,${metal.rough * 255 | 0},${metal.plastic || metal.solid ? 0 : 255})`; M.fillRect(-3, -3, 6, 6); if (inner) { const r = Math.max(b.inner + .8, b.R - b.depth - b.split) / 10; C.fillStyle = hex(inner.color); C.beginPath(); C.arc(0, 0, r, 0, TAU); C.fill(); C.strokeStyle = 'rgba(0,0,0,.5)'; C.lineWidth = .02; C.stroke(); M.fillStyle = `rgb(0,${inner.rough * 255 | 0},255)`; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.fill(); }
+  C.fillStyle = mc; C.fillRect(-3, -3, 6, 6); M.fillStyle = `rgb(0,${satin(metal) * 255 | 0},${metal.plastic || metal.solid ? 0 : 255})`; M.fillRect(-3, -3, 6, 6); if (inner) { const r = Math.max(b.inner + .8, b.R - b.depth - b.split) / 10; C.fillStyle = hex(inner.color); C.beginPath(); C.arc(0, 0, r, 0, TAU); C.fill(); C.strokeStyle = 'rgba(0,0,0,.5)'; C.lineWidth = .02; C.stroke(); M.fillStyle = `rgb(0,${satin(inner) * 255 | 0},255)`; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.fill(); }
   // turned finish: fine concentric tool marks
-  for (let r = 1.2; r < 2.7; r += 0.011) { const v = Math.random(); M.strokeStyle = `rgba(0,${(metal.rough * 255 + (v - .5) * 60) | 0},${metal.plastic || metal.solid ? 0 : 255},.55)`; M.lineWidth = .012; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.stroke(); C.strokeStyle = v > .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; C.lineWidth = .012; C.beginPath(); C.arc(0, 0, r, 0, TAU); C.stroke(); }
+  for (let r = 1.2; r < 2.7; r += 0.011) { const v = Math.random(); M.strokeStyle = `rgba(0,${(satin(metal) * 255 + (v - .5) * 60) | 0},${metal.plastic || metal.solid ? 0 : 255},.55)`; M.lineWidth = .012; M.beginPath(); M.arc(0, 0, r, 0, TAU); M.stroke(); C.strokeStyle = v > .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; C.lineWidth = .012; C.beginPath(); C.arc(0, 0, r, 0, TAU); C.stroke(); }
   const path = (x, f) => { x.beginPath(); for (let i = 0; i <= N; i += 2) { const [r, a] = f(i % N, i / N * TAU); i ? x.lineTo(r * Math.cos(a), r * Math.sin(a)) : x.moveTo(r * Math.cos(a), r * Math.sin(a)); } x.closePath(); };
-  const [c0, c1, c2] = spec.colors, ri = bore(b) / 10, Rm = b.R / 10;
+  const [c0, c1, c2] = spec.colors, ri = spec.look?.wings ? .95 : bore(b) / 10, Rm = b.R / 10;
   // painted panels, one per lobe, swept with the spin
   for (let k = 0; k < (trimOn(spec.trim) ? 0 : n); k++) {
     const w = TAU / n, a0 = dir * (k + .16) * w, a1 = dir * (k + .80) * w, ac = !dir || dir < 0; const seg = (x, r0, r1, sk) => { x.beginPath(); x.arc(0, 0, r1, a0 + dir * sk, a1 + dir * sk * .4, ac); x.arc(0, 0, r0, a1, a0, !ac); x.closePath(); };
@@ -179,7 +182,7 @@ function emblem(k) {
   return s;
 }
 function badge(spec, z, plas, gem = false) {
-  const g = new THREE.Group(), c = spec.colors, r = .60, disc = new THREE.Mesh(new THREE.LatheGeometry([[r + .07, z - .22], [r + .07, z - .03], [r + .02, z + .02], [r - .04, z + .03], [r - .08, z], [0, z - (gem ? .07 : .005)]].map(q => new THREE.Vector2(...q)), gem ? 6 : 56), plas(c[1], .5, { side: THREE.DoubleSide })); disc.geometry.rotateX(Math.PI / 2); if (gem) disc.geometry = seat(facet(disc.geometry), 0, 0, 0, r, r);
+  const g = new THREE.Group(), c = spec.colors, r = .60, disc = new THREE.Mesh(new THREE.LatheGeometry([...(gem ? [[r + .24, z - .2], [r + .07, z - .02]] : [[r + .07, z - .22], [r + .07, z - .03]]), [r + .02, z + .02], [r - .04, z + .03], [r - .08, z], [0, z - (gem ? .07 : .005)]].map(q => new THREE.Vector2(...q)), gem ? 6 : 56), plas(c[1], .5, { side: THREE.DoubleSide })); disc.geometry.rotateX(Math.PI / 2); if (gem) disc.geometry = seat(facet(disc.geometry), 0, 0, 0, r, r);
   const e = new THREE.ExtrudeGeometry(emblem(((spec.emblem | 0) % 8 + 8) % 8), { depth: gem ? .2 : .11, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelOffset: -.05, bevelSegments: 2, curveSegments: 10 }); e.scale(r * .74, r * .74, r * .74); e.translate(0, 0, z - (gem ? .045 : .005));
   const l = new THREE.Color(c[1]), lum = v => { const q = new THREE.Color(v); return q.r * .3 + q.g * .6 + q.b * .1; }, face = Math.abs(lum(c[2]) - lum(c[1])) > Math.abs(lum(c[0]) - lum(c[1])) ? c[2] : c[0]; g.add(disc, new THREE.Mesh(e, plas(face, .38, gem ? { side: THREE.DoubleSide } : { roughness: .34, clearcoat: .25, clearcoatRoughness: .35 }))); return g;
 }
@@ -188,38 +191,42 @@ export const lookTop = (spec, d) => spec.look ? d.zlo + (d.zhi - d.zlo) * .5 + s
 export function makeTopMesh(spec) {
   const d = build(spec), g = new THREE.Group(), [map, orm] = skin(spec, d.c), b = spec.blade, seg = N;                                             // drawn at the physics' own resolution, so dents, burrs and missing teeth are real geometry
   const age = { value: 0 }; let h = 0; for (const c of spec.name || '') h = (h * 31 + c.charCodeAt(0)) % 997; const seed = h / 100 + (spec.serial || 1) * .37;
-  const bare = b.rim === 'bare', rim = bare ? new Rim(d, b.metal, METALS[b.metal].color) : null; if (rim) rim.u = { uRn: { value: rim.tn }, uRc: { value: rim.tc }, uZ: { value: new THREE.Vector2(d.zlo * S, lookTop(spec, d) * S) }, uHot: { value: new THREE.Vector4(0, 0, .1, 0) }, uFresh: { value: new THREE.Color(METALS[b.metal].color).lerp(new THREE.Color('#ffffff'), b.metal === 'lead' ? .45 : .34) }, uBase: { value: new THREE.Color(METALS[b.metal].color) }, uRb: { value: METALS[b.metal].rough } };
-  const mt = METALS[b.metal], metal = surface(mt.irid ? new THREE.MeshPhysicalMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.7, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessRange: [180, 620] }) : mt.solid ? new THREE.MeshPhysicalMaterial({ map, roughnessMap: orm, metalness: 0, roughness: 1, envMapIntensity: mt.clear ? 1.9 : 1, specularIntensity: 1, ...(mt.clear ? { transparent: true, opacity: mt.clear, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: mt.rough } : {}) }) : new THREE.MeshStandardMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.55 }), OF[b.metal] || 'cast', age, seed, b.metal === 'lead' ? 1.6 : 1, rim);
+  const bare = b.rim === 'bare', rim = bare ? new Rim(d, b.metal, METALS[b.metal].color) : null; if (rim) rim.u = { uRn: { value: rim.tn }, uRc: { value: rim.tc }, uZ: { value: new THREE.Vector2(d.zlo * S, lookTop(spec, d) * S) }, uHot: { value: new THREE.Vector4(0, 0, .1, 0) }, uFresh: { value: new THREE.Color(METALS[b.metal].color).lerp(new THREE.Color('#ffffff'), b.metal === 'lead' ? .45 : .34) }, uBase: { value: new THREE.Color(METALS[b.metal].color) }, uRb: { value: satin(METALS[b.metal]) } };
+  const mt = METALS[b.metal], metal = surface(mt.irid ? new THREE.MeshPhysicalMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.2, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessRange: [180, 620] }) : mt.solid ? new THREE.MeshPhysicalMaterial({ map, roughnessMap: orm, metalness: 0, roughness: 1, envMapIntensity: mt.clear ? 1.9 : 1, specularIntensity: 1, ...(mt.clear ? { transparent: true, opacity: mt.clear, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: mt.rough } : {}) }) : new THREE.MeshStandardMaterial({ map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, envMapIntensity: 1.0 }), OF[b.metal] || 'cast', age, seed, b.metal === 'lead' ? 1.6 : 1, rim);
   metal.rimMap = rim; g.userData.mat = metal;
   const plas = (c, r = .52, o = {}) => { const { kind = 'plastic', ...k } = o; return surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c).lerp(new THREE.Color('#8b8780'), .02), roughness: Math.max(r * .72, .27), specularIntensity: 1, envMapIntensity: 1.05, ...k }), kind, age, seed); };
-  // the coloured parts of a drawn blade: clear, dyed plastic cut like a gemstone
-  const jewel = (c, r = .5, o = {}) => { const m = surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c), roughness: .05, specularIntensity: 1, ior: 1.5, envMapIntensity: .62, ...o }), 'jewel', age, seed); return m; };
-  const z0 = d.zlo * S, z1 = lookTop(spec, d) * S, look = spec.look, tall = look?.tall || 1, trim = spec.trim, bv = -Math.sin(b.bevel * Math.PI / 180) * (d.zhi - d.zlo) * S, ri = bore(b) / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
+  // the coloured parts of a drawn blade: dyed plastic cut like a gemstone, half clear at most
+  const jewel = (c, r = .5, o = {}) => { const m = surface(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c), roughness: .4, specularIntensity: .7, ior: 1.45, envMapIntensity: .7, ...o }), 'jewel', age, seed); return m; };
+  const z0 = d.zlo * S, z1 = lookTop(spec, d) * S, look = spec.look, tall = look?.tall || 1, trim = spec.trim, bv = -Math.sin(b.bevel * Math.PI / 180) * (d.zhi - d.zlo) * S, ri = look?.wings ? .95 : bore(b) / 10, lo = Math.max(0, bv), hi = Math.max(0, -bv);
   const blade = new THREE.Group(), tr = look || trimOn(trim), ring = (p, n, m) => ringMesh(p, d.c.R, n, m);
-  const shape = look && drawBody(look.body, { R: d.c.R, ri, z0, z1, lo, hi, n: d.lobes, dir: spec.spin < 0 ? -1 : 1, ring, metal }); if (shape) blade.add(shape.rim);
+  const dir = spec.spin < 0 ? -1 : 1, wings = look?.wings && plan(look.wings, d.c.R, dir, bore(b) / 1000), base = wings ? wings.base : d.c.R, shape = look && drawBody(look.body, { R: d.c.R, base, build: look.build, ri, z0, z1, lo, hi, n: d.lobes, dir: spec.spin < 0 ? -1 : 1, ring, metal }); if (shape) blade.add(shape.rim);
   else blade.add(ringMesh([{ r: ri, z: z0 + .05 }, { d: .26 + lo, z: z0 }, { d: .05 + lo, z: z0 + .09 }, { d: .0 + lo * .8, z: z0 + .16 }, { d: 0 + hi * .8, z: z1 - .14 }, { d: .07 + hi, z: z1 - .05 }, { d: .22 + hi, z: z1 }, { d: .5 + hi, z: z1 - .015 }, { r: ri + .42, z: z1 - .07 }, { r: ri + .1, z: z1 + .03 }, { r: ri + .02, z: z1 - .1 }], d.c.R, seg, metal));
   const cap = new THREE.Mesh(new THREE.LatheGeometry([...(tr ? [[ri + .03, z1 - .12], [ri + .01, z1 + .005], [ri - .16, z1 + .015], [0, z1 + .015]] : [[ri + .03, z1 - .12], [ri + .01, z1 + .02], [ri - .16, z1 + .1], [ri - .42, z1 + .09], [.62, z1 + .16], [0, z1 + .16]])].map(p => new THREE.Vector2(...p)), 96), surface(new THREE.MeshPhysicalMaterial({ map, roughness: .5, envMapIntensity: .8 }), 'plastic', age, seed));
-  { const hub = new THREE.Mesh(new THREE.LatheGeometry([...(look ? [[ri + .01, z1 - .1]] : []), [ri + .02, z0 + .1], [ri - .08, z0 + .2], [1.0, z0 + .24], [.2, z0 + .24]].map(q => new THREE.Vector2(...q)), 72), (look ? jewel : plas)(spec.colors[1], .5, { side: THREE.DoubleSide })); hub.geometry.rotateX(Math.PI / 2); blade.add(hub); }
+  if (!wings) { const hub = new THREE.Mesh(new THREE.LatheGeometry([...(look ? [[ri + .01, z1 - .1]] : []), [ri + .02, z0 + .1], [ri - .08, z0 + .2], [1.0, z0 + .24], [.2, z0 + .24]].map(q => new THREE.Vector2(...q)), 72), (look ? jewel : plas)(spec.colors[1], .5, { side: THREE.DoubleSide })); hub.geometry.rotateX(Math.PI / 2); blade.add(hub); }
   cap.geometry.rotateX(Math.PI / 2); { const q = cap.geometry.attributes, u = q.uv, p = q.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5.6 + .5, p.getY(i) / 5.6 + .5); } cap.material.side = THREE.DoubleSide; blade.add(cap);
   if (look) {                                                  // the character's own cover, over as much of this blade as its kind of top has plastic
-    const h = .2 + .07 * tall; coverGeometry(look.cover, { R: d.c.R, r0: .78, reach: look.reach, h, dir: spec.spin < 0 ? -1 : 1, at: (a, r) => r < ri + .05 ? z1 : Math.min(z1, shape.top(a, r)) }).forEach((o, i) => { if (o) blade.add(new THREE.Mesh(o, jewel(spec.colors[i], .5, { side: THREE.DoubleSide }))); });
-    const zb = z1 + h + .1, post = new THREE.Mesh(new THREE.LatheGeometry([[.76, z1 - .05], [.74, z1 + h * .7], [.62, zb - .1]].map(q => new THREE.Vector2(...q)), 56), jewel(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post, badge(spec, zb, jewel, true));
+    const h = wings ? .15 + .04 * tall : .2 + .07 * tall; coverGeometry(look.cover, { R: base, r0: .78, reach: look.reach, h, dir: spec.spin < 0 ? -1 : 1, at: (a, r) => r < ri + .05 ? z1 : Math.min(z1, shape.top(a, r)) }).forEach((o, i) => { if (o) blade.add(new THREE.Mesh(o, jewel(spec.colors[i], .5, { side: THREE.DoubleSide }))); });
+    if (wings) {                                               // the jagged blades, part of the metal: they go where it goes and dent when it does
+      const o = { side: THREE.DoubleSide }, w = drawWings({ P: wings, g: look.wings, R: d.c.R, zc: shape.belly, hh: (.13 + (z1 - z0) * .09) * (look.build?.thick || 1), tilt: look.build?.tilt || 0, metal: b.rim === 'rubber' ? plas('#26282c', .85, { kind: 'rubber' }) : metal, main: jewel(spec.colors[0], .5, o), dark: jewel(spec.colors[1], .5, o), acc: jewel(spec.colors[2], .5, o) }), bend = shape.rim.userData.reshape;
+      shape.rim.add(w); shape.rim.userData.reshape = R => { bend(R); w.userData.reshape(R); };
+    }
+    const zb = z1 + h + (wings ? .06 : .1), post = new THREE.Mesh(new THREE.LatheGeometry([[.98, z1 - .05], [.8, z1 + h * .9], [.6, zb + .02]].map(q => new THREE.Vector2(...q)), 56), jewel(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post, badge(spec, zb, jewel, true));
   } else { if (tr) blade.add(trimMesh(spec, d, z1, plas)); blade.add(badge(spec, z1 + (tr ? .16 + Math.min(.26, (trim.h || 3) * .05) : .24), plas)); }
   const low = new THREE.Group(), cz = d.pieces[1].zlo * S, ch = d.pieces[1].zhi * S;
-  low.add(ringMesh([{ r: .3, z: cz }, { d: .1, z: cz }, { d: 0, z: cz + .08 }, { d: 0, z: ch - .3 }, { d: .12, z: ch - .2 }, { r: .7, z: ch }, { r: .62, z: ch }, { r: .58, z: ch - .12 }, { r: .02, z: ch - .12 }], d.pieces[1].c.R, 180, (look ? jewel : plas)(spec.colors[1], .36)));
+  if (!wings) low.add(ringMesh([{ r: .3, z: cz }, { d: .1, z: cz }, { d: 0, z: cz + .08 }, { d: 0, z: ch - .3 }, { d: .12, z: ch - .2 }, { r: .7, z: ch }, { r: .62, z: ch }, { r: .58, z: ch - .12 }, { r: .02, z: ch - .12 }], d.pieces[1].c.R, 180, (look ? jewel : plas)(spec.colors[1], .36)));
   const tp = [[0, 0]], rg = d.tipRings.map(q => ({ rd: q.rd * S, rf: q.rf * S, z: q.z * S })), prof = [];
   for (const q of rg) for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI * .42; prof.push([q.rd + q.rf * Math.cos(a), q.z + q.rf * Math.sin(a)]); }
   prof.sort((a, c) => a[1] - c[1]); let mr = -1; const clean = [[0, prof[0][1]]]; for (const p of prof) if (p[0] > mr) { mr = p[0]; clean.push(p); } const gz = Math.min(cz - .05, Math.max(clean.at(-1)[1] + .06, .28)), gr = d.gear * S;
-  clean.push([gr * .82, gz], [gr, gz + .05], [gr, gz + .2], [gr * .8, gz + .26], [gr * .8, cz + .02]);
+  clean.push(...(look ? [[gr * .74, gz], [gr, gz + .2], [gr * .84, gz + .26], [gr * .86, cz + .02]] : [[gr * .82, gz], [gr, gz + .05], [gr, gz + .2], [gr * .8, gz + .26], [gr * .8, cz + .02]]));
   const soft = spec.tip === 'rubber', tip = new THREE.Mesh(new THREE.LatheGeometry(clean.map(p => new THREE.Vector2(p[0], p[1])), 64), (look && !soft ? jewel : plas)(soft ? '#26282c' : spec.colors[2], soft ? .85 : .5, soft ? { kind: 'rubber' } : {})); tip.geometry.rotateX(Math.PI / 2); tip.material.side = THREE.DoubleSide; low.add(tip);
   if (look) low.add(drawBase(spec.core, { rb: shape.foot, zb: z0 + .05, cz, gr, gz, ring, plas: jewel, colors: spec.colors }));
-  { const [nt, tw, tl, th] = look ? TEETH[spec.tip] : [16, .07, .11, .17], t = new THREE.InstancedMesh(new THREE.BoxGeometry(tl, tw, th), tip.material, nt), o = new THREE.Object3D(); for (let i = 0; i < nt; i++) { const a = i / nt * TAU; o.position.set(Math.cos(a) * gr, Math.sin(a) * gr, gz + .125); o.rotation.z = a; o.updateMatrix(); t.setMatrixAt(i, o.matrix); } low.add(t); }
+  { const [nt, tw, tl, th] = look ? TEETH[spec.tip] : [16, .07, .11, .17], t = new THREE.InstancedMesh(new THREE.BoxGeometry(tl, tw, th), tip.material, nt), o = new THREE.Object3D(); if (look) { const q = t.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (q.getZ(i) < 0) q.setX(i, q.getX(i) - gr * .24); t.geometry.computeVertexNormals(); } for (let i = 0; i < nt; i++) { const a = i / nt * TAU; o.position.set(Math.cos(a) * gr, Math.sin(a) * gr, gz + .125); o.rotation.z = a; o.updateMatrix(); t.setMatrixAt(i, o.matrix); } low.add(t); }
   g.add(blade, low); g.traverse(o => { o.layers.set(1); o.castShadow = o.receiveShadow = true; });
   g.userData = { ...g.userData, def: d, blade, low, spec, rim: blade.children[0], tex: map, orm, age, scars: rim }; return g;
 }
 export function disposeTree(o) { o.userData?.scars?.dispose(); o.traverse(m => { if (m.isInstancedMesh) m.dispose(); if (m.geometry) m.geometry.dispose(); const k = m.material; if (k) for (const q of Array.isArray(k) ? k : [k]) { for (const t of ['map', 'metalnessMap']) q[t]?.dispose?.(); q.dispose(); } }); }
 
-const fragMat = metal => { const mt = METALS[metal]; return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mt.color), metalness: mt.solid ? 0 : 1, roughness: Math.min(1, mt.rough + .08), envMapIntensity: 1.4, flatShading: true, ...(mt.clear ? { transparent: true, opacity: Math.min(.85, mt.clear + .12), side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: .06 } : {}) }); };
+const fragMat = metal => { const mt = METALS[metal]; return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mt.color), metalness: mt.solid ? 0 : 1, roughness: Math.min(1, satin(mt) + .08), envMapIntensity: mt.solid ? 1.4 : 1.05, flatShading: true, ...(mt.clear ? { transparent: true, opacity: Math.min(.85, mt.clear + .12), side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: .06 } : {}) }); };
 
 // ---------- stage ----------
 export class Stage {

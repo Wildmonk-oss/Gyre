@@ -37,7 +37,7 @@ export function coverGeometry(name, c) {
   for (let k = 0; k < D.n; k++) for (const [col, hk, ...C] of D.cells) {
     let Q = []; C.forEach(([u, s], i) => { const [U, V] = C[(i + 1) % C.length], m = Math.max(1, Math.ceil(Math.hypot((V - s) * pitch * (.4 + (u + U) / 2) / .28, (U - u) * D.twist / .3))); for (let j = 0; j < m; j++) Q.push(map(u + (U - u) * j / m, s + (V - s) * j / m, k)); });
     let A = 0, L = 0; Q.forEach((q, i) => { const p = Q[(i + 1) % Q.length]; A += q[0] * p[1] - p[0] * q[1]; L += Math.hypot(...sub(p, q)); }); if (A < 0) { Q.reverse(); A = -A; } const fat = A / L, m = Q.length, H = h * hk;      // fat: about the radius of the largest circle that fits
-    const O = out[col], g2 = inset(Q, .022), t2 = inset(Q, .022 + Math.min(.17, fat * .5)), G = g2.map(([x, y]) => [x, y, top(x, y) + .42 * H]), T = t2.map(([x, y]) => [x, y, top(x, y) + H]);
+    const O = out[col], g2 = inset(Q, Math.min(.06, fat * .3)), t2 = inset(Q, Math.min(.24, fat * .75)), G = g2.map(([x, y]) => [x, y, top(x, y) + .3 * H]), T = t2.map(([x, y]) => [x, y, top(x, y) + H]);
     // one flat table, on the plane that fits its corners best, lifted clear of the metal
     const cx = T.reduce((t, q) => t + q[0], 0) / m, cy = T.reduce((t, q) => t + q[1], 0) / m, cz = T.reduce((t, q) => t + q[2], 0) / m; let xx = 1e-9, yy = 1e-9, xy = 0, xz = 0, yz = 0; for (const q of T) { const x = q[0] - cx, y = q[1] - cy, z = q[2] - cz; xx += x * x; yy += y * y; xy += x * y; xz += x * z; yz += y * z; }
     const det = xx * yy - xy * xy || 1e-9, sx = (xz * yy - yz * xy) / det, sy = (yz * xx - xz * xy) / det; let lift = 0; for (const q of T) { const z = cz + sx * (q[0] - cx) + sy * (q[1] - cy); lift = Math.max(lift, q[2] - .4 * H - z); q[2] = z; } for (const q of T) q[2] += lift;
@@ -47,7 +47,7 @@ export function coverGeometry(name, c) {
     for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(T.map(q => new THREE.Vector2(q[0], q[1])), [])) tri(T[a], T[b], T[d], [real(b, d), real(a, d), real(a, b)]);
     const M = G.map((a, i) => { const b = G[(i + 1) % m], p = T[i], q = T[(i + 1) % m]; return [0, 1, 2].map(t => (a[t] + b[t]) * .27 + (p[t] + q[t]) * .23 + (t === 2 ? .07 * H : 0)); });
     // the body under the stones: runs right up to its neighbours, so a run of cells is one piece of plastic, and stands on the metal
-    const E = Q.map(([x, y]) => [x, y, top(x, y) + .34 * H]), F = E.map(([x, y, z]) => [x, y, z - .34 * H - .16]);
+    const E = Q.map(([x, y]) => [x, y, top(x, y) + .12 * H]), F = E.map(([x, y, z]) => [x, y, z - .12 * H - .16]);
     for (let i = 0; i < m; i++) { const j = (i + 1) % m, b = (i + m - 1) % m;
       tri(T[i], M[i], T[j], [0, 1, 0]); tri(T[i], M[b], G[i], [0, 0, 0]); tri(T[i], G[i], M[i], [0, 0, 0]); tri(M[i], G[i], G[j], [1, 0, 0]);
       tri(G[i], E[i], G[j], [0, 0, 0], 1); tri(G[j], E[i], E[j], [0, 0, 0], 1); tri(E[i], F[i], E[j], [0, 1, 0], 1); tri(E[j], F[i], F[j], [0, 0, 0], 1); }

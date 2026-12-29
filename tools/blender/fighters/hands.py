@@ -45,3 +45,30 @@ def fist(F, k=1.0, on='foreL', col='main', wrist=(.27, .29), fr=None):
     M = [both(crease(h((.78, y, .27), (1.06, y, .32), (1.33, y, .04), (1.35, y, -.30), (1.16, y, -.60), (.86, y, -.70)), .050 * k, .155 * k)) for y in (-.275, 0, .275)]
     M += [both(crease(h((.78, -.57, .00), (1.00, -.57, -.04), (1.02, -.57, -.26), (.86, -.60, -.36)), .052 * k, .17 * k)), both(crease(h((.52, -.74, -.18), (.80, -.70, -.40), (1.08, -.54, -.44), (1.26, -.22, -.47)), .055 * k, .16 * k))]
     return o, M
+def gauntlet(F, k=1.0, on='handL', fr=None, plate='dark', knuckle='acc', hinge='steel', cuff=(.80, .66), reach=-.62, spike=0):
+    """A clenched hand in plate. Nothing is melted together: each finger is three flat-sided plates on a leather core, turning on a pin at every joint; two lames
+    cover the back of the hand and stop where the knuckle caps begin; the thumb is hinged at the side of the palm and locks under the fingers. The cuff is round, so it
+    can turn inside the bracer it is tucked into. cuff: its radius at the back and at the wrist, reach: how far back it goes (both in body units)."""
+    f0 = fr or F.hand; h = lambda *P: f0(np.array(P, float) * k)[0] if len(P) == 1 else f0(np.array(P, float) * k); o0 = f0([(0, 0, 0)])[0]; d = lambda v: f0([v])[0] - o0; X, Y, Z = d((1, 0, 0)), d((0, 1, 0)), d((0, 0, 1)); w = .017 * k
+    slab = lambda S, side=(0, 1, 0), col=plate, ch=.38, under=.25: crisp(bar([(h(p), a * k, b * k, c * k) for p, a, b, c in S], d(side), ch, under, col, on), w)
+    pin = lambda p, r, l, side=(0, 1, 0), col=hinge: crisp(lathe([(r * .72 * k, -l * k), (r * k, -l * .82 * k), (r * k, l * .82 * k), (r * .72 * k, l * k)], h(p), d(side), 10, col=col, on=on), w * .7)
+    def link(a, b, wd, th, side=(0, 1, 0), t0=.17, t1=.83, tip=False):       # one plate of a finger, waisted, from joint to joint
+        a, b = A(*a), A(*b); at = lambda t: a + (b - a) * t
+        return slab([(at(t0), wd * .90, th * .86, th * .70), (at(t0 + .14), wd, th * 1.06, th * .80), (at(t1 - .16), wd * .97, th * .98, th * .78), (at(1.22 if tip else t1), wd * (.66 if tip else .88), th * (.42 if tip else .82), th * (.45 if tip else .66))], side)
+    iron, soft = [], [bar([(h(p), a * k, b * k, c * k) for p, a, b, c in [((-.30, 0, 0), .30, .24, .24), ((.02, 0, 0), .35, .17, .22), ((.45, 0, .0), .45, .17, .24), ((.88, 0, .02), .49, .16, .22)]], Y, .3, .3, 'dark', on)]
+    crisp(soft, w)
+    for i in range(4):
+        y = (i - 1.5) * .264; l = [.95, 1.04, 1.0, .88][i]; x = [-.03, .03, .01, -.06][i]; wd = [.119, .122, .119, .112][i]; M, P, D, T = A(.98 + x, y, .12), A(1.0 + x + .20 * l, y * 1.01, .12 - .50 * l), A(.79 + x, y * 1.0, .10 - .72 * l), A(.60 + x, y * .98, .10 - .48 * l)
+        soft.append(loft(h(M - A(.2, 0, .02), M, (M + P) / 2, P, (P + D) / 2, D, T), [.088 * k] * 7, 8, 22, up=Y, cap=0, col='dark', on=on))
+        iron += [link(M, P, wd, .125), link(P, D, wd * .97, .115, t0=.2, t1=.8), link(D, T, wd * .93, .10, t0=.24, t1=.9), pin(P, .118, wd * .9), pin(D, .104, wd * .88)]
+        iron.append(slab([(M + A(-.15, 0, .115), .098, .045, .10), (M + A(-.03, 0, .165), .122, .085, .12), (M + A(.10, 0, .10), .118, .085, .10), (M + A(.175, 0, -.03), .080, .035, .06)], col=knuckle, ch=.55))      # knuckle cap
+        if spike: iron.append(horn(h(M + A(-.02, 0, .20), M + A(.05, 0, .20 + spike * .5), M + A(.16, 0, .20 + spike)), .075 * k, 7, 6, on=on))
+    iron += [slab([((.30, 0, .165), .44, .085, .05), ((.55, 0, .185), .485, .100, .05), ((.80, 0, .175), .505, .075, .05)], ch=.30), slab([((-.10, 0, .17), .34, .10, .05), ((.16, 0, .205), .405, .135, .05), ((.38, 0, .235), .455, .100, .04)], ch=.34)]       # back of the hand, the rear lame over the front one
+    iron += [rivet(h((.27, s * .30, .315)), Z, .042 * k, knuckle, on) for s in (-1, 1)]
+    B, J, I, E = A(.06, -.34, -.08), A(.52, -.645, -.30), A(1.00, -.67, -.64), A(1.13, -.17, -.70); out = lambda a, b, n: np.cross(A(*n), unit(b - a))
+    soft.append(loft(h(B, J, I, E), [.13 * k, .10 * k, .092 * k, .07 * k], 8, 18, col='dark', on=on)); n1, n2, n3 = A(-.1, -1, -.25), A(0, -1, -.25), A(.5, -.1, -.86)
+    iron += [link(B, J, .185, .125, out(B, J, n1), .10, .86), link(J, I, .135, .118, out(J, I, n2)), link(I, E, .122, .108, out(I, E, n3), .2, .9, True), pin(J, .125, .13, out(J, I, n2)), pin(I, .112, .118, out(I, E, n3))]
+    if cuff:
+        r0, r1 = cuff; x1 = .02 * k; iron.append(crisp(lathe([(r0 - .12, reach), (r0, reach), (r1 + .03, x1 - .20), (r1 + .02, x1 - .06), (r1 - .14, x1 + .02)], o0, X, 14, col=plate, on=on), .03)); iron.append(lathe([(r1 - .02, -.05), (r1 + .075, -.045), (r1 + .09, 0), (r1 + .075, .045), (r1 - .02, .05)], o0 + X * (x1 - .13), X, 28, col=knuckle, on=on))
+    for g in iron: g.iron = g.col == 'dark'
+    return soft + iron

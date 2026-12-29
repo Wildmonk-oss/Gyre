@@ -71,32 +71,73 @@ export const BLADES = {
   faultline: B('Faultline', 3, 'It cracked once and nobody fixed it.', { lobes: 6, R: 25.4, depth: 2.8, inner: 13, bevel: 4, style: 'jag', wild: .7, seed: 42 }),
   executioner: B('Executioner', 3, 'Three cleavers and a grudge.', { lobes: 3, R: 25.4, depth: 3.0, inner: 13, bevel: 9, style: 'cleaver', wild: .45, seed: 19 }),
   hailstorm: B('Hailstorm', 3, 'Seven barbs flung out at random.', { lobes: 7, R: 25.4, depth: 2.5, inner: 13.5, bevel: 5, style: 'barb', wild: .7, seed: 27 }),
+  // ---- plain geometry: stars, slabs, stairs, scoops ----
+  hexbolt: B('Hexbolt', 1, 'A nut the size of a fist.', { lobes: 6, R: 24.4, depth: 1.7, inner: 13.5, bevel: -3, span: 0, style: 'poly' }),
+  millwheel: B('Millwheel', 1, 'Eight round scoops. Whatever falls in gets thrown back out.', { lobes: 8, R: 24.6, depth: 1.8, inner: 14, bevel: 3, style: 'scoop' }),
+  ziggurat: B('Ziggurat', 1, 'Four stepped walls.', { lobes: 4, R: 24.6, depth: 2.3, inner: 13.5, bevel: -5, style: 'stair' }),
+  starfall: B('Starfall', 1, 'A five-pointed star that landed badly.', { lobes: 5, R: 25, depth: 3, edge: 1.6, inner: 13.5, bevel: 5, style: 'star' }),
+  ironbloom: B('Ironbloom', 1, 'Three broad petals, none of them soft.', { lobes: 3, R: 24.8, depth: 2.8, inner: 13.5, bevel: 4, style: 'petal' }),
+  nightwing: B('Nightwing', 2, 'Four bats, wing to wing.', { lobes: 4, R: 25, depth: 2.7, edge: 1.6, inner: 13.5, bevel: 5, style: 'bat' }),
+  monolith: B('Monolith', 2, 'Four flat sides. It does not spin so much as revolve.', { lobes: 4, R: 25, depth: 3, inner: 13, bevel: -6, style: 'poly' }),
+  moonsaw: B('Moonsaw', 2, 'Ten points, and it spins left.', { lobes: 10, R: 24.8, depth: 1.8, edge: 1.7, inner: 14, bevel: 4, style: 'star', left: 1 }),
+  leviathan: B('Leviathan', 2, 'Five deep bites taken out of a scaled hide.', { lobes: 5, R: 25.2, depth: 2.6, inner: 13.5, bevel: 6, style: 'scoop' }),
+  kaleido: B('Kaleido', 3, 'Eight cut faces, eight ways to get hit.', { lobes: 8, R: 25.2, depth: 2.3, edge: 1.8, inner: 13.5, bevel: 5, style: 'star', vary: .5 }),
+  pagoda: B('Pagoda', 3, 'Three roofs, stacked. Every edge is a separate argument.', { lobes: 3, R: 25.4, depth: 3, inner: 13, bevel: 7, style: 'stair' }),
+  bloodmoon: B('Bloodmoon', 3, 'Three great wings turning the wrong way.', { lobes: 3, R: 25.4, depth: 3, edge: 1.8, inner: 13, bevel: 7, style: 'bat', left: 1 }),
   // only: never drawn at random. You take it off the dragon.
   skyrend: B('Skyrend', 3, 'Three dragons, three fangs. Only Zephyrax carries one.', { lobes: 3, R: 25.4, depth: 2.6, rake: .6, edge: 1.8, inner: 14.5, bevel: 7, span: .55, style: 'drake', only: 1 }),
 };
 
-// ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
-// body: a cross-section from body.js. h: millimetres of metal on top of half the real thickness. tall: how thick the cover on top is.
-const L = (cls, body, h, tall) => ({ cls, body, h, tall });
-export const LOOKS = {
-  // tanks: thick, armoured, drawn in toward the tip
-  rampart: L('heavy', 'bastion', 15, 2.2), bulwark: L('heavy', 'hull', 14.5, 2.2), anvilhead: L('heavy', 'anvil', 14, 1.9), gearwheel: L('heavy', 'tread', 14.5, 1.8), ironclad: L('heavy', 'dread', 15, 2),
-  twinhorn: L('heavy', 'boulder', 14, 2.2), mammoth: L('heavy', 'boulder', 15, 2), warhead: L('heavy', 'dread', 13.5, 2.3), siege: L('heavy', 'bastion', 14.5, 2.2),
-  // quick ones: a knife edge, everything swept back
-  halo: L('sleek', 'razor', 6, .7), scythe: L('sleek', 'whip', 7, .7), tempest: L('sleek', 'jet', 7, .7), ripsaw: L('sleek', 'whip', 7.5, .7), razorwind: L('sleek', 'shuriken', 6.5, .7),
-  swallow: L('sleek', 'jet', 6.5, .7), stiletto: L('sleek', 'shuriken', 7, .7), comet: L('sleek', 'delta', 7, .7), vector: L('sleek', 'delta', 7.5, .7),
-  // rough, all three weights
-  scrapjaw: L('heavy', 'wreck', 14.5, 2), brokencrown: L('heavy', 'crag', 15, 2.3), grinder: L('heavy', 'mauler', 15, 1.9), executioner: L('heavy', 'wreck', 15, 2.3),
-  shiv: L('sleek', 'splinter', 7, .75), chainfang: L('sleek', 'splinter', 7.5, .7), voltedge: L('sleek', 'volt', 7.5, .8), hailstorm: L('sleek', 'volt', 7, .75),
-  briar: L('mid', 'spine', 10.5, 1.9), stag: L('mid', 'husk', 11, 2), raptor: L('mid', 'husk', 10.5, 2), faultline: L('mid', 'spine', 11, 2.1),
-  // the dragon's
-  skyrend: L('drake', 'wyrm', 10.5, 1.5),
-  // in between
-  talon: L('mid', 'claw', 10, 1.9), lotus: L('mid', 'bell', 10, 2.1), undertow: L('mid', 'turbine', 11, 1.7), crescent: L('mid', 'claw', 10.5, 1.9), thorn: L('mid', 'gem', 10, 2.1), shatterglass: L('mid', 'gem', 10.5, 1.8),
+// ---- the jagged blades round the edge, 3 to 5 to a top: [how many, how deep the notches cut as a share of the radius, shape (wings.js)] ----
+// Attack cuts deep, defence is a wall with bites out of it, stamina stays close to round. Looks only, like the bodies below.
+const WING = {
+  talon: [3, .37, 'claw'], rampart: [4, .23, 'ram'], halo: [5, .20, 'fin'], undertow: [4, .26, 'scythe'], ripsaw: [5, .31, 'flame'], lotus: [5, .28, 'feather'], twinhorn: [4, .36, 'stag'], scythe: [4, .37, 'scythe'], thorn: [5, .32, 'sword'],
+  gearwheel: [5, .23, 'ram'], tempest: [3, .36, 'feather'], shatterglass: [4, .34, 'sword'], crescent: [4, .36, 'scythe'], warhead: [3, .34, 'axe'], bulwark: [5, .21, 'axe'], anvilhead: [4, .25, 'axe'], razorwind: [5, .33, 'scythe'],
+  swallow: [3, .34, 'scythe'], ironclad: [5, .21, 'fin'], mammoth: [3, .30, 'stag'], stiletto: [5, .32, 'claw'], comet: [4, .36, 'flame'], siege: [5, .28, 'ram'], vector: [3, .37, 'sword'],
+  scrapjaw: [4, .32, 'claw'], brokencrown: [4, .33, 'stag'], briar: [5, .33, 'claw'], shiv: [3, .36, 'flame'], chainfang: [5, .31, 'drake'], voltedge: [5, .34, 'flame'], stag: [4, .38, 'stag'], grinder: [4, .28, 'claw'], raptor: [3, .38, 'claw'],
+  faultline: [3, .36, 'stag'], executioner: [3, .36, 'axe'], hailstorm: [5, .34, 'sword'], hexbolt: [3, .26, 'ram'], millwheel: [4, .26, 'fin'], ziggurat: [4, .26, 'ram'], starfall: [5, .34, 'sword'], ironbloom: [3, .31, 'feather'], nightwing: [4, .36, 'drake'],
+  monolith: [4, .26, 'axe'], moonsaw: [5, .33, 'claw'], leviathan: [4, .33, 'drake'], kaleido: [4, .34, 'feather'], pagoda: [3, .32, 'ram'], bloodmoon: [3, .38, 'drake'], skyrend: [3, .38, 'drake'],
 };
 
-// How much of the blade the plastic covers. On most it runs to the very edge; these keep a broad ring of bare metal outside it.
-const OPEN = { halo: .84, gearwheel: .82, anvilhead: .84, ironclad: .86, tempest: .84, vector: .82, stiletto: .8, grinder: .82, bulwark: .86 }; for (const k of Object.keys(LOOKS)) LOOKS[k].reach = OPEN[k] || .985;
+// ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
+// body: a cross-section from body.js. How high it stands is its build, below.
+const L = (cls, body) => ({ cls, body });
+export const LOOKS = {
+  // tanks: thick, armoured, drawn in toward the tip
+  rampart: L('heavy', 'bastion'), bulwark: L('heavy', 'hull'), anvilhead: L('heavy', 'anvil'), gearwheel: L('heavy', 'tread'), ironclad: L('heavy', 'dread'),
+  twinhorn: L('heavy', 'boulder'), mammoth: L('heavy', 'boulder'), warhead: L('heavy', 'dread'), siege: L('heavy', 'bastion'),
+  // quick ones: a knife edge, everything swept back
+  halo: L('sleek', 'razor'), scythe: L('sleek', 'whip'), tempest: L('sleek', 'jet'), ripsaw: L('sleek', 'whip'), razorwind: L('sleek', 'shuriken'),
+  swallow: L('sleek', 'jet'), stiletto: L('sleek', 'shuriken'), comet: L('sleek', 'delta'), vector: L('sleek', 'delta'),
+  // rough, all three weights
+  scrapjaw: L('heavy', 'wreck'), brokencrown: L('heavy', 'crag'), grinder: L('heavy', 'mauler'), executioner: L('heavy', 'wreck'),
+  shiv: L('sleek', 'splinter'), chainfang: L('sleek', 'splinter'), voltedge: L('sleek', 'volt'), hailstorm: L('sleek', 'volt'),
+  briar: L('mid', 'spine'), stag: L('mid', 'husk'), raptor: L('mid', 'husk'), faultline: L('mid', 'spine'),
+  // plain geometry
+  hexbolt: L('heavy', 'tier'), millwheel: L('heavy', 'vent'), ziggurat: L('heavy', 'tier'), monolith: L('heavy', 'vent'),
+  starfall: L('sleek', 'saucer'), nightwing: L('sleek', 'saucer'), moonsaw: L('sleek', 'razor'), bloodmoon: L('sleek', 'whip'),
+  ironbloom: L('mid', 'rope'), leviathan: L('mid', 'shingle'), kaleido: L('mid', 'crystal'), pagoda: L('mid', 'tier'),
+  // the dragon's
+  skyrend: L('drake', 'wyrm'),
+  // in between
+  talon: L('mid', 'claw'), lotus: L('mid', 'bell'), undertow: L('mid', 'turbine'), crescent: L('mid', 'claw'), thorn: L('mid', 'gem'), shatterglass: L('mid', 'gem'),
+};
+
+// How each one stands, seen from the side. h: millimetres of metal on top of half the real thickness. m: how much of that hangs below the jagged edge. step: how much of the slope is
+// terraces, 0-1. tall: how thick the plastic is. tilt: how far the tips rise (+) or droop (-), cm. thick: how heavy the jagged blades are.
+const BUILDS = {
+  disc: { h: 3.4, m: .64, step: .3, tall: .7, tilt: 0, thick: 1, all: 'halo swallow vector stiletto razorwind moonsaw shiv scythe' },            // a thin plate
+  dish: { h: 5, m: .68, step: .3, tall: .8, tilt: .3, thick: .95, all: 'tempest comet voltedge hailstorm nightwing starfall ripsaw kaleido' },            // tips swept up, like a crown
+  skirt: { h: 7, m: .42, step: .35, tall: 1.6, tilt: -.26, thick: 1.15, all: 'undertow lotus ironclad crescent bloodmoon leviathan' },            // tips drooping round a high dome
+  dome: { h: 8.5, m: .4, step: .3, tall: 2, tilt: .04, thick: 1.2, all: 'thorn ironbloom briar millwheel brokencrown' },                      // round shoulders above the edge
+  keel: { h: 9, m: .76, step: .45, tall: 1.1, tilt: .1, thick: 1.25, all: 'talon warhead raptor chainfang stag twinhorn executioner' },       // deep below the edge, shallow above
+  terrace: { h: 10, m: .46, step: .72, tall: 1.6, tilt: 0, thick: 1.35, all: 'rampart gearwheel ziggurat pagoda hexbolt scrapjaw shatterglass faultline' }, // steps, up and down
+  tower: { h: 12.5, m: .5, step: .5, tall: 2.2, tilt: .14, thick: 1.6, all: 'siege monolith bulwark grinder anvilhead mammoth skyrend' }, // the tall ones
+};
+for (const { all, tall, h, ...build } of Object.values(BUILDS)) all.split(' ').forEach((k, i) => Object.assign(LOOKS[k], { h: +(h * (1 + (i % 3 - 1) * .1)).toFixed(1), tall, build }));      // and no two in a row quite the same height
+
+// How much of the blade the plastic covers. On most it runs to the edge of the core; these keep a ring of bare metal outside it as well.
+const OPEN = { halo: 1, gearwheel: 1, anvilhead: 1, ironclad: 1, tempest: 1, vector: 1, stiletto: 1, grinder: 1, bulwark: 1, hexbolt: 1, millwheel: 1, moonsaw: 1 }; for (const k of Object.keys(LOOKS)) { LOOKS[k].reach = OPEN[k] ? .93 : .985; const [n, deep, kind] = WING[k]; LOOKS[k].wings = { n, deep, kind }; }
 // The design of that plastic goes with the character, whatever blade it is on (cover.js)
 export const COVERS = { cinderhorn: 'horn', galewing: 'wing', palisade: 'shield', tidecoil: 'coil', stingshade: 'sting', duskmoth: 'moth', longwei: 'drake', riverjaw: 'tide', emberskink: 'flame', orchid: 'petal', kabuto: 'shell', hollowking: 'crown', vorhelm: 'slab', zephyrax: 'drake' };
 
@@ -134,13 +175,13 @@ export const STARTERS = [
   { id: 'tailwind', avatar: 'galewing', name: 'Tailwind', gimmick: 'flip', blade: 'ripsaw', metal: 'aluminium', core: 'quad', tip: 'taper', colors: ['#12a5b8', '#10242b', '#f6f1e1'], trim: ['wings', 4, 4.2], line: 'Choose your angle before every launch.' },
   { id: 'ironrow', avatar: 'palisade', name: 'Iron Row', gimmick: 'barrier', blade: 'rampart', metal: 'blued', core: 'quad', tip: 'ball', colors: ['#2f6fd0', '#e9edf2', '#ffd12e'], trim: ['shell', 6, 2.8], line: 'Let them come to you.' },
   { id: 'backwash', avatar: 'tidecoil', name: 'Backwash', gimmick: 'jaw', blade: 'undertow', metal: 'zinc', core: 'penta', tip: 'orb', colors: ['#5b2fae', '#17131f', '#57e0c8'], trim: ['scales', 4, 3.4], line: 'Spins the wrong way on purpose.' },
-  { id: 'nightshift', avatar: 'stingshade', name: 'Night Shift', gimmick: 'twist', blade: 'lotus', metal: 'zinc', core: 'penta', tip: 'ball', colors: ['#2a2230', '#b4123c', '#ff8d3a'], trim: ['claws', 5, 3.4], line: 'Patient until it is hurt.' },
+  { id: 'nightshift', avatar: 'stingshade', name: 'Night Shift', gimmick: 'twist', blade: 'starfall', metal: 'zinc', core: 'penta', tip: 'ball', colors: ['#2a2230', '#b4123c', '#ff8d3a'], trim: ['claws', 5, 3.4], line: 'Patient until it is hurt.' },
   { id: 'lamplight', avatar: 'duskmoth', name: 'Lamplight', gimmick: 'canopy', blade: 'halo', metal: 'zinc', core: 'penta', tip: 'needle', colors: ['#e9b8c9', '#3b2340', '#fff3d2'], trim: ['blossom', 5, 3], line: 'Stays up long after everyone else has fallen over.' },
   { id: 'jadecrown', avatar: 'longwei', name: 'Jade Crown', gimmick: 'coil', blade: 'thorn', metal: 'zinc', core: 'penta', tip: 'flat', colors: ['#d81f2a', '#1f6b4a', '#ffcf2e'], trim: ['crown', 5, 3.8], line: 'Circles high, then comes down like weather.' },
-  { id: 'deepwater', avatar: 'riverjaw', name: 'Deepwater', gimmick: 'canopy', blade: 'undertow', metal: 'zinc', core: 'quad', tip: 'orb', colors: ['#1877c9', '#0d3550', '#6ff2ff'], trim: ['scales', 5, 3.2], line: 'Sits in the middle and lets the river come to you.' },
-  { id: 'wildfire', avatar: 'emberskink', name: 'Wildfire', gimmick: 'twist', blade: 'talon', metal: 'zinc', core: 'tri', tip: 'flat', colors: ['#ff5a1f', '#231418', '#ffd23a'], trim: ['flames', 4, 3.8], line: 'Fast, hot and not built to last.' },
+  { id: 'deepwater', avatar: 'riverjaw', name: 'Deepwater', gimmick: 'canopy', blade: 'millwheel', metal: 'zinc', core: 'quad', tip: 'orb', colors: ['#1877c9', '#0d3550', '#6ff2ff'], trim: ['scales', 5, 3.2], line: 'Sits in the middle and lets the river come to you.' },
+  { id: 'wildfire', avatar: 'emberskink', name: 'Wildfire', gimmick: 'twist', blade: 'razorwind', metal: 'zinc', core: 'tri', tip: 'flat', colors: ['#ff5a1f', '#231418', '#ffd23a'], trim: ['flames', 4, 3.8], line: 'Fast, hot and not built to last.' },
   { id: 'blossom', avatar: 'orchid', name: 'Petal Edge', gimmick: 'flip', blade: 'lotus', metal: 'zinc', core: 'penta', tip: 'taper', colors: ['#ff77b0', '#fff0f6', '#8be04a'], trim: ['blossom', 5, 3.4], line: 'Six petals, all of them sharp.' },
-  { id: 'hornbreaker', avatar: 'kabuto', name: 'Horn Breaker', gimmick: 'mail', blade: 'rampart', metal: 'zinc', core: 'quad', tip: 'ball', colors: ['#3b4bd8', '#171a2c', '#ffb02e'], trim: ['claws', 3, 4], line: 'Heavy, stubborn, and it always gets under you.' },
+  { id: 'hornbreaker', avatar: 'kabuto', name: 'Horn Breaker', gimmick: 'mail', blade: 'ziggurat', metal: 'zinc', core: 'quad', tip: 'ball', colors: ['#3b4bd8', '#171a2c', '#ffb02e'], trim: ['claws', 3, 4], line: 'Heavy, stubborn, and it always gets under you.' },
 ];
 
 export const ACTS = [
