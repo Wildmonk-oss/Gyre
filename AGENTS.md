@@ -1,0 +1,25 @@
+# Instructions for every agent working on this repo
+
+## Modelling the tops (beyblades): start from the layout guide
+
+**Before you model, restyle or review a top, open and look at [`docs/reference/beyblade-layout.png`](docs/reference/beyblade-layout.png).** The owner chose it as the baseline for how the beyblades are laid out. Do not work from memory or from this description alone.
+
+It is an exploded view of one top, with its parts seen from above along the bottom. From top to bottom:
+
+| In the guide | What it shows | In this repo |
+|---|---|---|
+| **Layer** | The widest part. A round emblem in the middle, rings around it, and big swept blades at the edge with coloured inlays. | the plastic cover in `cover.js`, the edge blades in `wings.js` |
+| **Disk + frame** | A separate ring under the layer with an open centre, thick stepped sides and its own swept edge shapes. | the metal blade body in `body.js` |
+| **Driver** | Narrow and much smaller than the rest. A round cap, a collar with tabs, then steps down to a small tip. | the base under the blade in `body.js`, core and tip sizes in `parts.js` |
+
+Keep to these unless the owner asks for something else:
+
+- Three parts that read as separate, stacked pieces: layer, disk, driver.
+- The layer and disk are wide and fairly flat. The driver is narrow and tapers to the tip.
+- A clear centre emblem, then rings, then the blades, seen from above.
+- Edge blades sweep the same way round and are evenly spaced.
+- Clean, hard-edged shapes with visible thickness, and a few flat accent colours.
+
+It guides layout and proportion. It is not a design to copy: keep each top's own blade shape, colours and emblem, and leave out the names and logos in the picture.
+
+The looks files must not change the physics: the simulator collides the outline from `parts.js`, and nothing drawn may stick out past it.

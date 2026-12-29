@@ -1,0 +1,51 @@
+// What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
+import { statsOf } from '../random.js';
+import { AVATARS, METALS, CORES, BLADES } from './data.js';
+import { assemble } from './run.js';
+import { BITS, TYPES } from './brawl.js';
+import { MOVE_LIST } from './moves.js';
+import { KITS } from './kits.js';
+
+const pct = k => Math.round(Math.abs(k - 1) * 100) + '%', n1 = v => +v.toFixed(1), secs = f => +(f / 60).toFixed(2), H = MOVE_LIST.smash.f;
+// ---- the bars under a character. The first five come from the parts, the last three from the avatar and those five ----
+export const STATS = {
+  weight: ['Weight', 'A heavy top gets launched less far. Adds Spirit and a little Power, but costs Speed.'],
+  stamina: ['Spin time', 'How long your top keeps spinning. Out of spin, you lose the round. Adds a little Spirit.'],
+  bite: ['Bite', 'How hard the blade digs in when tops collide. The biggest part of your Power.'],
+  grip: ['Grip', 'How well the tip holds the floor. Your top drives around faster, but burns spin sooner. Adds a little Speed.'],
+  burst: ['Lock', 'Keeps your top from being knocked apart, which loses the round. Also makes your guard harder to break.'],
+  pow: ['Power', 'Multiplies the damage of all your attacks. 100% is normal.'],
+  spd: ['Speed', 'How fast your fighter moves and dashes. 100% is normal.'],
+  max: ['Spirit', 'Your health in a fight. At 0 you are knocked out and your top is launched at full force.'],
+};
+const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'], seen = new Map();
+const five = b => { const key = [b.blade, b.metal, b.core, b.tip, b.gm, b.flip, b.charms].join('|'); if (!seen.has(key)) { if (seen.size > 400) seen.clear(); const q = statsOf(assemble(b)); seen.set(key, FIVE.map(k => Math.round(q[k] * 100))); } return seen.get(key); };
+// how fitting this part would move your own bars
+export function change(k, id, build) {
+  if (!build || !['blade', 'metal', 'core', 'tip'].includes(k)) return ''; if (build[k] === id) return '<i class="d">On your top now</i>';
+  const a = five(build), b = five({ ...build, [k]: id }), L = FIVE.map((s, i) => [STATS[s][0], b[i] - a[i]]).filter(q => q[1]); return L.length ? L.map(([n, v]) => `<i class="d ${v > 0 ? 'up' : 'dn'}">${n} ${v > 0 ? '+' : '\u2212'}${Math.abs(v)}</i>`).join('') : '<i class="d">Same stats as yours</i>';
+}
+// ---- parts ----
+export const bladeText = id => { const s = BLADES[id].s; return `${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}`; };
+export const metalText = id => { const m = METALS[id]; return m.brittle ? 'Can shatter on a hard hit, which loses the round.' : m.soft ? '' : m.sy < 150 ? 'Soft: dents easily.' : m.sy >= 800 ? 'Hard to dent.' : ''; };
+export const coreText = id => { const h = CORES[id].h; return h < 5.5 ? 'Sits low, so it is harder to topple.' : h > 7.5 ? 'Sits high, so it is easier to topple.' : 'Normal height.'; };
+export function bitText(id) {
+  const b = BITS[id], L = [], hit = b.dmg || 1; if (hit !== 1) L.push(`You do ${pct(hit)} ${hit > 1 ? 'more' : 'less'} damage.`);
+  if (b.knock) L.push(`Your hits launch ${pct(b.knock)} ${b.knock > 1 ? 'harder' : 'softer'}.`); if (b.heavy) L.push(`Heavies cost ${pct(b.heavy)} less stamina.`);
+  if (b.held && b.held < 1) L.push(`You are launched ${pct(b.held)} less.`); if (b.drain) L.push(`Your damage takes ${pct(b.drain)} more spin off them.`);
+  if (b.riposte) L.push(`After a parry, your next attack does ${b.riposte === 2 ? 'double' : b.riposte + ' times'} damage.`); if (b.guard) L.push(`Blocking gives ${b.guard} stamina instead of costing 5.`); if (b.wall) L.push(`Your guard takes ${pct(b.wall)} less damage.`);
+  if (b.wait) L.push(`Hold off attacking for about 2 seconds and your next attack does up to ${Math.round(b.wait * 300)}% more damage. Getting hit resets it.`);
+  if (b.mix) L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and 25% less stamina. Repeating the same one costs 20% more.`);
+  if (b.rail) L.push('After a rail dash, your attacks in the next freeze cost no stamina and the first to land does 70% more damage.');
+  if (b.back && b.back !== 1) L.push(`Stamina comes back ${pct(b.back)} ${b.back > 1 ? 'faster' : 'slower'}.`); if (b.burn) L.push('Every swing costs a little of your own spin.'); return `${TYPES[b.type][0]} type. ${L.join(' ')}`;
+}
+// ---- fighting: the same speed-up the live fight gives every swing (fight.js) ----
+const lands = (M, h) => secs(Math.max(3, Math.round(M.s * (h ? .68 : .8))) + 1);
+export function moveText(id, av) {
+  const R = MOVE_LIST[id], K = KITS[av]; if (R.slot === 'special') return AVATARS[R.sp].sp;
+  if (R.slot === 'light') { const f = id === 'jab' && K ? K.light[1] : R.f; return `${f.length} hits: ${f.map(q => q.dmg).join(', ')} damage (${n1(f.reduce((a, q) => a + q.dmg, 0))} in all). First hit lands in ${lands(f[0])} s. Breaks ${f.reduce((a, q) => a + q.gd, 0)} of 100 guard.`; }
+  if (R.slot === 'heavy') { const f = id === 'smash' && K ? K.heavy[1] : R.f, k = f.kb / H.kb; return `${f.dmg} damage. Lands in ${lands(f, 1)} s. Breaks ${f.gd} of 100 guard.${f.pull ? ' Pulls the rival in.' : k > 1.02 ? ` Launches ${pct(k)} harder than a basic heavy.` : k < .98 ? ` Launches ${pct(k)} softer than a basic heavy.` : ''}${f.hs > H.hs ? ` Stuns for ${secs(f.hs)} s.` : ''}`; }
+  return `${R.f.dmg ? `${R.f.dmg} damage. ` : ''}${R.note} Ready again after ${n1(R.cd / 60)} s.`;
+}
+export const launcherText = l => { const how = { timing: () => `Stop the needle in the red ${l.hits > 1 ? l.hits + ' times' : 'once'}`, mash: () => `Tap ${l.taps} times in ${l.secs} s`, rhythm: () => `Tap along to ${l.beats} beats` }[l.style]();
+  return `${how}. Launch power ${Math.round(l.lo * 100)}% to ${Math.round(l.hi * 100)}%: more power is more spin.${l.aim < 1 ? ` Lands ${pct(l.aim)} straighter.` : ''}${l.spirit ? ` A perfect launch fills ${l.spirit}% of your special.` : ''}`; };

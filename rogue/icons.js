@@ -1,11 +1,11 @@
 // Small pictures for parts. Blades are drawn from the very outline the physics collides.
-import { BITS, TYPES } from './brawl.js';
+import { bitText, bladeText, change, coreText, launcherText, metalText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
 import { BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR } from './data.js';
 import { MOVE_LIST } from './moves.js';
 import { ABILITIES } from './abilities.js';
-import { LAUNCHERS, STYLE } from './launch.js';
+import { LAUNCHERS } from './launch.js';
 const hex = n => '#' + n.toString(16).padStart(6, '0'), wrap = (s, v = '-32 -32 64 64') => `<svg viewBox="${v}" aria-hidden="true">${s}</svg>`, ink = 'stroke="#17181c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
 const G = { barrier: `<circle r="17" fill="#2f6fd0" ${ink}/>` + [0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a})" d="M-8-22L0-29 8-22" fill="none" ${ink}/>`).join(''), split: `<path d="M-24-4A24 24 0 0124-4L10-1 3-9-5 0-13-6z" fill="#e8402a" ${ink}/><path d="M-22 7L-12 3-4 9 4 1 11 8 22 7A24 24 0 01-22 7z" fill="#ffd12e" ${ink}/>`, coil: `<path d="M-24 14c0-34 12-34 12 0s12-34 12 0 12-34 12 0" fill="none" ${ink} stroke-width="5"/><path d="M14-14l12 10-12 9z" fill="#e8402a" ${ink}/>`, twist: `<path d="M-18 12A20 20 0 1112 17" fill="none" ${ink} stroke-width="5"/><path d="M4 8l16 6-11 13z" fill="#e8402a" ${ink}/><circle r="6" fill="#ffd12e" ${ink}/>`, flip: `<path d="M-24-4L20-16 8-4z" fill="#e8402a" ${ink}/><path d="M24 6L-20 18-8 6z" fill="#2f6fd0" ${ink}/>`, jaw: `<ellipse cy="-4" rx="25" ry="11" fill="#9fa6ae" ${ink}/><path d="M-22 6q22 18 44 0l-5 9-6-3-5 7-6-5-6 5-5-7-6 3z" fill="#fff" ${ink}/>`, canopy: `<path d="M-26 2A26 24 0 0126 2Q18-5 9 2 0-5-9 2-18-5-26 2z" fill="#12a594" ${ink}/><path d="M0 0v20" ${ink}/>`, mail: `<circle r="24" fill="#d9cfb6" ${ink}/>` + [0, 72, 144, 216, 288].map(a => `<circle transform="rotate(${a})" cy="-14" r="6.5" fill="#9fa6ae" ${ink}/>`).join('') };
 export function icon(k, id) {
@@ -20,5 +20,17 @@ export function icon(k, id) {
   if (k === 'gimmick') return wrap(G[id]); if (k === 'tech') return wrap(`<path d="M0-28L7-11 26-14 14 1 24 17 6 13 0 28-6 13-24 17-14 1-26-14-7-11z" fill="#e8402a" ${ink}/><circle r="7" fill="#ffd12e" ${ink}/>`); return wrap(`<path d="M-15-8a15 15 0 0130 0z" fill="#ffd12e" ${ink}/><path d="M-15-8V8a15 15 0 0030 0V-8z" fill="#fff" ${ink}/><circle cy="7" r="5" fill="#e8402a" ${ink}/>`);
 }
 const KIND = { item: 'Ability', move: 'Move', launcher: 'Launcher', blade: 'Blade', metal: 'Metal', gimmick: 'Gimmick', charm: 'Charm', tech: 'Technique', tip: 'Tip', core: 'Ratchet core' };
-export function info(q) { const { k, id } = q; const R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS }[k]?.[id] ?? (k === 'item' ? ABILITIES[id] : k === 'move' ? MOVE_LIST[id] : k === 'launcher' ? LAUNCHERS[id] : null); const rarity = k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]); let name = R?.name, a = R?.note || '', b = ''; if (k === 'item') { a = `${R.note} ${R.uses} per battle. ${Object.entries(R.syn).map(([t, v]) => `With the ${TIPS[t].name.toLowerCase()} tip: ${v}.`).join(' ')}`; } if (k === 'tip') { const s = Object.values(ABILITIES).filter(q => q.syn[id]).map(q => `${q.name}: ${q.syn[id]}`); b = ''; const q = BITS[id]; a = `${TYPES[q.type][0]}, ${q.plan.toLowerCase()}. ${q.good.trim()} ${q.bad} ${s.join('. ')}${s.length ? '.' : ''}`; } if (k === 'move') { a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${R.note}`; } if (k === 'launcher') { a = `${STYLE[R.style]}. ${R.note} Top speed ${Math.round(R.hi * 100)}%${R.aim < 1 ? ', lands flatter' : ''}${R.spirit ? `, perfect launch gives ${R.spirit}% special` : ''}.`; } if (k === 'gimmick') { a = R.sim; b = R.clash; } if (k === 'metal') { b = TRAITS[R.t]; a = `${R.note} ${METALS[id].rho >= 1e4 ? 'Very dense' : METALS[id].rho > 6e3 ? 'Dense' : 'Light'}${METALS[id].brittle ? ', can shatter' : ''}.`; } if (k === 'tip') name = TIPS[id].name + ' tip'; if (k === 'core') { name = CORES[id].name; a = `${CORES[id].lock > .06 ? 'Strong' : CORES[id].lock > .055 ? 'Firm' : 'Quick'} lock, sits ${CORES[id].h > 7.5 ? 'high' : CORES[id].h < 5.5 ? 'low' : 'mid'}.`; } return { name, kind: KIND[k], rar: RAR[rarity], rarity, a, b }; }
-export const card = (q, attr = '', foot = '') => { const i = info(q); return `<button class="item" data-r="${i.rarity}" ${attr}>${icon(q.k, q.id)}<b>${i.name}</b><em>${i.rar} ${i.kind.toLowerCase()}</em><span>${i.a}${i.b ? `<br><strong>In a clash:</strong> ${i.b}` : ''}</span>${foot}</button>`; };
+// build: what you are running now. With it, a part says how it would change your stats (d); a is what it does, b what it does for the fighter
+export function info(q, build = null) {
+  const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS }[k]?.[id], rarity = k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
+  const name = k === 'tip' ? TIPS[id].name + ' tip' : k === 'core' ? CORES[id].name : R.name; let a = R?.note || '', b = '';
+  if (k === 'item') a = `${R.note} ${R.uses === 1 ? 'Once' : R.uses === 2 ? 'Twice' : R.uses + ' times'} a round. ${Object.entries(R.syn).map(([t, v]) => `With the ${TIPS[t].name.toLowerCase()} tip: ${v}.`).join(' ')}`;
+  if (k === 'tip') a = `${bitText(id)} ${Object.values(ABILITIES).filter(q => q.syn[id]).map(q => `${q.name}: ${q.syn[id]}.`).join(' ')}`.trim();
+  if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
+  if (k === 'launcher') a = launcherText(R); if (k === 'gimmick') { a = R.sim; b = R.clash; } if (k === 'blade') a = bladeText(id); if (k === 'core') a = coreText(id);
+  if (k === 'metal') { a = metalText(id); b = TRAITS[R.t]; if (!a && !b) a = 'No special effect.'; }
+  return { name, kind: KIND[k], rar: RAR[rarity], rarity, a, b, d: change(k, id, build) };
+}
+// the same words wherever a part is described
+export const says = i => `${i.d ? `<u class="ds">${i.d}</u>` : ''}${i.a}${i.b ? `${i.a ? '<br>' : ''}<strong>Your fighter:</strong> ${i.b}` : ''}`;
+export const card = (q, attr = '', foot = '', build = null) => { const i = info(q, build); return `<button class="item" data-r="${i.rarity}" ${attr}>${icon(q.k, q.id)}<b>${i.name}</b><em>${i.rar} ${i.kind.toLowerCase()}</em><span>${says(i)}</span>${foot}</button>`; };
