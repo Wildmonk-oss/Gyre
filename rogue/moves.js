@@ -34,7 +34,7 @@ export const MOVE_LIST = {
   sp_orchid: { slot: 'special', name: 'Petal storm', rarity: 3, note: 'Dart in and cut four times.', sp: 'orchid' },
   sp_kabuto: { slot: 'special', name: 'Horn toss', rarity: 3, note: 'A charge that flips them through a guard.', sp: 'kabuto' },
 };
-export const SLOTS = [['light', 'Light (J)'], ['heavy', 'Heavy (K)'], ['skill', 'Skill (I)'], ['special', 'Special (L)']];
+export const SLOTS = [['light', 'Light (J)'], ['heavy', 'Heavy (K)'], ['skill', 'Skill (U)'], ['special', 'Special (I)']];
 export const DEFAULT_MOVES = { light: 'jab', heavy: 'smash', skill: null, special: null };
 // the frame table a fighter actually uses
 // Every avatar has its own basic string and heavy (kits.js). 'jab' and 'smash' stand for those.

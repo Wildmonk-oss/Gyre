@@ -116,3 +116,8 @@ body.stasis #abs.live{display:none}#pad.live button{transition:none}#pad.live .f
 @media(max-height:520px) and (min-aspect-ratio:1/1){#launch>.bits,#launch>#match.in{grid-column:1/-1}#launch>.seg.launchers{grid-row:auto}#launch>.row{display:none}#launch>.go{grid-column:1/-1}}
 .bits .vs .up{color:#35e07a}.bits .vs .dn{color:#ff8a78}
 #ice.aimed b{color:#ff5a3a}
+/* the stick, and the buttons round the right thumb */
+#pad.live [data-k=L],#pad.live [data-k=R]{display:none!important}#stick{display:none;position:absolute;left:12px;bottom:30px;width:126px;height:126px;border-radius:50%;background:#000a;border:4px solid #8c7759;pointer-events:auto;touch-action:none}body.stasis #stick{display:block}#stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#e9d9a8;border:3px solid #000}
+#pad.live [data-k=d]{left:auto!important;right:190px;bottom:14px!important;background:#1f7a4de6;box-shadow:inset 3px 3px 0 #6fe0a4,inset -3px -3px 0 #0b3a24}#pad.live [data-k=g]{left:auto!important;right:186px;bottom:98px!important;background:#1d5fa8e6;box-shadow:inset 3px 3px 0 #7cc0ff,inset -3px -3px 0 #0c2c52}
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (min-height:521px){#ice{top:auto;bottom:96px;width:min(420px,34vw)}#ice b{position:absolute;left:0;right:0;bottom:24px;margin:0}}
+@media(max-height:520px){#ice{width:20vw;top:56px}#ice b{font-size:17px}}

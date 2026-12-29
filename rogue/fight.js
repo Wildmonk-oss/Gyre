@@ -31,10 +31,18 @@ export class Fight {
   // Live: the fighters ride the tops. D: how far apart the two tops are. While the tops run free they stand in the middle of theirs; once time stops they have the width of it to fight on.
   // flip: the camera sees them the other way round, so left and right have swapped
   stand(D, flip = this.flip) { this.flip = flip; const s = flip ? -1 : 1; this.D = Math.max(6, D); this.home = [-s * this.D / 2, s * this.D / 2]; this.p.forEach((q, i) => { q.x = this.home[i]; q.dir = i ? -s : s; }); }
-  // keep each on its own top and out of the other. Driven back over the edge, a fighter teeters: it costs them, and there is nowhere left to go
-  pad() {
-    const [a, b] = this.p, s = this.flip ? -1 : 1, R = this.R || 4.3, d = (b.x - a.x) * s; if (d < GAP) { const k = (GAP - d) / 2; a.x -= s * k; b.x += s * k; }
-    this.p.forEach((q, i) => { const h = this.home[i], back = i ? s : -s, o = (q.x - h) * back; if (o > R) { q.x = h + back * R; if (q.st === 'hurt' && Math.abs(q.v) > .1 && !(q.edgeT > this.t)) { q.edgeT = this.t + 50; q.v = 0; this.emit('edge', { i, x: q.x }); this.hurt(this.p[1 - i], q, 3); this.push(i, .22, 3 / q.o.max, 1, 'edge'); } } else if (o < -R) q.x = h - back * R; q.x = clamp(q.x, -HALF - 6, HALF + 6); }); if ((b.x - a.x) * s < GAP) { const w = Math.abs(a.x - this.home[0]) < Math.abs(b.x - this.home[1]) ? a : b; w === a ? a.x = b.x - s * GAP : b.x = a.x + s * GAP; } for (const q of this.p) if (!q.busy || q.st === 'dash') q.dir = q.i ? -s : s;
+  // While time is stopped they are off their tops and go where they like. P: where each one is, on the flat. The rules still see one line, the one between the two of them, and what they do along it is turned back into steps on the floor.
+  // I.ix, I.iy: which way a fighter wants to go
+  roam(A, B) {
+    const P = this.P, p = this.p, dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], d = Math.max(.01, Math.hypot(dx, dy)), u = [dx / d, dy / d], s = this.flip ? -1 : 1, x0 = [-s * d / 2, s * d / 2], want = [A, B].map(I => { const l = Math.hypot(I.ix || 0, I.iy || 0); return l > .2 ? [I.ix / Math.max(1, l), I.iy / Math.max(1, l)] : null; }); this.D = d;
+    p.forEach((q, i) => { const I = i ? B : A, w = want[i], g = i ? -1 : 1; q.x = x0[i]; q.dir = i ? -s : s; I.mv = w ? ((w[0] * u[0] + w[1] * u[1]) * g > -.3 ? q.dir : -q.dir) : 0; q.was = q.st; }); this.step(A, B);
+    p.forEach((q, i) => {
+      const w = want[i], g = i ? -1 : 1, m = (q.x - x0[i]) * s; if (q.st === 'dash' && (q.was !== 'dash' || !q.dv)) q.dv = w || [u[0] * g, u[1] * g];
+      if (q.st === 'dash') { const k = Math.abs(m) * 1.75; P[i][0] += q.dv[0] * k; P[i][1] += q.dv[1] * k; } else if (q.st === 'move') { if (w) { const k = .3 * q.o.spd * (q.slow > 0 ? .5 : 1); P[i][0] += w[0] * k; P[i][1] += w[1] * k; } } else { P[i][0] += u[0] * m; P[i][1] += u[1] * m; } if (q.st !== 'dash') q.dv = null;
+    });
+    // a dash goes straight through; otherwise nobody stands in anybody
+    if (p[0].st !== 'dash' && p[1].st !== 'dash') { const ex = P[1][0] - P[0][0], ey = P[1][1] - P[0][1], e = Math.hypot(ex, ey) || .01, k = (GAP * .92 - e) / 2; if (k > 0) { P[0][0] -= ex / e * k; P[0][1] -= ey / e * k; P[1][0] += ex / e * k; P[1][1] += ey / e * k; } }
+    p.forEach((q, i) => { if (this.wall?.(P[i]) && q.st === 'hurt' && Math.abs(q.v) > .12 && !(q.edgeT > this.t)) { q.edgeT = this.t + 50; q.v = 0; this.emit('edge', { i, x: q.x }); this.hurt(p[1 - i], q, 4); this.push(i, .2, 4 / q.o.max, 1, 'edge'); } });
   }
   // thrown into a wall, or landed on by a top: it hurts, and leaves them open
   slam(i, dmg, lock) { const q = this.p[i], o = this.p[1 - i]; if (q.st === 'ko' || q.inv > 2) return false; const t0 = q.took; this.hurt(o, q, dmg); if (q.st !== 'ko') { this.go(q, 'stun'); q.lock = lock; q.v = 0; q.open = lock + 20; } this.stop = Math.max(this.stop, 7); this.push(i, 0, (q.took - t0) / q.o.max, 0, 'slam'); return true; }
@@ -42,7 +50,7 @@ export class Fight {
   push(i, v, d, big, m) { if (this.live) this.brawl?.store(i, v, d, big || 0); }
   step(A, B) {
     if (this.over) return; if (this.q) return this.qte(this.q.i ? B : A); if (this.stop > 0) { this.stop--; this.p.forEach((q, i) => { const I = i ? B : A; q.fresh++; if (I.d && q.st === 'hurt') q.burstQ = true; this.buffer(q, I); }); return; }
-    this.t++; const [a, b] = this.p; this.act(a, b, A); if (this.over || this.q) return; this.act(b, a, B); if (this.over) return; this.shotsStep(); for (const q of this.p) this.after(q, this.p[1 - q.i]); if (this.live) return this.over ? 0 : this.pad();
+    this.t++; const [a, b] = this.p; this.act(a, b, A); if (this.over || this.q) return; this.act(b, a, B); if (this.over) return; this.shotsStep(); for (const q of this.p) this.after(q, this.p[1 - q.i]); if (this.live) return;
     const d = Math.abs(a.x - b.x); if (d < GAP) { const k = (GAP - d) / 2, s = a.x < b.x ? -1 : 1; a.x += s * k; b.x -= s * k; } for (const q of this.p) q.x = clamp(q.x, -HALF, HALF); { const d2 = GAP - Math.abs(a.x - b.x); if (d2 > 0) { const w = Math.abs(a.x) > Math.abs(b.x) ? b : a; w.x -= Math.sign(w === a ? b.x : a.x) * d2; } }
     if (this.over) return; if (this.t >= this.len) this.end('time');
   }
@@ -74,7 +82,7 @@ export class Fight {
       case 'sp': this.spStep(q, o); return;
       case 'sk': this.skStep(q, o); return;
       case 'tw': if (q.f > 38 && q.f < 72) { if (Math.abs(o.x - q.x) > 6.4) q.x += q.dir * .85; if (!q.done && Math.abs(o.x - q.x) < 7) { q.done = true; this.hit(q, o, { dmg: 15, hs: 34, bs: 20, kb: 1, gd: 45, m: 6, big: 2 }, 'tw'); } } if (q.st === 'tw' && q.f >= 88) this.go(q, 'idle'); return;
-      case 'dash': { const L = 13, k = (q.T.has('quickstep') ? 1.35 : 1) * (q.o.trait === 'slick' ? 1.3 : 1); if (q.f <= L) q.x += q.dd * .62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L); q.inv = q.f > 1 && q.f < 11 ? 2 : 0; if (q.f >= (q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle'); return; }
+      case 'dash': { if (this.live && q.f >= 8 && q.buf && 'lhsu'.includes(q.buf)) { this.go(q, 'idle'); break; } if (this.live && q.f >= 12 && q.buf === 'd') { this.go(q, 'idle'); break; } const L = 13, k = (q.T.has('quickstep') ? 1.35 : 1) * (q.o.trait === 'slick' ? 1.3 : 1); if (q.f <= L) q.x += q.dd * .62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L); q.inv = q.f > 1 && q.f < 11 ? 2 : 0; if (q.f >= (this.live ? 14 : q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle'); return; }
       case 'hurt': case 'blocked': case 'stun': case 'crush': q.x += q.v; q.v *= .86; if (q.f >= q.lock) { q.st === 'crush' && (q.guard = 60); this.go(q, 'idle'); } return;
       case 'ko': if (this.live) { if (q.f >= 105 && !q.out) { q.hp = q.o.max * .45; q.took = q.o.max * .55; q.guard = 100; q.inv = 50; q.combo = 0; this.go(q, 'idle'); this.emit('up', { i: q.i }); } return; } q.x += q.v; q.v *= .93; return;
     }
