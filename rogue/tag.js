@@ -1,55 +1,67 @@
-// Graffiti call-outs: the name sprayed up as a big tag, with paint splats, drips and a burst of streaks in the top's colours.
-// The tag is painted once to its own canvas; each frame only places it and moves the streaks.
-const FONT = '"Sedgwick Ave Display"', INK = '#120a24', rnd = (a, b) => a + Math.random() * (b - a);
-document.fonts?.load(`100px ${FONT}`);
-let cv, raf = 0, until = 0, bigUntil = 0;
+// Fanfare. Every big moment is painted once, as one picture, and slammed in from the side it belongs to: yours on the left, the rival's on the right.
+// tag(): a gimmick's name sprayed on the air. fan(): the same lettering on a torn diagonal band, with the avatar cut into it.
+// Nothing is drawn per frame. The browser only moves finished pictures, so a phone can keep up.
+// Shojumaru shouts; Rubik Marker Hatch is the scribbled one, for gimmicks and abilities
+const SHOUT = '"Shojumaru"', SCRAWL = '"Rubik Marker Hatch"', INK = '#0d0818', rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
+for (const f of [SHOUT, SCRAWL]) document.fonts?.load(`100px ${f}`); document.fonts?.load('italic 800 40px "Kanit"');
+let el = null, until = 0, rank = 0, timer = 0;
+const faces = new Map(); export const faceUrl = id => new URL(`./cuts/${id}.webp`, import.meta.url).href;
+export function readyFace(id) { let i = faces.get(id); if (!i) { i = new Image(); i.src = faceUrl(id); faces.set(id, i); i.decode?.().catch(() => { }); } return i; }
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, sheet = (w, h, dpr) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
 
+// where each letter goes: the ends swell, neighbours lean on each other, nothing sits quite on the line
+function letters(g, text, size, font) {
+  const L = [...text], n = L.length, out = []; let x = 0; g.font = `${size}px ${font}, "Arial Black", sans-serif`;
+  L.forEach((ch, i) => { if (ch === ' ') { x += size * .2; return; } const end = i === 0 || L[i - 1] === ' ' ? 1.24 : i === n - 1 ? 1.12 : 1, s = end * (1 + ((i * 7 + 3) % 5 - 2) * .025), w = g.measureText(ch).width * s; out.push({ ch, x: x + w / 2, y: ((i * 5 + 2) % 4 - 1.5) * size * .03 - (end - 1) * size * .1, r: ((i * 3 + 1) % 5 - 2) * .032, s, w }); x += w * .95; });
+  return { L: out, w: x };
+}
+const each = (g, P, x, y, f) => { for (const q of P.L) { g.save(); g.translate(x + q.x, y + q.y); g.rotate(q.r); g.scale(q.s, q.s); f(q.ch); g.restore(); } };
+// one line of throw-up lettering: a solid block behind, an ink line, a white halo, ink again, then the colour with light caught on top
+function burner(g, P, x, y, size, a, b, dpr, font = SHOUT) { const hatch = font === SCRAWL;
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `${size}px ${font}, "Arial Black", sans-serif`; const st = (c, w) => { g.strokeStyle = c; g.lineWidth = w; each(g, P, x, y, ch => g.strokeText(ch, 0, 0)); };
+  for (let k = 9; k > 0; k--) { g.save(); g.translate(size * .012 * k, size * .014 * k); st(INK, size * .22); g.restore(); }
+  st(INK, size * .25); st('#fff', size * .165); st(INK, size * (hatch ? .1 : .075)); if (hatch) { g.fillStyle = INK; each(g, P, x, y, ch => { g.lineWidth = size * .05; g.strokeText(ch, 0, 0); }); }
+  const h = size * 1.5, [c, f] = sheet(P.w + size, h, dpr), oy = size * 1.08; f.font = g.font; f.textAlign = 'center'; const G = f.createLinearGradient(0, -size * .8, 0, size * .06); G.addColorStop(0, '#fff'); G.addColorStop(.26, a); G.addColorStop(.6, a); G.addColorStop(1, b); f.fillStyle = G; each(f, P, size / 2, oy, ch => f.fillText(ch, 0, 0)); f.globalCompositeOperation = 'source-atop';
+  f.globalAlpha = .5; f.fillStyle = b; for (let i = 0; i < P.w / size * 9; i++) { const r = size * rnd(.02, .1); f.beginPath(); f.arc(rnd(size / 2, P.w + size / 2), oy - size * rnd(-.05, .26), r, 0, TAU); f.fill(); }
+  f.globalAlpha = .9; f.strokeStyle = '#fff'; f.lineWidth = size * .035; for (const q of P.L) { f.beginPath(); f.arc(size / 2 + q.x - q.w * .08, oy + q.y - size * .42 * q.s, q.w * .3, 3.5, 4.5); f.stroke(); } g.drawImage(c, x - size / 2, y - oy, P.w + size, h);
+}
 function splat(g, x, y, r, color) {
-  g.fillStyle = color; g.beginPath(); for (let i = 0; i <= 22; i++) { const a = i / 22 * 6.2832, q = r * (i % 2 ? rnd(.55, .8) : rnd(.9, 1.35)); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .7); } g.fill();
-  for (let i = 0; i < 70; i++) { const a = rnd(0, 6.2832), q = r * rnd(1.1, 2.3); g.beginPath(); g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q * .7, rnd(.6, r * .055), 0, 6.2832); g.fill(); }
+  g.fillStyle = color; g.beginPath(); for (let i = 0; i <= 26; i++) { const a = i / 26 * TAU, q = r * (i % 2 ? rnd(.5, .78) : rnd(.9, 1.5)); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .66); } g.fill();
+  for (let i = 0; i < 46; i++) { const a = rnd(0, TAU), q = r * rnd(1.1, 2.1); g.beginPath(); g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q * .66, rnd(.6, r * .06), 0, TAU); g.fill(); }
 }
+const drips = (g, P, x, y, size, a, b, n) => { for (let k = 0; k < n; k++) { const q = P.L[Math.random() * P.L.length | 0], px = x + q.x + rnd(-.2, .2) * q.w, len = size * rnd(.16, .5), t = size * rnd(.03, .055); g.strokeStyle = g.fillStyle = k % 2 ? a : b; g.lineWidth = t; g.beginPath(); g.moveTo(px, y); g.lineTo(px, y + len); g.stroke(); g.beginPath(); g.arc(px, y + len, t * .9, 0, TAU); g.fill(); } };
+const crown = (g, x, y, r, c) => { g.save(); g.translate(x, y); g.rotate(-.16); g.beginPath(); g.moveTo(-r, r * .5); g.lineTo(-r * 1.1, -r * .5); g.lineTo(-r * .45, -r * .02); g.lineTo(0, -r * .8); g.lineTo(r * .45, -r * .02); g.lineTo(r * 1.1, -r * .5); g.lineTo(r, r * .5); g.closePath(); g.strokeStyle = INK; g.lineWidth = r * .55; g.stroke(); g.fillStyle = c; g.fill(); g.restore(); };
+const split = t => { const w = t.split(' '); if (w.length < 2) return [t]; const k = Math.ceil(w.length / 2); return [w.slice(0, k).join(' '), w.slice(k).join(' ')]; };
+function setLines(text, size, maxW, font = SHOUT) { const [, g] = sheet(1, 1, 1); let L = split(text), P = L.map(l => letters(g, l, size, font)); const w = Math.max(...P.map(p => p.w)); if (w > maxW) { size *= maxW / w; P = L.map(l => letters(g, l, size, font)); } return { P, size, w: Math.max(...P.map(p => p.w)) }; }
 
-function paint(text, sub, a, b, size, maxW) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), font = s => `${s}px ${FONT}, cursive`; g.font = font(size);
-  let lines = [text]; const words = text.split(' ');
-  if (words.length > 1) { const k = Math.ceil(words.length / 2); lines = [words.slice(0, k).join(' '), words.slice(k).join(' ')]; }
-  const widest = () => Math.max(...lines.map(l => g.measureText(l).width)); if (widest() > maxW) size *= maxW / widest(); g.font = font(size);
-  const w = widest() + size * 1.6, h = size * (lines.length * .98 + 1.6), dpr = Math.min(2, devicePixelRatio || 1);
-  c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  const cx = w / 2, y0 = size * .85;
-  g.globalAlpha = .85; splat(g, cx - w * .2, h * .46, size * .62, a); splat(g, cx + w * .22, h * .4, size * .5, b); g.globalAlpha = 1;
-  lines.forEach((l, i) => {
-    const y = y0 + i * size * .98, half = g.measureText(l).width / 2; g.font = font(size);
-    const stroke = (s, width, dx = 0, dy = 0) => { g.strokeStyle = s; g.lineWidth = width; g.strokeText(l, cx + dx, y + dy); };
-    stroke(INK, size * .26, size * .07, size * .09);          // drop block
-    stroke(INK, size * .24); stroke('#fff', size * .14); stroke(INK, size * .06);
-    const f = g.createLinearGradient(0, y - size * .4, 0, y + size * .4); f.addColorStop(0, '#fff'); f.addColorStop(.38, a); f.addColorStop(1, b); g.fillStyle = f; g.fillText(l, cx, y);
-    if (i === lines.length - 1) for (let k = 0; k < 6; k++) { const x = cx + rnd(-half, half) * .9, top = y + size * .3, len = size * rnd(.18, .62), t = size * rnd(.028, .055); g.strokeStyle = k % 2 ? a : b; g.fillStyle = g.strokeStyle; g.lineCap = 'round'; g.lineWidth = t; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + len); g.stroke(); g.beginPath(); g.arc(x, top + len, t * .85, 0, 6.2832); g.fill(); }
-  });
-  if (sub) { const s = Math.max(20, size * .4), y = y0 + lines.length * size * .98 + s * .25; g.font = font(s); g.lineWidth = s * .34; g.strokeStyle = INK; g.strokeText(sub, cx, y); g.fillStyle = '#fff'; g.fillText(sub, cx, y); }
-  return { c, w, h, tw: w - size * 1.6 };
+export function clearTag() { clearTimeout(timer); el?.remove(); el = null; until = rank = 0; }
+// put a finished picture on the screen for `ms`, unless something bigger is already there
+function show(c, w, h, o) {
+  const now = performance.now(); if (now < until && o.rank < rank) return false; clearTag(); rank = o.rank; until = now + o.ms * .82; el = document.createElement('div'); el.id = 'tag'; el.setAttribute('aria-hidden', 'true'); const W = innerWidth, x = o.side ? W - w - o.x : o.x; el.style.cssText = `left:${x}px;top:${o.y - h / 2}px;width:${w}px;height:${h}px`; c.style.cssText = 'width:100%;height:100%;display:block'; el.append(c);
+  if (o.wipe) { const s = document.createElement('i'); el.append(s); s.animate([{ transform: 'translateX(-130%) skewX(-24deg)' }, { transform: `translateX(${w * 1.3}px) skewX(-24deg)` }], { duration: 420, delay: 90, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }); }
+  document.querySelector('#call').before(el); const d = o.side ? 1 : -1, off = `translateX(${d * (w + o.x)}px)`, r = o.tilt || 0, T = o.ms, E = calm() ? [{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .85 }, { opacity: 0 }]
+    : o.wipe ? [{ transform: off, easing: 'cubic-bezier(.1,.9,.2,1)' }, { transform: `translateX(${-d * 16}px)`, offset: 130 / T }, { transform: 'none', offset: 210 / T, easing: 'linear' }, { transform: `translateX(${-d * 10}px)`, offset: 1 - 170 / T, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: off }]
+      : [{ transform: `rotate(${r}rad) scale(2)`, opacity: 0, easing: 'cubic-bezier(.2,.8,.2,1)' }, { transform: `rotate(${r}rad) scale(.92)`, opacity: 1, offset: 130 / T }, { transform: `rotate(${r}rad) scale(1)`, offset: 220 / T }, { transform: `rotate(${r}rad) scale(1.03)`, opacity: 1, offset: 1 - 200 / T }, { transform: `rotate(${r}rad) translateY(-14px) scale(1.06)`, opacity: 0 }];
+  el.animate(E, { duration: T, fill: 'both' }); timer = setTimeout(clearTag, T); return true;
 }
-
-export function clearTag() { cancelAnimationFrame(raf); cv?.remove(); cv = null; until = bigUntil = 0; }
+const place = () => { const W = innerWidth, H = innerHeight, tall = W < H; return { W, H, tall, dpr: Math.min(tall ? 1.5 : 2, devicePixelRatio || 1) }; };
 
 export function tag(text, sub, a, b, big = true, side = 0) {
-  const now = performance.now(); if (!big && now < bigUntil) return;
-  clearTag(); const W = innerWidth, H = innerHeight, tall = W < H, dpr = Math.min(1.5, devicePixelRatio || 1), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  cv = document.createElement('canvas'); cv.id = 'tag'; cv.width = W * dpr; cv.height = H * dpr; document.querySelector('#call').before(cv); const g = cv.getContext('2d');
-  const size = Math.min(tall ? W * .19 : W * .1, H * .18) * (big ? 1 : .74), art = paint(text, sub, a, b, size, W * (tall ? .58 : .34)), dur = big ? 1400 : 1000;
-  const edge = Math.max(14, W * .03) + art.tw / 2, x = side ? W - edge : edge, y = H * (tall ? .6 : .5), tilt = (side ? 1 : -1) * rnd(.05, .12), /* yours on the left, the rival's on the right */ cols = [a, b, '#fff', '#ffe25a'];
-  const P = calm ? [] : Array.from({ length: big ? 150 : 70 }, () => { const q = rnd(0, 6.2832), v = rnd(.35, 1.25) * Math.max(W, H) * (big ? 1 : .7); return { x: Math.cos(q) * art.w * .22, y: Math.sin(q) * size * .45, vx: Math.cos(q) * v, vy: Math.sin(q) * v * .7, life: rnd(.3, .85), t: rnd(2.5, big ? 10 : 6), c: cols[Math.random() * cols.length | 0] }; });
-  const t0 = now; until = now + dur; if (big) bigUntil = now + dur * .8;
-  const step = () => {
-    const ms = performance.now() - t0; if (performance.now() >= until) return clearTag();
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); const s = ms / 1000;
-    // the tag slams in from oversize, settles, then lifts away
-    const k = Math.min(1, ms / 170), pop = calm ? 1 : k < 1 ? 1.9 - .98 * k : 1 - .08 * Math.max(0, 1 - (ms - 170) / 120), out = Math.max(0, (ms - dur + 260) / 260), j = calm || ms > 420 ? 0 : (1 - ms / 420) * size * .09;
-    g.globalAlpha = Math.min(1, ms / 70) * (1 - out);
-    g.save(); g.translate(x + rnd(-j, j), y + rnd(-j, j) - out * size * .35); g.rotate(tilt); g.scale(pop, pop); g.drawImage(art.c, -art.w / 2, -art.h / 2, art.w, art.h); g.restore();
-    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    for (const p of P) { const f = 1 - s / p.life; if (f <= 0) continue; const d = (1 - Math.exp(-3.2 * s)) / 3.2, v = Math.exp(-3.2 * s), px = x + p.x + p.vx * d, py = y + p.y + p.vy * d + 420 * s * s; g.globalAlpha = f; g.strokeStyle = p.c; g.lineWidth = p.t * f; g.beginPath(); g.moveTo(px, py); g.lineTo(px - p.vx * v * .045, py - p.vy * v * .045 - 840 * s * .02); g.stroke(); }
-    g.globalCompositeOperation = 'source-over'; raf = requestAnimationFrame(step);
-  };
-  step();
+  if (performance.now() < until && (big ? 2 : 1) < rank) return; const { W, H, tall, dpr } = place(), S = Math.min(tall ? W * .15 : W * .075, H * .14) * (big ? 1 : .74), { P, size, w: tw } = setLines(text, S, W * (tall ? .5 : .27), SCRAWL), pad = size * .8, w = tw + pad * 2, h = size * (P.length * .98 + 1.7), [c, g] = sheet(w, h, dpr);
+  g.globalAlpha = .9; splat(g, w * .34, h * .45, size * .7, a); splat(g, w * .7, h * .4, size * .55, b); g.globalAlpha = 1; P.forEach((p, i) => { const x = pad + (tw - p.w) / 2, y = size * (1.15 + i * .98); if (i === P.length - 1) drips(g, p, x, y, size, a, b, 5); burner(g, p, x, y, size, a, b, dpr, SCRAWL); });
+  show(c, w, h, { side, rank: big ? 2 : 1, ms: big ? 1200 : 850, x: tall ? 0 : W * .008, y: H * (tall ? .62 : .5), tilt: (side ? 1 : -1) * rnd(.05, .11) });
+}
+// kind: 'hit' short and small, 'big' the usual, 'max' the one that stops the room
+const KIND = { hit: [.62, 760, 3], big: [.86, 1100, 4], max: [1.12, 1200, 5] };
+export function fan(kind, { word, sub = '', a, b, side = 0, face = null, y = 0, ms: long = 0 }) {
+  const [k, ms, rk] = KIND[kind]; if (performance.now() < until && rk < rank) return; const { W, H, tall, dpr } = place(), max = kind === 'max', S = Math.min(tall ? W * .15 : W * .08, H * .15) * k * (tall && max ? .8 : 1), { P, size, w: tw } = setLines(word, S, W * (tall ? kind === 'hit' ? .5 : .42 : max ? .36 : .27)), bh = size * (P.length * .94 + (sub ? 1.02 : .62)), fw = face && kind !== 'hit' ? bh * .98 : 0, sl = bh * .36, pad = size * .55, edge = Math.max(10, W * .02), w = edge + fw + tw + pad * 2 + sl * 1.4, h = bh * 1.5, [c, g] = sheet(w, h, dpr), y0 = (h - bh) / 2;
+  // drawn as if it came from the left; a rival's is the same band turned round, with the words kept the right way
+  if (side) { g.translate(w, 0); g.scale(-1, 1); } const band = (x0, x1, t, b_) => { g.beginPath(); g.moveTo(x0, t); g.lineTo(x1 + sl, t); g.lineTo(x1, b_); g.lineTo(x0, b_); g.closePath(); }, right = w - sl * 1.35;
+  g.save(); g.fillStyle = b; band(-4, right + size * .16, y0 - size * .1, y0 + bh * .7); g.fill(); g.fillStyle = INK; band(-4, right + size * .02, y0 + bh * .2, y0 + bh + size * .12); g.fill(); const G = g.createLinearGradient(0, 0, right, 0); G.addColorStop(0, a); G.addColorStop(.72, INK); band(-4, right - size * .06, y0, y0 + bh); g.fillStyle = INK; g.fill(); g.globalAlpha = .82; g.fillStyle = G; g.fill(); g.globalAlpha = 1; g.clip();
+  g.fillStyle = INK; g.globalAlpha = .34; for (let x = 0, i = 0; x < right + sl; x += size * .17, i++) for (let y = y0 + (i % 2) * size * .085; y < y0 + bh; y += size * .17) { const r = size * .07 * (1 - (y - y0) / bh * .8); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } g.globalAlpha = .13; g.fillStyle = '#fff'; for (const q of [.52, .6]) { g.beginPath(); g.moveTo(w * q + sl, y0); g.lineTo(w * q + sl + size * (q > .55 ? .12 : .4), y0); g.lineTo(w * q + size * (q > .55 ? .12 : .4), y0 + bh); g.lineTo(w * q, y0 + bh); g.fill(); } g.globalAlpha = 1; g.restore();
+  if (fw) { const im = readyFace(face), x1 = edge + fw * .82; g.save(); band(-4, x1, y0 - size * .16, y0 + bh + size * .05); const R = g.createRadialGradient(x1 * .5, y0 + bh * .4, 0, x1 * .5, y0 + bh * .4, bh * .9); R.addColorStop(0, b); R.addColorStop(1, a); g.fillStyle = R; g.fill(); g.clip(); g.globalAlpha = .3; g.fillStyle = '#fff'; for (let i = 0; i < 14; i++) { const q = i / 14 * TAU; g.beginPath(); g.moveTo(x1 * .5, y0 + bh * .45); g.arc(x1 * .5, y0 + bh * .45, bh * 1.4, q, q + .13); g.fill(); } g.globalAlpha = 1; g.restore();
+    g.strokeStyle = '#fff'; g.lineWidth = size * .07; g.beginPath(); g.moveTo(x1 + sl, y0 - size * .16); g.lineTo(x1, y0 + bh + size * .05); g.stroke(); if (im.complete && im.naturalWidth) { const q = bh * 1.38; g.save(); g.beginPath(); g.rect(-4, 0, w, y0 + bh + size * .05); g.clip(); g.drawImage(im, x1 * .56 - q * .5, y0 + bh + size * .05 - q * .94, q, q); g.restore(); } }
+  if (side) g.setTransform(dpr, 0, 0, dpr, 0, 0); const x = side ? sl * 1.05 + pad * .8 : edge + fw + pad + sl * .15; P.forEach((p, i) => { const lx = side ? x + (tw - p.w) * (i ? .85 : .3) : x + (tw - p.w) * (i ? .6 : 0) + (i ? 0 : sl * .1), y = y0 + size * (.9 + i * .94); if (i === P.length - 1) drips(g, p, lx, y, size, a, b, max ? 7 : 3); burner(g, p, lx, y, size, a, b, dpr); if (max && !i) crown(g, lx + p.L[0].x, y - size * 1.06, size * .24, '#ffd23c'); });
+  if (sub) { const s = Math.max(14, size * .27), y = y0 + bh - s * .42; g.font = `italic 800 ${s}px "Kanit","Arial Black",sans-serif`; g.textAlign = side ? 'right' : 'left'; const sx = side ? x + tw : x; g.strokeStyle = INK; g.lineWidth = s * .34; g.strokeText(sub, sx, y); g.fillStyle = '#fff'; g.fillText(sub, sx, y); }
+  show(c, w, h, { side, rank: rk, ms: long || ms, x: 0, y: H * (y || (tall ? .63 : .5)), wipe: 1 });
 }
