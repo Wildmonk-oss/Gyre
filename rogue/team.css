@@ -33,3 +33,4 @@
 .gacha .tray{grid-auto-rows:minmax(158px,auto)}body.kit .cap{min-height:158px}body:is(:has(.ritual),:has(.gacha)) #tools{left:auto;bottom:auto;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top))}
 @media(max-aspect-ratio:1/1){.gacha .tray{grid-auto-rows:minmax(0,1fr)}body.kit .cap{min-height:0}}
 @media(max-height:520px) and (min-aspect-ratio:1/1){.gacha .tray{grid-auto-rows:minmax(100px,auto)}body.kit .cap{min-height:96px}}
+@media(min-aspect-ratio:1/1){body.kit #launch:not(.live)>#match.in{top:auto!important;bottom:calc(100% + 26px)!important;background:#050308d0;padding:4px 14px}}
