@@ -1,5 +1,5 @@
 // Small pictures for parts. Blades are drawn from the very outline the physics collides.
-import { BITS, TYPES } from './timing.js';
+import { BITS, TYPES } from './brawl.js';
 import { contour, N } from '../parts.js';
 import { BLADES, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR } from './data.js';
 import { MOVE_LIST } from './moves.js';

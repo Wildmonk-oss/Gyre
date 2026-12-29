@@ -18,7 +18,7 @@ function use(m) {
   postMessage({ id, used: m.ab, ok, cut: ok ? at : null }); if (ok) more();
 }
 function shove(m) {
-  let k = back.findIndex(q => q[0] >= m.t + .006); if (k >= 0) { load(back[k][1]); back.length = k; } const at = b.sim.t; for (const q of m.list) b.hook.shove(q); postMessage({ id, cut: at }); more();
+  let k = back.findIndex(q => q[0] >= m.t + .006); if (k >= 0) { load(back[k][1]); back.length = k; } const at = b.sim.t; for (const q of m.list) b.hook.shove(q); postMessage({ id, cut: at, tag: m.tag }); more();
 }
 onmessage = e => {
   const m = e.data; try {
