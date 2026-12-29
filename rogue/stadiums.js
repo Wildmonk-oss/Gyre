@@ -21,8 +21,7 @@ const P = ARENA_PRESETS; Object.assign(P, {
   xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to fire whoever is on it at the other top.', mouth: .75, gim: 'piston' },
   xorder: { ...P.xgates, name: 'Gate Run', note: 'Only one exit is open at a time, and they always open in the same order.', gim: 'order', seq: [3, 1, 0, 2, 0, 1] },
 });
-export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xsumo', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates'], ['xdrop', 'xdouble', 'xsumo', 'xinf', 'xline']];
-export const RAIL_NEXT = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
+export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
 // Every exit has a lip across its mouth that rises into a wall and sinks again, on a clock that stands still while time does. All are up at the start.
 // Then they take turns: the Xtreme lip goes down first, and each time it comes up the Over lips go down.
@@ -34,7 +33,7 @@ export function finishOf(over, ar) {
   if (!over || over.winner < 0) return null; const h = over.how; if (h === 'Burst' || h === 'Shattered') return 'burst'; if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
   if (h === 'Ring out' && ar.gap && over.p) { const a = Math.atan2(over.p[1], over.p[0]), T = Math.PI * 2; let best = 0, d = 9; ar.gap.forEach((g, i) => { let q = a - (g[0] + g[1] / 2); q -= Math.round(q / T) * T; q = Math.max(0, Math.abs(q) - g[1] / 2); if (q < d) { d = q; best = i; } }); return best === 0 ? 'xtreme' : 'over'; } return 'over';
 }
-export const BOSS_ARENAS = ['xinf', 'xdouble', 'xdrop'];
+export const BOSS_ARENAS = ['xcharge', 'xdouble', 'xportal'];
 // is the Double Line's centre down at this moment of the battle?
 export const pitOpen = (p, t) => t >= p.first && (t - p.first) % p.every < p.open;
 const T = (name, floor, body, line, rail, mat, sky, ink) => ({ name, ink, pal: { floor, body, line, rail, mat, sky, glass: '#eef4ff' } });

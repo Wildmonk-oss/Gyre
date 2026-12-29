@@ -36,9 +36,7 @@ const MOTIF = {
 function textures(key) {
   if (cache.has(key)) return cache.get(key); const T = THEMES[key], p = T.pal;
   const floor = canvas(1024, 1024, x => { x.translate(512, 512); x.globalAlpha = .55; emblem(x, key, 0, 0, 500, T.ink); x.globalAlpha = .7; x.strokeStyle = x.fillStyle = p.line; x.lineWidth = 7; for (const r of [250, 268]) { x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); } for (let i = 0; i < 24; i++) { x.save(); x.rotate(i / 24 * TAU); x.translate(0, -330); x.fillStyle = x.strokeStyle = T.ink; x.globalAlpha = .38; MOTIF[key](x, i); x.restore(); } x.globalAlpha = .8; x.lineWidth = 10; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(0, 0, 440, i * TAU / 3 + .25, i * TAU / 3 + 1.55); x.stroke(); const a = i * TAU / 3 + 1.55; x.save(); x.translate(Math.cos(a) * 440, Math.sin(a) * 440); x.rotate(a + Math.PI / 2); x.fillStyle = p.line; poly(x, [[34, 0], [-8, -22], [-8, 22]]); x.restore(); } });
-  const banner = canvas(256, 512, x => { x.fillStyle = p.body; x.beginPath(); x.moveTo(8, 0); x.lineTo(248, 0); x.lineTo(248, 450); x.lineTo(128, 512); x.lineTo(8, 450); x.fill(); x.strokeStyle = p.rail; x.lineWidth = 12; x.stroke(); emblem(x, key, 128, 215, 270, T.ink); x.fillStyle = p.line; x.fillRect(8, 24, 240, 14); x.fillRect(8, 48, 240, 6); });
-  const crest = canvas(1024, 1024, x => { x.globalAlpha = .35; emblem(x, key, 512, 512, 190, T.ink); x.translate(512, 512); for (let i = 0; i < 8; i++) { x.save(); x.rotate(i / 8 * TAU + TAU / 16); emblem(x, key, 0, -405, 150, T.ink); x.restore(); } x.strokeStyle = p.line; x.lineWidth = 8; x.globalAlpha = .6; for (const r of [316, 498]) { x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); } });
-  const t = { floor, banner, crest }; cache.set(key, t); return t;
+  const t = { floor }; cache.set(key, t); return t;
 }
 const flat = (map, o = {}) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...o });
 // disposeTree frees materials, so textures are cached and meshes rebuilt per stadium
@@ -60,30 +58,5 @@ export function decorate(stage, ar, key) {
     arc(.06, m); arc(.7, m); { const n = 40, P = [], I = []; for (let i = 0; i <= n; i++) { const a = a0 + w * i / n, q = ar.polar(a, ar.R) * 100; for (const r of [.06, .7]) P.push(Math.cos(a) * (q + r), Math.sin(a) * (q + r), z1); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); B.add(new THREE.Mesh(g, red)); }
     B.position.z = base; g.add(B); stage.lips.push({ B, m, low, hit: 0, up: 1, decal: decals[i], mid: a0 + w / 2, r: ar.polar(a0 + w / 2, ar.R) });
   });
-  const out = (ar.cfg.frame ? ar.cfg.frame * 1.42 : ar.R * 1000 * 1.2) / 10, far = out + 9;
-  const c = new THREE.Mesh(new THREE.PlaneGeometry(far * 2.5, far * 2.5), flat(X.crest)); c.position.z = -4.72; g.add(c);
-  // banners face inward only, so the camera looks straight through the near ones
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + TAU / 16, m = new THREE.Mesh(new THREE.PlaneGeometry(7, 14), new THREE.MeshBasicMaterial({ map: X.banner, transparent: true, alphaTest: .5, color: '#b8b8b8' })); m.position.set(Math.cos(a) * far, Math.sin(a) * far, 2.4); m.lookAt(0, 0, 2.4); m.up.set(0, 0, 1); m.lookAt(0, 0, 2.4); g.add(m);
-    const post = prop(key, T), b = a + TAU / 16; post.position.set(Math.cos(b) * (far - 1), Math.sin(b) * (far - 1), -4.7); post.rotation.z = b; g.add(post); }
-}
-function prop(key, T) {
-  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: T.pal.body, roughness: .6, metalness: .3 }), hot = new THREE.MeshStandardMaterial({ color: T.pal.rail, emissive: T.pal.rail, emissiveIntensity: .55, roughness: .4 });
-  const add = (geo, m, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; g.add(q); return q; };
-  add(new THREE.CylinderGeometry(1.1, 1.5, 1.2, 8), dark, 0, 0, .6);
-  if (key === 'cinderhorn') { for (const s of [-1, 1]) add(new THREE.ConeGeometry(.45, 3.6, 7), dark, 0, s * .9, 2.8, Math.PI / 2 - s * .45); add(new THREE.IcosahedronGeometry(.8), hot, 0, 0, 1.9); }
-  else if (key === 'galewing') { add(new THREE.CylinderGeometry(.18, .18, 4, 6), dark, 0, 0, 3); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(.35, 3 - i * .6, 3), hot, 0, s * (1.2 - i * .1), 5 - i * .8, -s * 1.1); }
-  else if (key === 'palisade') { add(new THREE.BoxGeometry(1.6, 1.6, 4), dark, 0, 0, 3, 0); for (const [x, y] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) add(new THREE.BoxGeometry(.5, .5, .7), hot, x * .55, y * .55, 5.3, 0); }
-  else if (key === 'tidecoil') { for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(1.2 - i * .2, .28, 8, 20), i % 2 ? hot : dark, 0, 0, 1.8 + i * 1.1, 0); add(new THREE.SphereGeometry(.45, 12, 8), hot, 0, 0, 6.2); }
-  else if (key === 'stingshade') { for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(.85 - i * .12, 10, 8), dark, -Math.sin(i * .55) * 2.2, 0, 1.8 + i * .95); add(new THREE.ConeGeometry(.35, 2, 6), hot, -2.2, 0, 6, Math.PI, 0, 0); }
-  else if (key === 'zephyrax') { for (let i = 0; i < 11; i++) { const a = i * .75, w = 1.25 - i * .06; add(new THREE.SphereGeometry(.62 - i * .028, 10, 8), i % 4 === 2 ? hot : dark, Math.cos(a) * w, Math.sin(a) * w, 1.5 + i * .5); } for (const s of [-1, 1]) add(new THREE.ConeGeometry(.16, 1.9, 6), hot, -.4, s * .45, 7.5, Math.PI / 2 - s * .4); add(new THREE.OctahedronGeometry(.62), hot, .1, 0, 6.8); }
-  else if (key === 'vorhelm') { add(new THREE.BoxGeometry(1.7, 1.7, 5.4), dark, 0, 0, 3.6, 0); for (const s of [-1, 1]) add(new THREE.BoxGeometry(.16, .3, 4.4), hot, s * .87, 0, 3.7, 0); add(new THREE.CylinderGeometry(.16, .16, 3.4, 8), hot, 0, 0, 8); }
-  else if (key === 'duskmoth') { add(new THREE.CylinderGeometry(.14, .14, 4.4, 6), dark, 0, 0, 3.2); add(new THREE.SphereGeometry(1, 14, 10), hot, 0, 0, 5.8); add(new THREE.ConeGeometry(1.4, .9, 8), dark, 0, 0, 6.9); }
-  else if (key === 'longwei') { add(new THREE.CylinderGeometry(.55, .7, 5, 10), hot, 0, 0, 3.6); for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(1.05 - i * .1, .24, 8, 18), dark, 0, 0, 2 + i * 1.6, 0); add(new THREE.SphereGeometry(.95, 16, 12), hot, 0, 0, 7); }
-  else if (key === 'riverjaw') { for (let i = 0; i < 3; i++) add(new THREE.DodecahedronGeometry(1.5 - i * .38), dark, (i % 2) * .4 - .2, 0, 1.8 + i * 1.6, 0); add(new THREE.SphereGeometry(.6, 14, 10), hot, 0, 0, 6.6); add(new THREE.TorusGeometry(1.5, .12, 8, 22), hot, 0, 0, 3.4, .2); }
-  else if (key === 'emberskink') { add(new THREE.CylinderGeometry(1.2, .7, 1.6, 8), dark, 0, 0, 2); for (let i = 0; i < 5; i++) add(new THREE.ConeGeometry(.45 - (i ? .1 : 0), i ? 1.8 : 3.4, 6), hot, Math.cos(i * 1.57) * (i ? .65 : 0), Math.sin(i * 1.57) * (i ? .65 : 0), i ? 3.4 : 4.3); }
-  else if (key === 'orchid') { add(new THREE.CylinderGeometry(.2, .24, 4.4, 6), dark, 0, 0, 3); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, q = add(new THREE.SphereGeometry(.95, 10, 8), hot, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 5.6, 0, 0, a); q.scale.set(1.2, .7, .25); } add(new THREE.SphereGeometry(.55, 12, 8), dark, 0, 0, 5.9); }
-  else if (key === 'kabuto') { add(new THREE.CylinderGeometry(1.5, 1.9, 3.4, 9), dark, 0, 0, 2.4); add(new THREE.CylinderGeometry(1.35, 1.35, .3, 9), hot, 0, 0, 4.2); add(new THREE.ConeGeometry(.45, 2.8, 6), hot, 0, 0, 5.6); for (const s of [-1, 1]) add(new THREE.ConeGeometry(.22, 1.2, 5), hot, 0, s * .5, 6.6, Math.PI / 2 - s * .7); }
-  else { add(new THREE.OctahedronGeometry(1.2), dark, 0, 0, 3).scale.set(1, 2.6, 1); add(new THREE.TorusGeometry(1.1, .2, 8, 8), hot, 0, 0, 5.6, 0); for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(.22, 1.1, 4), hot, Math.cos(i * TAU / 4) * 1.1, Math.sin(i * TAU / 4) * 1.1, 6.2); }
-  return g;
 }
 export function emblemTexture(key) { return textures(key).floor; }
