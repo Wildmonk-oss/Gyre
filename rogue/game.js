@@ -196,8 +196,8 @@ function draft() {
   board.set(b); ui.innerHTML = paper(b, 'Take one', '<p>Three packs. You keep what is in the one you open.</p>', `<div class="packs">${q.offer.map((o, i) => `<button data-a="draft:${i}" aria-label="Pack ${i + 1}">${icon('sealed')}<b>Pack ${i + 1}</b></button>`).join('')}</div>`);
 }
 // what your hands do on each path
-const pv = q => `<svg viewBox="-50 -50 100 100" stroke="#141a3a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${q}</svg>`, PATHART = {
-  timing: pv('<rect x="-44" y="-13" width="88" height="26" fill="#fff"/><rect x="4" y="-13" width="20" height="26" fill="#f0442c"/><path d="M14-40V34M4-40H24L14-26z" fill="#ffd23e"/>'),
+const pv = q => `<svg viewBox="-50 -50 100 100" stroke="#fff1cf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${q}</svg>`, PATHART = {
+  timing: pv('<rect x="-44" y="-13" width="88" height="26" fill="#1a0b3c"/><rect x="4" y="-13" width="20" height="26" fill="#f0442c"/><path d="M14-40V34M4-40H24L14-26z" fill="#ffd23e"/>'),
   mash: pv('<path d="M-38 16V30H38V16" fill="#16459e"/><path d="M-38 4Q0-10 38 4V18Q0 32-38 18z" fill="#3f8cff"/><path d="M0-18V-42M-24-14L-34-34M24-14L34-34" fill="none"/>'),
   rhythm: pv('<path d="M-46 0H46" fill="none"/><circle cx="-26" r="17" fill="none" stroke-width="7"/><circle cx="-26" r="7" fill="#2fae5b"/><circle cx="12" r="11" fill="#2fae5b"/><circle cx="38" r="8" fill="#ffd23e"/>') };
 let psel = 0; acts.psel = i => { psel = +i; sfx.tone(520, 760, .06, .14, 'square'); draft(); }; acts.dsel = i => { dsel = +i; sfx.tone(520, 760, .06, .14, 'square'); draft(); };
