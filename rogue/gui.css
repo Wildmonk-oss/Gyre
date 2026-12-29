@@ -69,11 +69,8 @@ body.kit #veil h2{font:400 clamp(26px,4.6vw,64px)/1.02 "Shojumaru","Arial Black"
 @media(max-aspect-ratio:1/1){body.kit #veil .r div{padding-right:0}body.kit #veil .l div{max-width:56%}}
 body.kit #veil h2 .one{position:static!important;display:inline!important;width:auto!important;height:auto!important;inset:auto!important;margin:0!important;transform:none!important;animation:none!important;background:none!important;filter:none!important;font-style:normal}
 body.kit #combo{font-family:"Shojumaru","Arial Black",sans-serif;font-weight:400;color:var(--k-acc);text-shadow:0 0 2px #000,3px 4px 0 #000;filter:none}
-/* winding the launcher */
-.lg .dial{display:block;width:min(270px,62%);margin:-4px auto -2px;overflow:visible}.dial path{fill:none;stroke-width:15}.dial .bg{stroke:#ffffff1c}.dial .red{stroke:#ff2f2f55}.dial .on{stroke:var(--k-acc);stroke-dasharray:1;stroke-dashoffset:1}.dial .tk{stroke:#fff9;stroke-width:2.5}.dial .nd{transform-origin:100px 96px;transform:rotate(-90deg)}.dial .nd path{fill:#fff;stroke:#000;stroke-width:1.5}.dial .nd circle{fill:var(--k-hot);stroke:#000;stroke-width:2}
-.lg.hot .dial .on{stroke:#ff3b2f;filter:drop-shadow(0 0 7px #ff3b2f)}.lg.slip{animation:slip .3s}@keyframes slip{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
+@keyframes slip{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
 .tun #hud,.tun #tools,.tun #call{visibility:hidden}
-@media(max-height:520px){.lg .dial{width:150px}}
 /* the launch screen: the ring has the middle, the choices sit in a dock under it */
 .where{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;max-width:min(430px,36vw);pointer-events:none;transition:opacity .4s}.where b{display:block;font:400 clamp(20px,2.3vw,32px)/1.05 "Shojumaru","Arial Black",sans-serif;color:#fff;text-shadow:0 0 3px #000,2px 3px 0 #000}.where span{display:block;margin-top:5px;font:500 14px/1.3 var(--disp);color:#fff;text-shadow:0 0 4px #000,0 1px 2px #000,0 0 9px #000}.where i{font-style:normal;font-weight:700;color:var(--k-acc)}.arrive .where,.wind .where{opacity:0}
 @media(min-aspect-ratio:1/1){

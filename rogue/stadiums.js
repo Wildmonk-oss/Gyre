@@ -1,7 +1,8 @@
 // Rail stadiums: a toothed line round the floor that a fast top can ride and dash off, pockets at the front, a clear cover.
 // Each fighter brings its own home ground: colours here, pictures in art.js.
 import { ARENA_PRESETS } from '../physics.js';
-const base = ARENA_PRESETS.tourney, over = ARENA_PRESETS.overdrive;
+// railOpen: the rail stops short of the corner pockets as well as the main mouth, so a top that is knocked at one can get there
+const base = { ...ARENA_PRESETS.tourney, railOpen: true }, over = ARENA_PRESETS.overdrive;
 ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'Wide toothed rail, one big exit and two corner pockets.' };
 ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
 ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', name: 'Dash Ring', note: 'Round railed bowl with one pocket. Constant contact.' };

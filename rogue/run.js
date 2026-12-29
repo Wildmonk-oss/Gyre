@@ -63,7 +63,14 @@ export const BASIC = {
   balance: { name: 'Balance', line: 'No weakness, no specialty. Mix your attacks.', blade: 'lotus', tip: 'taper', core: 'quad' },
 };
 const AVATAR_RARITY = 2;
-export const DRAFT = ['avatar', 'top', 'path', 'sealed'];
+export const DRAFT = ['avatar', 'top', 'path', 'item', 'sealed'];
+// ---- the team: three avatars, each with a top of its own. d.build and d.worn are always the one in your hand; the others wait in d.team ----
+export const TEAM = 3, CALLED = 5, KEEP = 2;
+// what each brings to a first match, before you have changed anything
+export const FIRST_TOP = { cinderhorn: 'attack', galewing: 'attack', palisade: 'defense', tidecoil: 'stamina', stingshade: 'attack', duskmoth: 'balance', longwei: 'balance', riverjaw: 'stamina', emberskink: 'attack', orchid: 'balance', kabuto: 'defense' };
+// who is still to play in a 3-on-3: after everyone has had a turn, everyone may play again
+export const freshOf = (used, n) => { const L = [...Array(n).keys()].filter(i => !used.includes(i)); return L.length ? L : [...Array(n).keys()]; };
+const BEAT = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
@@ -74,18 +81,38 @@ export class Run {
     const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
   }
   draftRoll() {
-    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR, assist: ASSISTS }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, 3); q.offer = L.map(id => ({ k: 'avatar', id })); this.call(L[0]); return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; } if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
+    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR, assist: ASSISTS }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, CALLED); q.offer = L.map(id => ({ k: 'avatar', id })); return; } if (DRAFT[q.i] === 'item') { const L = Object.keys(ABILITIES).map(id => [r() ** (1 / [0, 1, .75, .5][ABILITIES[id].rarity]), id]).sort((a, z) => z[0] - a[0]).slice(0, 5); q.offer = L.map(([, id]) => ({ k: 'item', id, rarity: ABILITIES[id].rarity })); q.got = null; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; } if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
     const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'item' ? d.items.includes(id) : false;
     for (const k of kinds.slice(0, 3)) { const x = r() * 100, want = x < 10 ? 3 : x < 40 ? 2 : 1, all = Object.keys(T[k]).filter(i => !owned(k, i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; const id = pick(r, L); out.push({ k, id, rarity: T[k][id].rarity }); } q.offer = out;
   }
+  // three answer: each gets a plain top of the kind it is best at
+  bind(ids) {
+    const d = this.d; if (ids.length !== TEAM) return false; const base = d.build; d.avatars = [...ids]; d.team = ids.map(id => { const S = STARTERS.find(s => s.avatar === id), k = FIRST_TOP[id] || 'attack', B = BASIC[k]; return { basic: k, worn: null, build: { ...clone(base), name: S.name, avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S), serial: d.seed % 99991 + 1 + STARTERS.indexOf(S), blade: B.blade, core: B.core, tip: B.tip } }; }); d.me = 0; d.build = d.team[0].build; d.worn = null; return true;
+  }
+  sync() { const d = this.d, t = d.team[d.me]; t.build = d.build; t.worn = d.worn; }
+  // take another of your three in hand
+  lead(i) { const d = this.d; if (!d.team[i] || i === d.me) return false; this.sync(); d.me = i; d.build = d.team[i].build; d.worn = d.team[i].worn; return true; }
+  basic(k) { const d = this.d, B = BASIC[k]; if (!B) return; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip }); d.team[d.me].basic = k; }
+  heal() { this.d.worn = null; for (const t of this.d.team) t.worn = null; }
+  // the rival's choice for this round. Whoever lost the last one sees the other's top first
+  foePick(foe, sees) {
+    const m = foe.match, L = freshOf(m.used[1], foe.team.length), r = this.rnd(); let j = pick(r, L); if (sees && r() < .35 + .6 * foe.ai) { const mine = BIT_TYPE[this.d.build.tip], good = L.find(i => BEAT[BIT_TYPE[foe.team[i].build.tip]] === mine); if (good != null) j = good; } return j;
+  }
+  // put number j of the rival's team in the ring
+  static send(foe, j) { const t = foe.team[j]; foe.on = j; foe.build = t.build; foe.twist = t.twist || null; foe.trick = t.trick || null; foe.hp = foe.hp0 * (j ? .94 : 1); return foe; }
   // take number j
   draftPick(j) {
-    const d = this.d, b = d.build, q = d.draft, c = q.offer[j]; if (!c) return true;
+    const d = this.d, b = d.build, q = d.draft; if (DRAFT[q.i] === 'avatar') { if (!this.bind(j)) return true; q.i++; this.draftRoll(); return true; } if (DRAFT[q.i] === 'top') { q.i++; this.sync(); d.me = 0; d.build = d.team[0].build; this.draftRoll(); return true; }
+    if (DRAFT[q.i] === 'item' && Array.isArray(j)) { const L = j.map(i => q.offer[i]?.id).filter(Boolean).slice(0, KEEP); if (L.length < KEEP) return true; d.items = [...L]; this.sync(); for (const t of d.team) t.build.items = [...L]; q.i++; this.draftRoll(); return true; }
+    const c = q.offer[j]; if (!c) return true;
     if (c.k === 'top') { const B = BASIC[c.id]; Object.assign(b, { blade: B.blade, core: B.core, tip: B.tip }); d.basic = c.id; } else if (c.k === 'avatar') this.call(c.id); else if (c.k === 'path') { d.path = c.id; d.launcher = PATH[c.id][2][0]; d.launchers = [d.launcher]; } else { this.take(c); if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
     if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics
-  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; if (!d.items.length) { d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; } d.avatars ||= [d.build.avatar]; d.build.items ||= d.items.slice(0, 2); d.bosses ||= ['marrow', 'vesper', 'hollow'].slice(0, d.act + 1); this.throne(); this.lair(); }
+  constructor(d) { this.d = d; d.moves ||= []; d.launchers ||= ['ripcord', 'crank', 'clicker']; d.launcher ||= d.launchers[0]; d.build.moves ||= { ...DEFAULT_MOVES }; d.items ||= ['jump', 'tilt']; if (!d.items.length) { d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; } d.avatars ||= [d.build.avatar]; d.build.items ||= d.items.slice(0, 2); d.bosses ||= ['marrow', 'vesper', 'hollow'].slice(0, d.act + 1);
+    // a save from before there were teams gets two friends with plain tops; and whatever is in hand is the one that counts
+    if (!d.team) { d.team = [{ build: d.build, worn: d.worn, basic: d.basic || 'attack' }]; d.me = 0; const L = [...d.avatars, ...STARTERS.map(s => s.avatar)].filter((a, i, A) => a !== d.build.avatar && A.indexOf(a) === i); for (const id of L.slice(0, TEAM - 1)) { const S = STARTERS.find(s => s.avatar === id), k = FIRST_TOP[id] || 'attack', B = BASIC[k]; d.team.push({ basic: k, worn: null, build: { ...clone(d.build), name: S.name, avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S), serial: d.build.serial + 1 + STARTERS.indexOf(S), blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], charms: [], techs: [], assist: null, hpMod: 0, trim: ['shell', 3, 2.4, 'matte'], moves: { ...DEFAULT_MOVES } } }); if (!d.avatars.includes(id)) d.avatars.push(id); } } else { d.team[d.me].build = d.build; d.team[d.me].worn = d.worn; }
+    this.throne(); this.lair(); }
   // who waits at the end of this act: anyone you have not had yet, and not the dragon once it has been beaten. Saves from before this keep the boss they were heading for.
   throne() { const d = this.d; if (d.act >= ACTS.length || d.bosses[d.act]) return; d.bosses[d.act] = pick(rng((d.seed * 6151 + d.act * 15485863 + 77) >>> 0), BOSSES.filter(b => !d.bosses.includes(b.id) && !(d.slain && b.id === 'zephyrax'))).id; }
   get boss() { return BOSSES.find(b => b.id === this.d.bosses[this.d.act]); }
@@ -100,7 +127,13 @@ export class Run {
   has(c) { return this.d.build.charms.includes(c); }
   open() { const { map, at } = this.d; return at ? map[at[0]][at[1]].next.map(x => [at[0] + 1, x]) : map[0].map((_, x) => [0, x]); }
   enter(y, x) { this.d.at = [y, x]; return this.d.map[y][x]; }
+  // a rival and the three tops they brought. The first is the one with their name on it
   foe(node, type = node.type) {
+    const F = this.foe1(node, type); F.hp0 = F.hp; if (node.mini === 'mimic') { this.sync(); F.team = [F, ...this.d.team.filter((_, i) => i !== this.d.me).map(t => ({ build: { ...clone(t.build), name: 'Second ' + t.build.name.split(' ').pop(), colors: [t.build.colors[1], t.build.colors[0], t.build.colors[2]] } }))].map(q => ({ build: q.build, twist: q.twist, trick: q.trick })); }
+    else { const has = [F.build.avatar], L = [{ build: F.build, twist: F.twist, trick: F.trick }], tips = [BIT_TYPE[F.build.tip]]; for (let k = 0; k < 24 && L.length < TEAM; k++) { const q = this.foe1({ ...node, type: 'fight', mini: null }, 'fight').build; if (has.includes(q.avatar) || (k < 12 && tips.includes(BIT_TYPE[q.tip]))) continue; has.push(q.avatar); tips.push(BIT_TYPE[q.tip]); L.push({ build: q }); } F.team = L; }
+    F.on = 0; return F;
+  }
+  foe1(node, type = node.type) {
     // rivals bring something you have not just seen: blades, cores and tips from the last few battles sit out
     const met = this.d.met ||= { blade: [], core: [], tip: [] }, fresh = (k, l) => { const f = l.filter(i => !met[k].includes(i)); return f.length ? f : l; };
     const r = this.rnd(), act = this.d.act, A = ACTS[act], q = node.y / (ROWS - 1), boss = type === 'boss', wyrm = type === 'legend', M0 = type === 'mini' ? MINIS[node.mini] : null, el = type === 'elite' || wyrm || !!M0; let o;
@@ -135,13 +168,13 @@ export class Run {
   }
   mend(w, k) { if (!w || k <= 0) return w; const q = clone(w); q.dR = q.dR.map(v => Math.round(v * (1 - k))); q.max *= 1 - k; if (k >= 1) return null; return q; }
   // ---- avatars ---- you start with one, collect more, and any you have can stand on your top. It brings its colours; the top stays as it is
-  call(id) { const S = STARTERS.find(s => s.avatar === id); if (!S) return; this.d.avatars = [id]; this.wear(id); this.d.build.name = S.name; }      // the first one of a run, which also names the top
+  call(id) { const S = STARTERS.find(s => s.avatar === id); if (!S) return; this.d.avatars = [id, ...this.d.team.filter((_, i) => i !== this.d.me).map(t => t.build.avatar).filter(a => a !== id)]; this.wear(id); this.d.build.name = S.name; }      // the first one of a run, which also names the top
   // the build as it would be with this piece on it, for a look before you decide
   tryOn(q) {
     const b = this.d.build, t = { ...b, gm: [...b.gm], moves: { ...b.moves }, items: [...b.items], charms: [...b.charms], techs: [...b.techs] }; if (q.k === 'avatar') { const S = STARTERS.find(s => s.avatar === q.id); Object.assign(t, { avatar: q.id, colors: S.colors, emblem: STARTERS.indexOf(S) }); } else if (q.k === 'gimmick') { if (t.gm.length < t.slots) t.gm.push(q.id); else t.gm[t.gm.length - 1] = q.id; } else if (q.k === 'charm') t.charms.push(q.id); else if (q.k === 'tech') t.techs.push(q.id); else if (q.k === 'move') t.moves[MOVE_LIST[q.id].slot] = q.id; else if (q.k === 'item') t.items = [q.id, ...t.items].slice(0, 2); else if (q.k !== 'launcher' && q.k !== 'path') t[q.k] = q.id;
     return { build: t, spec: assemble({ ...t, launcher: q.k === 'launcher' ? q.id : this.d.launcher }) };
   }
-  wear(id) { const d = this.d, b = d.build, S = STARTERS.find(s => s.avatar === id); if (!S || !d.avatars.includes(id)) return false; Object.assign(b, { avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S) }); if (MOVE_LIST[b.moves.special]?.sp === id) b.moves.special = null; return true; }
+  wear(id) { const d = this.d, b = d.build, S = STARTERS.find(s => s.avatar === id); if (!S || !d.avatars.includes(id)) return false; /* one already on another of your tops trades places */ const o = d.team?.find((t, i) => i !== d.me && t.build.avatar === id), Z = o && STARTERS.find(s => s.avatar === b.avatar); if (Z) { Object.assign(o.build, { avatar: b.avatar, colors: Z.colors, emblem: STARTERS.indexOf(Z) }); if (MOVE_LIST[o.build.moves.special]?.sp === b.avatar) o.build.moves.special = null; } Object.assign(b, { avatar: id, colors: S.colors, emblem: STARTERS.indexOf(S) }); if (MOVE_LIST[b.moves.special]?.sp === id) b.moves.special = null; return true; }
   // ---- rewards ----
   draw(kinds, r, bias = 0) {
     const d = this.d, b = d.build, own = (k, id) => k === 'item' ? d.items.includes(id) : k === 'move' ? d.moves.includes(id) || MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : k === 'avatar' ? d.avatars.includes(id) : (k === 'gimmick' ? b.gm.includes(id) : k === 'charm' ? b.charms.includes(id) && id !== 'ripcord' : k === 'tech' ? b.techs.includes(id) : b[k] === id) || d.bag.some(q => q.k === k && q.id === id); let x = r() * 100 + bias; const R = x > 88 - d.act * 6 ? 3 : x > 52 - d.act * 8 ? 2 : 1;
@@ -170,6 +203,6 @@ export class Run {
   // swap a part from the bag onto the top; whatever it replaces goes back in the bag
   fit(i, slot = 0) { const d = this.d, b = d.build, q = d.bag[i]; if (!q) return false; const t = { ...b, gm: [...b.gm] }; let old; if (q.k === 'gimmick') { old = t.gm.length < t.slots ? null : t.gm[slot]; if (old) t.gm[slot] = q.id; else t.gm.push(q.id); } else { old = t[q.k]; t[q.k] = q.id; } if (!assemble(t).ok) return false; d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : [])); d.build = t; if (q.k === 'blade' || q.k === 'metal') d.worn = null; return true; }
   can(i, slot = 0) { const b = this.d.build, q = this.d.bag[i], t = { ...b, gm: [...b.gm] }; if (q.k === 'gimmick') t.gm[slot] = q.id; else t[q.k] = q.id; const s = assemble({ ...t, launcher: this.d.launcher }); return { ok: s.ok, spec: s, build: t }; }
-  nextAct() { const d = this.d; d.act++; if (d.act >= ACTS.length) return false; d.at = null; d.map = makeMap(d.act, this.rnd()); this.throne(); this.lair(); d.build.slots = Math.min(3, d.build.slots + 1); d.lives = Math.min(4, d.lives + 1); return true; }
+  nextAct() { const d = this.d; d.act++; if (d.act >= ACTS.length) return false; d.at = null; d.map = makeMap(d.act, this.rnd()); this.throne(); this.lair(); this.sync(); for (const t of d.team) t.build.slots = Math.min(3, t.build.slots + 1); d.lives = Math.min(4, d.lives + 1); return true; }
   wearPct() { const w = this.d.worn; if (!w) return 0; let s = 0; for (const v of w.dR) s += Math.abs(v); return clamp(s / w.dR.length / 1.2, 0, 100); }
 }

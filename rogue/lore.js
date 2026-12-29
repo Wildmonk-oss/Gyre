@@ -49,3 +49,18 @@ export const LEGENDS = {
   vorhelm: ['The iron breath.', 'Lord Vorhelm came to the Black Bridge to stop the Gyre for good. He stood too close to it for too long.', 'He still means to stop it. He has started with everything else.'],
   zephyrax: ['Lord of the high sky.', 'It was up there before the Gyre fell. There are people who think it was chasing it.', 'It comes down when something hits hard enough to hear. Lately it has been coming down more often.'],
 };
+
+// what each one says about itself when you call it. say: its own words; fit: who gets on with it; bits: what it likes underneath; hard: 1 easy, 3 takes work
+export const VOICE = {
+  cinderhorn: { say: 'I go forward. If you keep up, we win.', fit: 'You like being in their face and never letting go.', bits: 'attack', hard: 1 },
+  galewing: { say: 'They will not touch me. You will have to be patient about that.', fit: 'You would rather pick a fight apart from across the ring.', bits: 'stamina', hard: 2 },
+  palisade: { say: 'Let them tire. I will be here. Then hit once.', fit: 'You wait for the mistake, and you punish it.', bits: 'defense', hard: 1 },
+  tidecoil: { say: 'Blocking me is a decision. A poor one.', fit: 'You like grabbing people who hide behind a guard.', bits: 'stamina', hard: 2 },
+  stingshade: { say: 'In. Cut. Out. Do not stand still while I am working.', fit: 'You trust your hands and hate standing still.', bits: 'attack', hard: 3 },
+  duskmoth: { say: 'Stay near the light, and let them walk through the dust.', fit: 'You like making a mess they have to fight inside.', bits: 'balance', hard: 2 },
+  longwei: { say: 'Manners first. Then the pearl.', fit: 'You want range, reach and a big finish.', bits: 'balance', hard: 2 },
+  riverjaw: { say: 'No hurry. They always come to the water.', fit: 'You want to be hard to kill while you learn.', bits: 'defense', hard: 1 },
+  emberskink: { say: 'Faster! It only burns if you stop!', fit: 'You mash, and you would like that to be a plan.', bits: 'attack', hard: 1 },
+  orchid: { say: 'Bow to them. It is the last nice thing that happens.', fit: 'You like clean, quick fights decided by one opening.', bits: 'balance', hard: 3 },
+  kabuto: { say: 'Move me. Go on.', fit: 'You want one enormous hit and the nerve to wait for it.', bits: 'defense', hard: 2 },
+};

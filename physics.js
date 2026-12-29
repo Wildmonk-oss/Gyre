@@ -886,7 +886,9 @@ export function makeArena(cfg) {
   const railR = { bowlwide: 0.127, bowl: 0.098, ridge: 0.121, dish: 0.122, crater: 0.118, flat: 0.112, rail3: 0.166, small: 0.126, three: 0.155 }[cfg.floor];
   // A clear dome resting on the wall, with a round launch opening. Height above the wall: H (1 - (rho / R)^2).
   const lid = !open && cfg.lid ? { clip: cfg.clip ?? 25, H: (cfg.dome ?? 34) * 1e-3, ro: Math.min(R * 0.9, (cfg.hole ?? 170) * 5e-4), zt: hR + cfg.wall * 1e-3 } : null; if (lid) lid.z = r => lid.zt + lid.H * (1 - r * r / (R * R)), lid.zo = lid.z(lid.ro);
-  const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? [[(-90 - (15 + 19 * (cfg.mouth ?? 1))) * deg, (30 + 38 * (cfg.mouth ?? 1)) * deg]] : null, guides: [] } : null;
+  const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? gap.filter((_, i) => !i || cfg.railOpen).map((g, i) => { const m = 15 + 19 * (cfg.mouth ?? 1); if (!i) return [(-90 - m) * deg, 2 * m * deg];
+    // a corner pocket: the rail stops short of it too, by a little more than its own width, without running into the main opening
+    const c = (g[0] + g[1] / 2) / deg + 90, h = Math.max(4, Math.min(g[1] / deg / 2 + 4, Math.abs(c) - m - 1.5)); return [(c - 90 - h) * deg, 2 * h * deg]; }) : null, guides: [] } : null;
   // where the rail stops for the main exit, two low dividers run out from its ends to the exit posts, so the outer shelf isn't a racetrack
   if (rail && gap) rail.gap.forEach((g, i) => { for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[2 * i + k]; if (P) rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], 2 * i + k]); } });
   return {
