@@ -241,7 +241,7 @@ export const bore = b => Math.max(4, Math.min(b.inner, b.R - b.depth - 1.5));
 export function build(spec) {
   const b = spec.blade, core = CORES[spec.core], tip = TIPS[spec.tip], metal = METALS[b.metal], rim = RIMS[b.rim];
   const R = contour(b, spec.spin), t = b.thick * MM, ri = bore(b) * MM;
-  const zR = core.h * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
+  const zR = (core.h + (tip.lift || 0)) * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
   // 22% windows and pockets. A mixed blade is an inner ring of one metal with the outer `split` mm in another.
   const fill = b.fill ?? 0.78, inM = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; let ring = sector(R, ri, t, (b.rho ?? (inM || metal).rho) * fill);
   if (inM) { const rs = Math.max(ri + 0.0008, (b.R - b.depth - b.split) * MM), o = sector(R, rs, t, (metal.rho - inM.rho) * fill); ring = { m: ring.m + o.m, Iz: ring.Iz + o.Iz, cx: ring.cx + o.cx, cy: ring.cy + o.cy, dI: ring.dI + o.dI, psi: ring.psi }; }
@@ -258,7 +258,7 @@ export function build(spec) {
   const c = finish(R), top = zB + t;
   const lowerM = cm + tm, lowerIz = coreIz + tipIz, lz = (cm * zC + tm * zT) / lowerM;
   const cc = finish(polygon(core.sides, 7.4, 9.6));
-  const tipRings = tip.rings.map(([rd, rf, z]) => ({ rd: rd * MM, rf: rf * MM, z: (z + rf) * MM, mu: tip.mu, E: tip.E, tip: true, free: !!tip.free }));
+  const tipRings = tip.rings.map(([rd, rf, z]) => ({ rd: rd * MM, rf: rf * MM, z: (z + rf) * MM, mu: tip.mu * (tip.hand ? spec.spin * tip.hand > 0 ? .8 : 1.2 : 1), E: tip.E, tip: true, free: !!tip.free }));
   // form drag: a lobed disc behaves like a rough rotor. Cm adds to the smooth-disc skin friction.
   // 0.045 covers skin friction on the rim edge (2 pi t/R Cf, about 0.03) and surface roughness.
   const drag = 0.045 + 1.6 * (b.depth / b.R) * Math.sqrt(b.lobes / 6) * 0.22;
@@ -288,7 +288,7 @@ export function build(spec) {
     Object.assign(p, { m: M, Ia: I, It: I / 2 + bladeM * (t * t / 12 + dm.ip(zM - z, 2)) + Q.m * (Q.h * Q.h / 12 + dm.ip(Q.z - z, 2)), zc: z, cx: (ring.cx + Q.cx) / M, cy: (ring.cy + Q.cy) / M, trimTop: Q.top }); p.hull.push(rest);
   }
   // Gyrebound: charms that change the toy itself (rim weights, thread lock, dry lubricant)
-  if (spec.mods) { const M = spec.mods; if (M.inertia) { body.Ia *= M.inertia; body.It *= 1 + (M.inertia - 1) * 0.5; } if (M.lock) body.lock *= M.lock; if (M.slick) body.tipRings.forEach(r => { r.mu *= M.slick; }); }
+  if (spec.mods) { const M = spec.mods; if (M.inertia) { body.Ia *= M.inertia; body.It *= 1 + (M.inertia - 1) * 0.5; } if (M.ring) { const m2 = M.ring * 1e-3, i2 = m2 * 4e-4; body.m += m2; body.Ia += i2; body.It += i2 / 2; } if (M.lock) body.lock *= M.lock; if (M.slick) body.tipRings.forEach(r => { r.mu *= M.slick; }); }
   return body;
 }
 

@@ -1,4 +1,5 @@
 import { STYLE_OF, RULES_OF } from './styles.js';
+import { XBITS, fold } from './xparts.js';
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
 export const STASIS = { len: 285, reach: .1, auto: 3.6, again: 1.7, size: 178 };      // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
@@ -14,16 +15,18 @@ export const EDGE = 1.15, BEATS = { attack: 'stamina', stamina: 'defense', defen
 const B = (type, plan, o) => ({ type, plan, ...o });
 export const BITS = {
   flat: B('attack', 'Rush', { heavy: .5, knock: 1.4, miss: 2, dmg: 1.2, cost: .85 }),
-  rubber: B('attack', 'All in', { dmg: 1.36, knock: 1.5, burn: .006, cost: .85 }),
-  dash: B('attack', 'Rail rider', { rail: 1, dmg: 1.22, knock: 1.2, cost: .8 }),
-  needle: B('defense', 'Counter', { held: .65, dmg: .8, riposte: 1.9 }),
-  orb: B('defense', 'Wall', { guard: .005, wall: .4, dmg: .9, held: .9 }),
+  rubber: B('attack', 'All in', { dmg: 1.45, knock: 1.55, burn: .003, cost: .8 }),
+  dash: B('attack', 'Rail rider', { rail: 1, dmg: 1.3, knock: 1.3, cost: .75 }),
+  needle: B('defense', 'Counter', { held: .65, dmg: .9, riposte: 1.9 }),
+  orb: B('defense', 'Wall', { guard: .006, wall: .4, dmg: .98, held: .85 }),
   ball: B('stamina', 'Patience', { wait: .3, held: 1 }),
   bearing: B('stamina', 'Long game', { cost: .5, dmg: .78, knock: .55, drain: 1.25 }),
   taper: B('balance', 'Mix-up', { mix: 1.25 }),
+  ...XBITS,
 };
 // how to beat each one, for the card before a round
-export const BEATIT = { flat: 'It tires fast. Get through the start and it has nothing left.', rubber: 'Every swing burns its spin. Guard and let it burn.', dash: 'After a rail dash it comes in swinging for free. Guard, then answer.', needle: 'It waits for a parry. Bait the guard, then heavy.', orb: 'It lives behind its guard. Make it swing first, or grab.', ball: 'It holds back to build one big blow. Tag it and the build-up is gone.', bearing: 'It hardly launches you, but it outlasts you. Go for the knockout.', taper: 'It never does the same thing twice. Watch what it did last.' };
+const BEAT = { flat: 'It tires fast. Get through the start and it has nothing left.', rubber: 'Every swing burns its spin. Guard and let it burn.', dash: 'After a rail dash it comes in swinging for free. Guard, then answer.', needle: 'It waits for a parry. Bait the guard, then heavy.', orb: 'It lives behind its guard. Make it swing first, or grab.', ball: 'It holds back to build one big blow. Tag it and the build-up is gone.', bearing: 'It hardly launches you, but it outlasts you. Go for the knockout.', taper: 'It never does the same thing twice. Watch what it did last.' };
+export const beatIt = id => { const b = BITS[id]; if (BEAT[id]) return BEAT[id]; return b.riposte ? BEAT.needle : b.wall ? BEAT.orb : b.first >= .2 ? 'Its first hit of a freeze is the big one. Guard that and it is ordinary.' : b.soak ? 'It shrugs off your first hit. Open with a light, not your best blow.' : b.burn ? BEAT.rubber : b.rail ? BEAT.dash : b.early >= .15 ? 'It is at its worst early on. Survive until it drops under 60% spin.' : b.late >= .15 ? 'It hits harder once it is low. Finish it, do not let it linger.' : b.wait ? BEAT.ball : b.chain ? 'Every hit in a row is harder than the last. Break the string.' : b.mix ? BEAT.taper : b.type === 'stamina' ? BEAT.bearing : b.type === 'attack' ? BEAT.flat : b.held < .8 ? 'It will not be moved. Beat it on spin, not with a knockout.' : 'No weak point. Out-fight it.'; };
 const kind = n => n[0] === 'l' ? 'l' : n === 'h' ? 'h' : null;
 // The bit's say in the fight, in the same form as a signature (signature.js)
 const RULE = {
@@ -38,8 +41,8 @@ const RULE = {
   block(f, q, o, parry) { const w = f.brawl, b = w.bit[q.i]; w.win(q.i, (b.guard || 0) + (parry ? .02 : 0)); if (parry && b.riposte) w.rip[q.i] = true; },
 };
 export class Brawl {
-  constructor(f, tips = []) {
-    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => BITS[tips[i]] || {}); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.from = [1, 1]; this.lost = [0, 0]; this.steal = [1, 1]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
+  constructor(f, tips = [], more = []) {
+    this.f = f; f.brawl = this; this.bit = [0, 1].map(i => fold(BITS[tips[i]], more[i])); this.spin = [1, 1]; this.paid = [0, 0]; this.wait = [0, 0]; this.last = [null, null]; this.rail = [0, 0]; this.free = [false, false]; this.rip = [false, false]; this.mul = [[1, 1], [1, 1]]; this.from = [1, 1]; this.lost = [0, 0]; this.steal = [1, 1]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.T = null;
     this.edge = [0, 1].map(i => BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1); f.p.forEach((q, i) => { q.fs = STYLE_OF[q.o.avatar] || 'brawler'; q.rules = [...q.rules, RULE, RULES_OF[q.fs]]; q.wall = (this.bit[i].wall || 1) * (q.fs === 'guardian' ? .5 : 1); });
   }
   // spin: how much each top has, 0 to 1, told by the game. While time runs the fighter's health simply follows it; in a freeze the fight changes it, and bill() is the difference
@@ -53,7 +56,9 @@ export class Brawl {
   // returns true when there was nothing left to pay with
   pay(i, k) { if (this.miss?.[i]) { this.spend(i, this.miss[i]); this.miss[i] = 0; } const c = this.cost(i, k); if (c && !this.can(i, k)) { this.paid[i] = 0; return true; } this.spend(i, c); this.paid[i] = c; if (this.bit[i].miss && k === 'h') (this.miss ||= [0, 0])[i] = c * (this.bit[i].miss - 1); return false; }
   swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i], dry = this.pay(i, k); let D = dry ? .5 : 1, K = D; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
-  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * (b.drain || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
+  dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * (b.drain || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1) * this.mood(i); }
+  // what the parts add: some hit harder while the top is fast or once it is slow, some on the first blow, some on every one after; and some soak up the first they take
+  mood(i) { const b = this.bit[i], o = this.bit[1 - i], x = this.left(i), n = this.blows[1 - i]; return (b.early && x > .6 ? 1 + b.early : 1) * (b.late && x < .5 ? 1 + b.late : 1) * (b.first && !n ? 1 + b.first : 1) * (b.chain && n ? 1 + b.chain * Math.min(5, n) : 1) * (o.soak && !n ? 1 - o.soak : 1); }
   // lights are for opening them up; it is the finisher and the heavy that move metal
   heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .26 : .46 : 1; }
   grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }
@@ -64,7 +69,7 @@ export class Brawl {
   // the bill for a heavy that never landed
   settle() { for (let i = 0; i < 2; i++) if (this.miss?.[i]) { this.spend(i, this.miss[i]); this.miss[i] = 0; } }
   // time stops. by: who called it
-  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.lost = [0, 0]; this.sync(0); this.sync(1); this.from = [this.left(0), this.left(1)]; this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
+  open() { this.miss = [0, 0]; this.paid = [0, 0]; this.lost = [0, 0]; this.sync(0); this.sync(1); this.from = [this.left(0), this.left(1)]; for (const i of [0, 1]) if (this.bit[i].sip) this.win(i, this.bit[i].sip); this.flow = [0, 0]; this.force = [[0, 0], [0, 0]]; this.cost_ = [0, 0]; this.blows = [0, 0]; this.idle = [0, 0]; this.free = [0, 1].map(i => !!this.bit[i].rail && this.rail[i] > 0); this.truck = this.free.some(Boolean); }
   shut() { this.free = [false, false]; this.rail = [0, 0]; }
   // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost, a quarter of which goes to the one who threw it
   store(i, v, d) { const j = 1 - i, b = this.bit[j], P = this.f.P; if (v > 0 && P) { const x = P[i][0] - P[j][0], y = P[i][1] - P[j][1], l = Math.hypot(x, y) || 1; this.add(i, x / l, y / l, v * (b.knock || 1) * this.edge[j] * this.mul[j][1] * this.grown(j) * this.heft(j) * (this.bit[i].held || 1)); this.blows[i]++; } if (P) { this.lost[i] += d; if (d > 0) this.win(j, .22 * d * this.steal[j]); } else this.cost_[i] += d; }

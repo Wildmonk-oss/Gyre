@@ -1,5 +1,6 @@
 // Abilities you fire by hand while the tops spin. Each works on the real top in the physics.
 // uses: charges per battle. Every tip makes one of them better (syn), so tip choice is part of the build.
+import { kin } from './xparts.js';
 const A = (name, rarity, uses, note, syn) => ({ name, rarity, uses, note, syn });
 export const ABILITIES = {
   jump: A('Spring jump', 1, 2, 'Jump at the rival. Landing on them takes about 12% spin and stuns.', { rubber: 'takes about 19% spin and shoves almost twice as hard' }),
@@ -10,4 +11,4 @@ export const ABILITIES = {
   magnet: A('Magnet pulse', 2, 2, 'Pulls the two tops together for 1.8 seconds.', { taper: 'also takes about 6% of their spin' }),
   boost: A('Nitro winder', 3, 1, 'Gives you back 12% spin.', { bearing: 'gives back 20% instead' }),
 };
-export const synergy = (id, tip) => ABILITIES[id]?.syn[tip] || null;
+export const synergy = (id, tip) => ABILITIES[id]?.syn[kin(tip)] || null;

@@ -32,7 +32,7 @@ const c01 = v => Math.max(0, Math.min(1, v));
 // scores for the bars, all from the physics readout: weight, how long it should spin, floor grip, how hard the edge catches, resistance to bursting
 export function statsOf(s) {
   const b = s.blade, r = readout(s), t = TIPS[s.tip], ring = t.rings[0], arm = t.free ? .05 : (ring[0] + ring[1] * .12) * t.mu * (s.tip === 'rubber' ? 1.1 : 1);
-  return { weight: c01((r.mass - 20) / 70), stamina: c01(Math.sqrt(r.Ia / 32000) * (1 - .62 * c01(arm / .34)) + .12 - .05 * b.depth), grip: c01(Math.sqrt(r.drive / 3.1)), bite: c01(.12 + b.depth / 3.8 * (.45 + .35 * c01(1.1 - (b.span ?? 0)) + .3 * c01(b.rake)) + (b.rim === 'rubber' ? .2 : 0)), burst: c01((CORES[s.core].lock * 2e3 - 92) / 46 + (b.depth < 1 ? .15 : 0)) };
+  return { weight: c01((r.mass - 20) / 70), stamina: c01(Math.sqrt(r.Ia / 32000) * (1 - .62 * c01(arm / .34)) + .12 - .05 * b.depth), grip: c01(Math.sqrt(r.drive / 3.1)), bite: c01(.12 + b.depth / 3.8 * (.45 + .35 * c01(1.1 - (b.span ?? 0)) + .3 * c01(b.rake)) + (b.rim === 'rubber' ? .2 : 0)), burst: c01((CORES[s.core].lock * (s.mods?.lock || 1) * 2e3 - 92) / 46 + (b.depth < 1 ? .15 : 0)) };
 }
 export function kindOf(s) {
   const q = statsOf(s); if (s.blade.heavy > .15 || s.tip === 'rubber' && q.bite < .35) return 'Wild card';

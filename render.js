@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
-import { build, N, METALS, RIMS, bore } from './parts.js';
+import { CORES, TIPS, build, N, METALS, RIMS, bore } from './parts.js';
 import { coverGeometry } from './cover.js';
 import { plan, drawWings } from './wings.js';
-import { drawBody, drawBase, TEETH } from './body.js';
+import { drawBody, drawBase, drawAssist, drawBit, TEETH } from './body.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
 const MAXT = 6;
 
@@ -219,8 +219,10 @@ export function makeTopMesh(spec) {
   prof.sort((a, c) => a[1] - c[1]); let mr = -1; const clean = [[0, prof[0][1]]]; for (const p of prof) if (p[0] > mr) { mr = p[0]; clean.push(p); } const gz = Math.min(cz - .05, Math.max(clean.at(-1)[1] + .06, .28)), gr = d.gear * S;
   clean.push(...(look ? [[gr * .74, gz], [gr, gz + .2], [gr * .84, gz + .26], [gr * .86, cz + .02]] : [[gr * .82, gz], [gr, gz + .05], [gr, gz + .2], [gr * .8, gz + .26], [gr * .8, cz + .02]]));
   const soft = spec.tip === 'rubber', tip = new THREE.Mesh(new THREE.LatheGeometry(clean.map(p => new THREE.Vector2(p[0], p[1])), 64), (look && !soft ? jewel : plas)(soft ? '#26282c' : spec.colors[2], soft ? .85 : .5, soft ? { kind: 'rubber' } : {})); tip.geometry.rotateX(Math.PI / 2); tip.material.side = THREE.DoubleSide; low.add(tip);
-  if (look) low.add(drawBase(spec.core, { rb: shape.foot, zb: z0 + .05, cz, gr, gz, ring, plas: jewel, colors: spec.colors }));
-  { const [nt, tw, tl, th] = look ? TEETH[spec.tip] : [16, .07, .11, .17], t = new THREE.InstancedMesh(new THREE.BoxGeometry(tl, tw, th), tip.material, nt), o = new THREE.Object3D(); if (look) { const q = t.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (q.getZ(i) < 0) q.setX(i, q.getX(i) - gr * .24); t.geometry.computeVertexNormals(); } for (let i = 0; i < nt; i++) { const a = i / nt * TAU; o.position.set(Math.cos(a) * gr, Math.sin(a) * gr, gz + .125); o.rotation.z = a; o.updateMatrix(); t.setMatrixAt(i, o.matrix); } low.add(t); }
+  if (look) low.add(drawBase(spec.core, { rb: shape.foot, zb: z0 + .05, cz, gr, gz, ring, plas: jewel, metal, colors: spec.colors }, CORES[spec.core]));
+  if (look && TIPS[spec.tip].deco) low.add(drawBit(TIPS[spec.tip].deco, { gr, gz, fr: clean.findLast(p => p[1] < gz - .02)?.[0] || .24, plas: jewel, metal, colors: spec.colors }));
+  if (look && spec.assist) low.add(drawAssist(spec.assist, { r: Math.min(2.34, d.c.max * S * .93), z: z0 + .04, ring, plas: jewel, metal, colors: spec.colors }));
+  { const [nt, tw, tl, th] = look ? TEETH[spec.tip] || [TIPS[spec.tip].teeth || 12, .13, .07, .16] : [16, .07, .11, .17], t = new THREE.InstancedMesh(new THREE.BoxGeometry(tl, tw, th), tip.material, nt), o = new THREE.Object3D(); if (look) { const q = t.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (q.getZ(i) < 0) q.setX(i, q.getX(i) - gr * .24); t.geometry.computeVertexNormals(); } for (let i = 0; i < nt; i++) { const a = i / nt * TAU; o.position.set(Math.cos(a) * gr, Math.sin(a) * gr, gz + .125); o.rotation.z = a; o.updateMatrix(); t.setMatrixAt(i, o.matrix); } low.add(t); }
   g.add(blade, low); g.traverse(o => { o.layers.set(1); o.castShadow = o.receiveShadow = true; });
   g.userData = { ...g.userData, def: d, blade, low, spec, rim: blade.children[0], tex: map, orm, age, scars: rim }; return g;
 }

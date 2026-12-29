@@ -1,5 +1,6 @@
 // Everything the run hands out: avatars, moving parts, blades, metals, charms, techniques, rivals and arenas.
 import { METALS, CORES, TIPS } from '../parts.js';
+import { RATCHETS, ASSISTS } from './xparts.js';
 
 // ---- avatars: the spirit that stands up out of a top when two of them meet hard ----
 export const AVATARS = {
@@ -157,8 +158,9 @@ export const MATS = Object.fromEntries([
   M('chromium', 3, 'slick'), M('tantalum', 3, 'dense'), M('ruby', 3, 'glass'),
 ]);
 const T = (rarity, note) => ({ rarity, note });
-export const TIPR = { ball: T(1), needle: T(1), flat: T(1), taper: T(1), orb: T(2), dash: T(2), rubber: T(2), bearing: T(3) };
-export const CORER = { tri: 1, quad: 1, low: 1, penta: 2, high: 2, nona: 3 };
+export const TIPR = Object.fromEntries(Object.entries(TIPS).map(([k, v]) => [k, T(v.rarity || 1)]));
+export const CORER = RATCHETS;
+export { ASSISTS };
 
 // ---- charms: kept for the whole run ----
 export const CHARMS = {

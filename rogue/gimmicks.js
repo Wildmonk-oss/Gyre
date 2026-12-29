@@ -4,6 +4,8 @@ import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';
 import { N } from '../parts.js';
 import { ABILITIES, synergy } from './abilities.js';
+import { TIPS } from '../parts.js';
+import { kin, railOf } from './xparts.js';
 const X = 0, V = 3, L = 6, A = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // scale the spin about the top's own axis
@@ -26,7 +28,7 @@ export class Gimmicks {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.met = 0; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
     if (this.live && sim.arena.gap && sim.arena.wall) sim.lip = k => lipAt(k, sim.t); this.bumped = -9;
     if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, left: ABILITIES[id].uses }))); this.ready = [0, 0]; this.think = 2.5;
-    this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0 })); this.pre = cfg.specs.map(() => null);
+    this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0, bit: TIPS[s.tip] || {}, rail: railOf(s.tip) })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
     // no battle ends before the avatars have met once: a top that would drop early is caught and set back on its tip
     const smash = sim.shatter.bind(sim); sim.shatter = (b, ...a) => { if (this.live && this.early()) return; smash(b, ...a); };      // nor does the first knock break glass
@@ -41,7 +43,7 @@ export class Gimmicks {
   use(i, id) {
     const s = this.sim, b = s.bodies[i], o = s.bodies[i ? 0 : 1], a = this.ab[i]?.find(q => q.id === id);
     if (!a || a.left < 1 || s.over || this.held || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
-    a.left--; this.ready[i] = s.t + 1.5; const tip = this.cfg.specs[i].tip, syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
+    a.left--; this.ready[i] = s.t + 1.5; const tip = kin(this.cfg.specs[i].tip), syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
     if (id === 'jump') { const t = 0.13, v = Math.min(1.3, l / t * 0.85); b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; b.s[V + 2] = 0.62; F.until = s.t + 1; }
     if (id === 'tilt') { const v = syn && tip === 'flat' ? 1.75 : 1.2; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; upright(b, -0.6); F.until = s.t + 1.2; if (tip === 'dash' && !a.back) { a.back = true; a.left++; } }
     if (id === 'slime') { F.x = b.s[X]; F.y = b.s[X + 1]; F.r = syn ? 0.05 : 0.036; F.until = s.t + (syn ? 9 : 6); }
@@ -120,7 +122,11 @@ export class Gimmicks {
       if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (s.t < 3 || this.early()) { const x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y), R = s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.05, o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6); if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= 1.5 * o * b.s[X + i] / r; if (this.early() && r > R * 0.75 && b.s[V + 2] > 0.35) b.s[V + 2] = 0.35; /* nor over the wall */ }
       // the rail: a fast top that catches the teeth is flung off the line at its rival
-      if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > (s.arena.cfg.dashGap ?? 3.2)) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.75 + 0.55 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; if (s.arena.cfg.hop) b.s[V + 2] = s.arena.cfg.hop; this.say(b, 'dash'); } }
+      if (s.arena.rail && s.t > 1.2 && k > 0.3 && s.t - (q.dashAt ?? -9) > (s.arena.cfg.dashGap ?? 3.2) * q.rail.gap) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]); if (o.active && o.alive && (b.onRail > 0.5 || r > s.arena.rail.R - b.def.Rm * 0.6) && b.s[X + 2] < 0.06) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = (0.75 + 0.55 * k) * q.rail.v; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.dashAt = s.t; if (s.arena.cfg.hop || q.bit.rise) b.s[V + 2] = Math.max(s.arena.cfg.hop || 0, q.bit.rise || 0); this.say(b, 'dash'); } }
+      // a slanted tip hops as it goes round, and comes down wherever it likes, but mostly at the rival
+      if (q.bit.hop && k > .3 && s.t > 1 && s.t - (q.hopAt ?? 0) > .62 && b.s[X + 2] < .04 && !s.over) { const o = s.bodies[i ? 0 : 1], w = s.rand() * Math.PI * 2, dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; q.hopAt = s.t; b.s[V + 2] = .2; b.s[V] += Math.cos(w) * .22 + dx / l * .16; b.s[V + 1] += Math.sin(w) * .22 + dy / l * .16; }
+      // Turbo: once it has slowed, the slider lets go and it picks up again
+      if (q.bit.surge && !q.surged && k < .42 && k > .05 && !s.over) { q.surged = true; scaleSpin(b, (k + q.bit.surge) / k); const o = s.bodies[i ? 0 : 1], dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6; b.s[V] += dx / l * .7; b.s[V + 1] += dy / l * .7; this.say(b, 'dash'); }
       // the lowered centre: tops are drawn in, and the second rail round it flings them at each other
       const pit = s.arena.cfg.pit; if (pit && k > 0.3 && pitOpen(pit, s.t)) { const o = s.bodies[i ? 0 : 1], r = Math.hypot(b.s[X], b.s[X + 1]) + 1e-6; if (r > pit.R) for (let j = 0; j < 2; j++) b.s[V + j] -= 1.3 * dt * b.s[X + j] / r; else if (r > pit.R * .55 && o.active && o.alive && s.t - (q.pitAt ?? -9) > 1.4) { const dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, v = 0.6 + 0.4 * k; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; q.pitAt = s.t; this.say(b, 'dash'); } }
       if (q.has.has('barrier')) { if (!q.out && k > 0.55 && (b.railT > 0.02 || s.t > 1.2)) this.barrier(b, q, true); else if (q.out && k < 0.38) this.barrier(b, q, false); }

@@ -63,18 +63,27 @@ export function drawBody(name, c) {
 }
 
 // The base, one design per core: it carries the taper on from the blade's belly to the tip. c: { rb radius under the blade, zb its height, cz core height, gr and gz the gear, ring, plas, colors }
-export function drawBase(core, c) {
+// d: what kind of ratchet it is, when it is one of the numbered ones (rogue/xparts.js): teeth, metal, hold
+export function drawBase(core, c, d) {
+  if (d?.nums) { const n = d.teeth; core = d.metal ? 'metal' : n === 0 ? 'zero' : n <= 3 && core !== 'high' ? 'tri' : n === 4 && core !== 'low' ? 'quad' : n >= 5 && n <= 7 ? 'penta' : n === 8 ? 'octa' : n === 9 ? 'nona' : core; }
+  const count = d?.teeth;
   const { rb, zb, cz, gr } = c, zt = Math.min(c.gz + .2, cz - .06), r0 = gr * .86, h = zb - zt, g = new THREE.Group(), y = k => zt + h * k, w = k => r0 + (rb - r0) * k, main = c.plas(c.colors[1], .5, { side: THREE.DoubleSide }), acc = () => c.plas(c.colors[2], .5, { side: THREE.DoubleSide }), hot = () => c.plas(c.colors[0], .5, { side: THREE.DoubleSide });
   const add = (P, mat, f, seg = 240) => g.add(c.ring(P.map(([r, k, q]) => ({ r, z: y(k), f: q && f ? a => q * f(a, k) : null })), seg, mat)), M = new THREE.Object3D();
   const many = (geo, count, mat, put) => { const m = new THREE.InstancedMesh(geo, mat, count); for (let i = 0; i < count; i++) { M.position.set(0, 0, 0); M.rotation.set(0, 0, 0); put(i, i / count * TAU); M.updateMatrix(); m.setMatrixAt(i, M.matrix); } g.add(m); };
   if (core === 'tri' ) {                                       // three keels on a slim cone
-    add([[r0, 0], [w(.18), .3], [w(.42), .7], [w(.6), 1.04]], main); const s = new THREE.Shape([[r0 * .8, y(.02)], [w(.34), y(.16)], [rb * 1.02, y(.98)], [rb * .8, y(1.05)], [r0 * .8, y(1.05)]].map(q => new THREE.Vector2(...q))), k = new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 1 }); k.translate(0, 0, -.1); k.rotateX(Math.PI / 2); many(k, 3, acc(), (i, a) => { M.rotation.z = a; });
+    add([[r0, 0], [w(.18), .3], [w(.42), .7], [w(.6), 1.04]], main); const s = new THREE.Shape([[r0 * .8, y(.02)], [w(.34), y(.16)], [rb * 1.02, y(.98)], [rb * .8, y(1.05)], [r0 * .8, y(1.05)]].map(q => new THREE.Vector2(...q))), k = new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 1 }); k.translate(0, 0, -.1); k.rotateX(Math.PI / 2); if (count === 1) k.scale(1, 2.2, 1); many(k, count || 3, acc(), (i, a) => { M.rotation.z = a; });
   } else if (core === 'quad') {                                // a stepped block with four feet
     const f = a => box(a * 4 / TAU, .34, .06); add([[r0, 0], [w(.26), .2, .1], [w(.44), .36, .16], [w(.62), .62, .2], [w(.84), .78, .24], [w(1), 1.04, .26]], main, f); add([[w(.3), .4], [w(.56), .5], [w(.68), .62], [w(.4), .68]], acc());
   } else if (core === 'penta') {                               // five petals opening upward
-    const f = a => .5 - .5 * Math.cos(a * 5); add([[r0, 0, .02], [w(.14), .2, .1], [w(.36), .46, .24], [w(.7), .76, .4], [w(1), 1.0, .46], [w(.96), 1.05, .46]], hot(), f); add([[r0, 0], [w(.2), .4], [w(.5), .8], [w(.62), 1.04]], main);
+    const f = a => .5 - .5 * Math.cos(a * (count || 5)); add([[r0, 0, .02], [w(.14), .2, .1], [w(.36), .46, .24], [w(.7), .76, .4], [w(1), 1.0, .46], [w(.96), 1.05, .46]], hot(), f); add([[r0, 0], [w(.2), .4], [w(.5), .8], [w(.62), 1.04]], main);
   } else if (core === 'nona') {                                // a turbine: eighteen twisted ribs
     add([[r0, 0], [w(.3), .22, .1], [w(.62), .52, .16], [w(.9), .82, .18], [w(1), 1.04, .14]], main, (a, k) => .5 + .5 * Math.cos(a * 18 + k * 3.2), 540); add([[w(.86), .93], [w(1.0), .94], [w(1.01), 1.0], [w(.86), 1.03]], acc());
+  } else if (core === 'zero') {                                // a smooth bell with nothing sticking out
+    add([[r0, 0], [w(.34), .16], [w(.74), .5], [w(.96), .84], [w(1), 1.04]], main); add([[w(.7), .46], [w(.84), .6], [w(.86), .66], [w(.72), .56]], acc());
+  } else if (core === 'octa') {                                // a thick eight-sided plate
+    const f = a => 1 - Math.cos(((a * 8 / TAU + .5) % 1 - .5) * TAU / 8); add([[r0, 0], [w(.4), .24]], main); add([[w(.5), .26, 1.2], [w(1), .4, 1.6], [w(1.02), .74, 1.6], [w(.9), 1.04, 1.4]], hot(), f, 480); add([[w(.4), .24], [w(.5), .26]], acc());
+  } else if (core === 'metal') {                               // a steel collar, milled all round
+    const steel = c.metal || main; add([[r0, 0], [w(.4), .3]], main); add([[w(.44), .3], [w(.92), .42, .06], [w(1), .52, .1], [w(1), .82, .1], [w(.9), .94, .06], [w(.6), 1.04]], steel, a => box(a * 24 / TAU, .5, .1), 480); add([[w(.44), .27], [w(.7), .33], [w(.7), .37], [w(.44), .34]], acc());
   } else if (core === 'low') {                                 // a flat saucer with slots cut through its edge
     add([[r0, 0], [w(.4), .12], [w(.72), .5, .16], [w(.9), .78, .22], [w(1), .98, .22], [w(.9), 1.04]], hot(), a => box(a * 12 / TAU, .3, .06), 360); add([[r0, .1], [w(.72), .62], [w(.72), 1.0]], main);
   } else {                                                     // high: a tall stack of rings, like a spring
@@ -83,3 +92,44 @@ export function drawBase(core, c) {
 }
 // gear teeth under the base: how many, and how wide, long and tall (mm / 10)
 export const TEETH = { needle: [6, .16, .1, .12], ball: [10, .16, .08, .16], orb: [28, .06, .06, .2], taper: [8, .22, .07, .17], flat: [16, .11, .07, .17], dash: [12, .2, .1, .2], rubber: [5, .34, .09, .18], bearing: [36, .045, .05, .12] };
+
+// a tooth cut from plate: outline [radius, angle] in the plane, h tall, its top at z
+function tooth(P, h, z) { const s = new THREE.Shape(P.map(([r, a]) => new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)))), e = Math.min(.05, h * .2), g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: .045, bevelSegments: 1, curveSegments: 4 }); g.translate(0, 0, z - h + e); return g; }
+// The assist blade: a second, lower blade under the main one (rogue/xparts.js). d: [teeth, reach, shape, height]. c: { r the furthest it may go, z the top of it, ring, plas, metal, colors }
+export function drawAssist(d, c) {
+  const [n, reach, shape, h] = d.d, g = new THREE.Group(), z = c.z, R = c.r, side = { side: THREE.DoubleSide }, body = d.metal && c.metal ? c.metal : c.plas(c.colors[0], .5, side), trim = c.plas(c.colors[2], .5, side), dark = c.plas(c.colors[1], .5, side), W = n ? TAU / n : 0, ro = n ? R - reach * 1.9 : R;
+  const add = (L, m, f) => g.add(c.ring(L.map(([r, y, k]) => ({ r, z: z - y * h, f: k && f ? a => k * f(a) : null })), 540, m)), put = (geo, mat, i, a = 0) => { const o = new THREE.Mesh(geo, mat); o.rotation.z = i * W + a; g.add(o); };
+  // the band every one of them has, with a groove of the third colour let into it
+  const soft = { wave: a => .5 - .5 * Math.cos(a * n), bump: a => 1 - Math.sqrt(Math.max(0, 1 - (fr(a * n / TAU) * 2 - 1) ** 2)) }[shape], k = soft ? reach * 2.4 : 0, r0 = soft ? R : ro;
+  add([[R * .5, .1], [r0 * .72, 0, k * .2], [r0 * .94, .08, k], [r0, .24, k], [r0, .66, k], [r0 * .92, .92, k], [R * .58, 1]], body, soft); add([[r0 * .74, -.03, k * .3], [r0 * .8, -.1, k * .3], [r0 * .86, -.03, k * .5]], trim, soft); add([[R * .5, .06], [R * .56, -.04], [R * .62, .04]], dark);
+  if (shape === 'plain') { add([[ro + .01, .3], [ro + .05, .36], [ro + .05, .56], [ro + .01, .62]], trim); add([[ro - .02, .7], [ro + .06, .8], [ro + .02, 1], [ro * .8, 1.02]], dark); }
+  const at = ro * .8; for (let i = 0; i < n; i++) {
+    if (soft) { if (shape === 'bump') { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, h * .5, 10), i % 2 ? trim : dark); p.rotation.x = Math.PI / 2; p.position.set(Math.cos((i + .5) * W) * R * .86, Math.sin((i + .5) * W) * R * .86, z - .02); g.add(p); } continue; }
+    if (shape === 'half' && i >= n / 2) { if (i === Math.ceil(n / 2)) { const P = [], a0 = 0, a1 = Math.PI * .92; for (let j = 0; j <= 16; j++) P.push([R * .97, a0 + (a1 - a0) * j / 16]); for (let j = 16; j >= 0; j--) P.push([at, a0 + (a1 - a0) * j / 16]); put(tooth(P, h, z), body, i); } continue; }
+    if (shape === 'claw') { put(tooth([[at, 0], [ro * 1.0, .02], [R * .97, W * .3], [R * 1.02, W * .62], [R * .9, W * .52], [ro * .98, W * .5], [at, W * .52]], h * 1.15, z), body, i); put(tooth([[at, W * .06], [R * .9, W * .3], [R * .95, W * .5], [at, W * .4]], h * .3, z + h * .16), trim, i); }
+    else if (shape === 'saw' || shape === 'half') { put(tooth([[at, 0], [ro, 0], [R, W * .62], [R * .99, W * .72], [ro, W * .8], [at, W * .9]], h, z), i % 3 ? body : trim, i); }
+    else if (shape === 'fin') put(tooth([[at, W * .3], [R, W * .36], [R, W * .56], [at, W * .62]], h * 1.3, z + .04), i % 2 ? body : trim, i);
+    else { const big = shape !== 'one' || !i, q = big ? R : R - reach * 1.1; put(tooth([[at, W * .12], [q * .97, W * .2], [q, W * .28], [q, W * .6], [q * .95, W * .7], [at, W * .78]], h * (shape === 'one' && !i ? 1.35 : 1), z), shape === 'one' && !i ? trim : body, i); if (big) put(tooth([[at * 1.05, W * .3], [q * .9, W * .32], [q * .9, W * .56], [at * 1.05, W * .6]], h * .3, z + h * .14), dark, i); }
+  }
+  g.userData.assist = 1; return g;
+}
+// What a bit has on it besides its round profile: x is TIPS[id].deco. c: { gr, gz the gear, plas, metal, colors }. All of it in the last three millimetres, where you see it when the top is turned over
+export function drawBit(x, c) {
+  const g = new THREE.Group(), side = { side: THREE.DoubleSide }, { gr, gz } = c, A = c.plas(c.colors[0], .5, side), D = c.plas(c.colors[1], .5, side), S = c.metal, foot = x.foot || .24, cr = k => c.fr + (gr * .74 - c.fr) * k, band = (k0, k1, out, mat) => lathe([[cr(k0) - .02, gz * k0], [cr(k0) + out, gz * k0 + .01], [cr(k1) + out, gz * k1 - .01], [cr(k1) - .02, gz * k1]], mat);
+  const many = (geo, n, mat, put) => { for (let i = 0; i < n; i++) { const o = new THREE.Mesh(geo, mat); put(o, i / n * TAU, i); g.add(o); } }, lathe = (P, mat, seg = 48) => { const q = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(...p)), seg); q.rotateX(Math.PI / 2); g.add(new THREE.Mesh(q, mat)); };
+  if (x.sides) { const q = new THREE.CylinderGeometry(gr * .8, foot * .55, gz * .85, x.sides, 1); q.rotateX(Math.PI / 2); const o = new THREE.Mesh(q, A); o.material.flatShading = true; o.position.z = gz * .52; g.add(o); }
+  if (x.spiral) many(new THREE.BoxGeometry(foot * 1.1, .05, .07), x.spiral, D, (o, a) => { o.position.set(Math.cos(a) * foot * .62, Math.sin(a) * foot * .62, .02); o.rotation.z = a + .85; });
+  if (x.lugs) many(new THREE.BoxGeometry(.09, .1, .12), x.lugs, A, (o, a) => { o.position.set(Math.cos(a) * (foot + .02), Math.sin(a) * (foot + .02), .07); o.rotation.z = a; });
+  if (x.dots) many(new THREE.SphereGeometry(.045, 8, 6), x.dots, A, (o, a) => { o.position.set(Math.cos(a) * foot, Math.sin(a) * foot, .02); });
+  if (x.gear) many(new THREE.BoxGeometry(.13, gr * .16, gz + .1), 16, A, (o, a) => { o.position.set(Math.cos(a) * gr * .97, Math.sin(a) * gr * .97, gz * .5 + .1); o.rotation.z = a; });
+  if (x.disk) { lathe([[gr * .7, gz], [gr * 1.3, gz + .02], [gr * 1.38, gz + .09], [gr * 1.3, gz + .16], [gr * .7, gz + .18]], S || A); }
+  if (x.weights) many(new THREE.BoxGeometry(.3, .26, .17), x.weights, S || A, (o, a) => { o.position.set(Math.cos(a) * gr * 1.12, Math.sin(a) * gr * 1.12, gz + .08); o.rotation.z = a; });
+  if (x.wall) { const w = Math.min(gr * .94, .48); lathe([[w - .05, gz], [w - .05, .13], [w, .1], [w + .03, .13], [w + .03, gz + .04]], A); }
+  if (x.steel && S) band(.02, .72, .02, S);
+  if (x.soft) band(.0, .45, .035, c.plas('#1b1c20', .85, side));
+  for (let i = 0; i < (x.collar || 0); i++) band(.42 + i * .3, .6 + i * .3, .03, i % 2 ? D : A);
+  if (x.cap) band(.0, .4, .012, x.cap === 2 ? D : A);
+  if (x.slant) { const o = new THREE.Mesh(new THREE.CylinderGeometry(foot * 1.15, foot * 1.0, .1, 32), A); o.rotation.x = Math.PI / 2 + .3; o.position.z = .09; g.add(o); }
+  if (x.wings) many(new THREE.BoxGeometry(gr * .75, .06, gz * .9), x.wings, D, (o, a) => { o.position.set(Math.cos(a) * gr * .5, Math.sin(a) * gr * .5, gz * .6); o.rotation.z = a; });
+  g.userData.bit = 1; return g;
+}

@@ -1,6 +1,7 @@
 // What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
 import { statsOf } from '../random.js';
-import { AVATARS, METALS, CORES, BLADES } from './data.js';
+import { AVATARS, METALS, CORES, BLADES, TIPS, ASSISTS } from './data.js';
+import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
 import { assemble } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
 import { TOLL } from './fight.js';
@@ -20,25 +21,32 @@ export const STATS = {
   max: ['Toughness', 'How little spin you lose when hit. At 100 a hit takes what its card says. Higher means less.'],
 };
 const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'], seen = new Map();
-const five = b => { const key = [b.blade, b.metal, b.core, b.tip, b.gm, b.flip, b.charms].join('|'); if (!seen.has(key)) { if (seen.size > 400) seen.clear(); const q = statsOf(assemble(b)); seen.set(key, FIVE.map(k => Math.round(q[k] * 100))); } return seen.get(key); };
+const five = b => { const key = [b.blade, b.metal, b.core, b.tip, b.assist, b.gm, b.flip, b.charms].join('|'); if (!seen.has(key)) { if (seen.size > 400) seen.clear(); const q = statsOf(assemble(b)); seen.set(key, FIVE.map(k => Math.round(q[k] * 100))); } return seen.get(key); };
 // how fitting this part would move your own bars
 export function change(k, id, build) {
-  if (!build || !['blade', 'metal', 'core', 'tip'].includes(k)) return ''; if (build[k] === id) return '<i class="d">On your top now</i>';
+  if (!build || !['blade', 'metal', 'core', 'tip', 'assist'].includes(k)) return ''; if (build[k] === id) return '<i class="d">On your top now</i>';
   const a = five(build), b = five({ ...build, [k]: id }), L = FIVE.map((s, i) => [STATS[s][0], b[i] - a[i]]).filter(q => q[1]); return L.length ? L.map(([n, v]) => `<i class="d ${v > 0 ? 'up' : 'dn'}">${n} ${v > 0 ? '+' : '\u2212'}${Math.abs(v)}</i>`).join('') : '<i class="d">Same stats as yours</i>';
 }
 // ---- parts ----
-export const bladeText = id => { const s = BLADES[id].s; return `${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}`; };
+export const bladeText = id => { const s = BLADES[id].s; return `${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`; };
 export const metalText = id => { const m = METALS[id]; return m.brittle ? 'Can shatter on a hard hit, which loses the round.' : m.soft ? '' : m.sy < 150 ? 'Soft: dents easily.' : m.sy >= 800 ? 'Hard to dent.' : ''; };
-export const coreText = id => { const h = CORES[id].h; return h < 5.5 ? 'Sits low, so it is harder to topple.' : h > 7.5 ? 'Sits high, so it is easier to topple.' : 'Normal height.'; };
-export function bitText(id) {
-  const b = BITS[id], L = [], hit = (b.dmg || 1) * (b.drain || 1), one = b.cost || 1, l = one + (b.burn || 0) / COST.l, h = one * (b.heavy || 1) + (b.burn || 0) / COST.h, off = k => Math.abs(k - 1) > .03, price = (w, k) => `${w} cost ${pct(k)} ${k > 1 ? 'more' : 'less'} spin.`; if (off(hit)) L.push(`You do ${pct(hit)} ${hit > 1 ? 'more' : 'less'} damage.`);
-  if (b.knock) L.push(`Your hits launch ${pct(b.knock)} ${b.knock > 1 ? 'harder' : 'softer'}.`); if (l === h) { if (off(l)) L.push(price('Swings', l)); } else { if (off(l)) L.push(price('Lights', l)); if (off(h)) L.push(price('Heavies', h)); } if (b.miss) L.push('A heavy that misses costs double.');
+const HOLDS = { best: 'Hardest of all to knock apart.', good: 'Holds together well.', fair: 'Holds together fairly well.', weak: 'Comes apart more easily than most.', poor: 'Easy to knock apart.' };
+export const coreText = id => { const c = CORES[id], n = c.teeth; return `${c.metal ? 'A steel collar, the heaviest there is.' : n === 0 ? 'Smooth, with nothing to catch.' : n === 1 ? 'One huge tooth.' : `${n} teeth.`} ${c.h === 7 ? 'Middle height.' : c.h < 7 ? `Sits low: you are launched ${Math.round((7 - c.h) * 9)}% less.` : `Sits tall and strikes from above, but you are launched ${Math.round((c.h - 7) * 6)}% further.`} ${HOLDS[c.hold]}`; };
+export const assistText = id => `${ASSISTS[id].note} ${ruleText(ASSISTS[id].f)}`.trim();
+// the makers' numbers, on every part that has them
+export const numsOf = (k, id) => k === 'tip' ? TIPS[id].nums : k === 'core' ? CORES[id].nums : k === 'assist' ? ASSISTS[id].nums : k === 'blade' ? bladeNums(BLADES[id].s) : null;
+export const NUMS = ['Attack', 'Defence', 'Stamina', 'Dash', 'Lock'];
+export const bitText = id => { const x = TIPS[id], L = []; if (x.lift) L.push(x.lift < 0 ? `Rides ${-x.lift} mm lower.` : 'Rides 1 mm higher.'); if (x.hand) L.push('Runs smoother when your top spins right.'); if (x.hop) L.push('Hops as it runs, and comes down hard.'); if (x.rise) L.push('A rail dash throws it into the air.'); if (x.surge) L.push('Once your spin falls to 42%, it picks up another 12% and charges.'); if (x.teeth === 10 && x.nums[3] > 5) L.push('Ten gear teeth: rail dashes come round sooner.'); if (x.nums[3] <= 5) L.push('Hardly ever catches the rail.'); return `${TYPES[BITS[id].type][0]} type. ${ruleText(BITS[id])}${L.length ? ' ' + L.join(' ') : ''}`; };
+export function ruleText(b) {
+  const L = [], hit = (b.dmg || 1) * (b.drain || 1), one = b.cost || 1, l = one + (b.burn || 0) / COST.l, h = one * (b.heavy || 1) + (b.burn || 0) / COST.h, off = k => Math.abs(k - 1) > .03, price = (w, k) => `${w} cost ${pct(k)} ${k > 1 ? 'more' : 'less'} spin.`; if (off(hit)) L.push(`You do ${pct(hit)} ${hit > 1 ? 'more' : 'less'} damage.`);
+  if (b.knock) L.push(`Your hits launch ${pct(b.knock)} ${b.knock > 1 ? 'harder' : 'softer'}.`); if (l === h) { if (off(l)) L.push(price('Swings', l)); } else { if (off(l)) L.push(price('Lights', l)); if (off(h)) L.push(price('Heavies', h)); } if (b.miss) L.push('A heavy that misses costs double.'); if (b.held > 1.03) L.push(`You are launched ${pct(b.held)} further.`);
   if (b.held && b.held < 1) L.push(`You are launched ${pct(b.held)} less.`);
   if (b.riposte) L.push(`After a parry, your next attack does ${b.riposte === 2 ? 'double' : b.riposte + ' times'} damage.`); if (b.guard) L.push(`Each hit you block gives you ${n1(b.guard * 100)}% spin.`); if (b.wall) L.push(`Your guard takes ${pct(b.wall)} less damage.`);
   if (b.wait) L.push(`Hold off attacking for about 2 seconds and your next attack does up to ${Math.round(b.wait * 300)}% more damage. Getting hit resets it.`);
   if (b.mix) L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and 25% less spin cost. Repeating the same one costs 25% more.`);
   if (b.rail) L.push('After a rail dash, your attacks in the next freeze cost no spin and the first to land does 70% more damage.');
-  return `${TYPES[b.type][0]} type. ${L.join(' ')}`;
+  if (b.early) L.push(`Above 60% spin you do ${Math.round(b.early * 100)}% more damage.`); if (b.late) L.push(`Below half spin you do ${Math.round(b.late * 100)}% more damage.`); if (b.first) L.push(`Your first hit of a freeze does ${Math.round(b.first * 100)}% more damage.`); if (b.chain) L.push(`After your first hit of a freeze, each one does ${Math.round(b.chain * 100)}% more, up to ${Math.round(b.chain * 500)}%.`);
+  if (b.soak) L.push(`The first hit you take in a freeze does ${Math.round(b.soak * 100)}% less.`); if (b.sip) L.push(`Every freeze gives you ${n1(b.sip * 100)}% spin.`); return L.join(' ');
 }
 // what a blow takes off a rival with 100 Toughness when your Power is 100%, as a share of a full spin (see hurt in fight.js)
 const takes = d => n1(d * .95 * TOLL);

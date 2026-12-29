@@ -70,3 +70,7 @@ Anatomy and design reading behind Gyrebound's sculpts. Some were read only as se
 - Music: "Fucking It Up" by Sex Mex. The song belongs to its owners and is not covered by this repository's license.
 
 Every sound in Gyre itself is computed, with no recordings.
+
+## Gyrebound: part ratings (rogue/xparts.js)
+
+The attack, defence, stamina, dash and lock numbers on bits, and the three numbers on ratchets and assist blades, follow the published ratings for the real parts, checked across fan databases in December 2026: byybladebuilder.com/parts, beybladebrew.com/parts.html, beybase.com (measured weights), xciclopedia.com and beycommunity.com. How each bit moves also draws on the bit guides at note.com/kamen_a and monkeemods.com. Shapes, models, blade names, blade tricks and what a part does inside a freeze are this game's own. Not affiliated with or endorsed by the makers of the toys.
