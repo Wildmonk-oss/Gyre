@@ -62,5 +62,7 @@ export const THEMES = {
 // the ring seen from straight above, 100 across: its wall, and the ways out of it
 const DRAWN = {}; export function arenaShape(id) {
   if (DRAWN[id]) return DRAWN[id]; const A = makeArena(id), o = [0, 0, 0, 0], at = (a, k = 1) => { A.rho(Math.cos(a), Math.sin(a), o); const r = 50 / o[0] * k; return `${(Math.cos(a) * r).toFixed(1)} ${(-Math.sin(a) * r).toFixed(1)}`; }, arc = (a, w, n) => Array.from({ length: n + 1 }, (_, i) => at(a + w * i / n)).join('L');
-  return DRAWN[id] = { out: `M${arc(0, Math.PI * 2, 96)}z`, gaps: (A.gap || []).map(([a, w]) => `<path d="M${arc(a, w, 10)}" fill="none" stroke="#ff3b5c" stroke-width="9"/>`).join('') };
+  // the rail inside it: toothed stretches solid, bare ones thin, nothing where it stops
+  const L = A.rail, T = Math.PI * 2, inn = (G, a) => (G || []).some(([s, w]) => { let q = a - s; q -= Math.floor(q / T) * T; return q < w; }); let rail = ''; if (L) { const N = 180, kind = i => { const a = (i + .5) / N * T; return inn(L.gap, a) ? 0 : inn(L.smooth, a) ? 1 : 2; }, pt = i => { const a = i / N * T; return at(a, L.R / A.R * (L.bend ? L.bend(a) : 1)); }; for (let i = 0; i < N;) { const k = kind(i); let j = i, d = 'M' + pt(i); while (j < N && kind(j) === k) d += 'L' + pt(++j); if (k) rail += `<path d="${d}" fill="none" stroke="var(--rl,#ffc21a)" stroke-width="${k > 1 ? 4.5 : 1.8}" stroke-linejoin="round"/>`; i = j; } }
+  return DRAWN[id] = { rail, out: `M${arc(0, Math.PI * 2, 96)}z`, gaps: (A.gap || []).map(([a, w]) => `<path d="M${arc(a, w, 10)}" fill="none" stroke="#ff3b5c" stroke-width="9"/>`).join('') };
 }

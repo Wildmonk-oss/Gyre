@@ -1,8 +1,8 @@
 // What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
 import { statsOf } from '../random.js';
-import { AVATARS, METALS, CORES, BLADES, TIPS, ASSISTS } from './data.js';
+import { AVATARS, METALS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
 import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
-import { assemble } from './run.js';
+import { assemble, OWN_GAIN } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
 import { TOLL } from './fight.js';
 import { MOVE_LIST } from './moves.js';
@@ -28,7 +28,8 @@ export function change(k, id, build) {
   const a = five(build), b = five({ ...build, [k]: id }), L = FIVE.map((s, i) => [STATS[s][0], b[i] - a[i]]).filter(q => q[1]); return L.length ? L.map(([n, v]) => `<i class="d ${v > 0 ? 'up' : 'dn'}">${n} ${v > 0 ? '+' : '\u2212'}${Math.abs(v)}</i>`).join('') : '<i class="d">Same stats as yours</i>';
 }
 // ---- parts ----
-export const bladeText = id => { const s = BLADES[id].s; return `${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`; };
+export const madeFor = id => Object.keys(OWN).find(a => OWN[a] === id) || null;
+export const bladeText = id => { const s = BLADES[id].s, o = madeFor(id); return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`; };
 export const metalText = id => { const m = METALS[id]; return m.brittle ? 'Can shatter on a hard hit, which loses the round.' : m.soft ? '' : m.sy < 150 ? 'Soft: dents easily.' : m.sy >= 800 ? 'Hard to dent.' : ''; };
 const HOLDS = { best: 'Hardest of all to knock apart.', good: 'Holds together well.', fair: 'Holds together fairly well.', weak: 'Comes apart more easily than most.', poor: 'Easy to knock apart.' };
 export const coreText = id => { const c = CORES[id], n = c.teeth; return `${c.metal ? 'A steel collar, the heaviest there is.' : n === 0 ? 'Smooth, with nothing to catch.' : n === 1 ? 'One huge tooth.' : `${n} teeth.`} ${c.h === 7 ? 'Middle height.' : c.h < 7 ? `Sits low: you are launched ${Math.round((7 - c.h) * 9)}% less.` : `Sits tall and strikes from above, but you are launched ${Math.round((c.h - 7) * 6)}% further.`} ${HOLDS[c.hold]}`; };

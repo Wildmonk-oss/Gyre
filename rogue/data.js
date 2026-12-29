@@ -190,6 +190,9 @@ export const STARTERS = [
   { id: 'hornbreaker', avatar: 'kabuto', name: 'Horn Breaker', gimmick: 'mail', blade: 'ziggurat', metal: 'zinc', core: 'quad', tip: 'ball', colors: ['#3b4bd8', '#171a2c', '#ffb02e'], trim: ['claws', 3, 4], line: 'Heavy, stubborn, and it always gets under you.' },
 ];
 
+// the blade each fighter was made for
+export const OWN = { cinderhorn: 'twinhorn', galewing: 'tempest', stingshade: 'chainfang', emberskink: 'scythe', palisade: 'ironclad', kabuto: 'mammoth', tidecoil: 'leviathan', riverjaw: 'gearwheel', duskmoth: 'moonsaw', longwei: 'comet', orchid: 'thorn' };
+
 export const ACTS = [
   { name: 'The Back Lot', pal: { floor: '#5a5096', body: '#0d0a1c', line: '#3ff5ff', glass: '#e8f1ff', rail: '#ff3fb4', mat: '#2a1670', sky: '#180b40' }, arenas: ['basin', 'ring', 'court'], boss: 'basin', ai: .16, rpm: .93 },
   { name: 'Rail Yard', pal: { floor: '#4a2c58', body: '#12091a', line: '#ff3fb4', glass: '#ffe8f4', rail: '#ffc857', mat: '#5a1450', sky: '#2c0a38' }, arenas: ['overdrive', 'velodrome', 'delta', 'classic'], boss: 'overdrive', ai: .42, rpm: .97 },

@@ -1,5 +1,5 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
-import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS, ASSISTS } from './data.js';
+import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS, ASSISTS, OWN } from './data.js';
 import { kit, bladeNums, TRICK_OF, XBITS } from './xparts.js';
 import { readout, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
@@ -70,7 +70,6 @@ export const BASIC = {
 export const KNOWS = { cinderhorn: 'line', galewing: 'bolt', palisade: 'slab', tidecoil: 'hook', stingshade: 'line', duskmoth: 'bolt', longwei: 'hook', riverjaw: 'hook', emberskink: 'line', orchid: 'slab', kabuto: 'slab' };
 // The blade each fighter was made for. Nobody starts with theirs: everyone turns up with one of the four plain tops above, and finds it on the way.
 // With that fighter riding it, it is worth more than it is to anyone else.
-export const OWN = { cinderhorn: 'twinhorn', galewing: 'tempest', stingshade: 'chainfang', emberskink: 'scythe', palisade: 'ironclad', kabuto: 'mammoth', tidecoil: 'leviathan', riverjaw: 'gearwheel', duskmoth: 'moonsaw', longwei: 'comet', orchid: 'thorn' };
 export const OWN_GAIN = { pow: 1.12, hp: 12, spin: 1.05 }, isOwn = b => !!b && !b.rival && OWN[b.avatar] === b.blade, ownerOf = blade => Object.keys(OWN).find(a => OWN[a] === blade) || null;
 // some bosses' tops are simply better than others'. This evens them out, measured with test/stasis.mjs
 const LEVEL = { marrow: .72, vorhelm: .76, zephyrax: .9, hollow: .96, vesper: .98 };
@@ -208,7 +207,7 @@ export class Run {
   // ---- rewards ----
   draw(kinds, r, bias = 0) {
     const d = this.d, b = d.build, own = (k, id) => k === 'item' ? d.items.includes(id) : k === 'move' ? d.moves.includes(id) || MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : k === 'avatar' ? d.avatars.includes(id) : (k === 'gimmick' ? b.gm.includes(id) : k === 'charm' ? b.charms.includes(id) && id !== 'ripcord' : k === 'tech' ? b.techs.includes(id) : b[k] === id) || d.bag.some(q => q.k === k && q.id === id); let x = r() * 100 + bias; const R = x > 88 - d.act * 6 ? 3 : x > 52 - d.act * 8 ? 2 : 1;
-    const T = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, tip: TIPR, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: Object.fromEntries(STARTERS.map(s => [s.avatar, { rarity: AVATAR_RARITY }])), assist: ASSISTS, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])) }; const k = pick(r, kinds); let L = Object.keys(T[k]).filter(i => !own(k, i) && !T[k][i].s?.only && !(k === 'launcher' && d.path && (LAUNCHERS[i].style !== d.path || LAUNCHERS[i].rarity !== LAUNCHERS[d.launcher].rarity + 1))), P = L.filter(i => T[k][i].rarity === R); if (!P.length) P = L; if (!P.length) return null; const id = pick(r, P); return { k, id, rarity: T[k][id].rarity };
+    const T = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, tip: TIPR, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: Object.fromEntries(STARTERS.map(s => [s.avatar, { rarity: AVATAR_RARITY }])), assist: ASSISTS, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])) }; const k = pick(r, kinds); let L = Object.keys(T[k]).filter(i => !own(k, i) && !T[k][i].s?.only && !(k === 'launcher' && d.path && (LAUNCHERS[i].style !== d.path || LAUNCHERS[i].rarity !== LAUNCHERS[d.launcher].rarity + 1))), P = L.filter(i => T[k][i].rarity === R); if (!P.length) P = L; if (!P.length) return null; if (k === 'blade') { const mine = (d.team || []).map(t => OWN[t.build.avatar]).filter(i => L.includes(i)); if (mine.length && r() < .3) P = mine; } const id = pick(r, P); return { k, id, rarity: T[k][id].rarity };
   }
   offers(foe) {
     const r = this.rnd(), n = 3 + (this.has('fourleaf') ? 1 : 0), out = [], bias = foe.wager ? 100 : foe.type === 'boss' || foe.type === 'legend' || foe.type === 'mini' ? 48 : foe.type === 'elite' || foe.bet ? 32 : 0, K = [['blade', 'blade', 'metal'], ['gimmick', 'move', 'item', 'gimmick'], ['tip', 'tip', 'core', 'core'], ['tech', 'charm', 'launcher', 'item', 'move']];

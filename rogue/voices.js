@@ -1,6 +1,6 @@
 // The spirits, in their own words. play: how I fight. who: who I get on with. want: what to build under me. yes, no, meh: what I think of a part you hold up.
 // fav: the number it cares about. gm: gimmicks it asks for by name. win, lose: after a match. last: when there is one life left.
-import { GIMMICKS, TIPS } from './data.js';
+import { GIMMICKS, TIPS, OWN } from './data.js';
 import { BIT_TYPE } from './run.js';
 import { VOICE } from './lore.js';
 export const TALK = {
@@ -20,7 +20,7 @@ const turn = (L, n) => L[Math.abs(n) % L.length], hash = s => [...String(s)].red
 export const said = (id, what) => TALK[id]?.[what] || VOICE[id]?.say || '';
 // what it makes of a part. was, will: the top's numbers without it and with it
 export function verdict(id, q, was, will) {
-  const T = TALK[id], V = VOICE[id]; if (!T) return null; let s = 0; if (was && will) { const d = (will[T.fav] || 0) - (was[T.fav] || 0); s = d > .02 ? 1 : d < -.03 ? -1 : 0; } if (q.k === 'tip') { const t = BIT_TYPE[q.id], no = { attack: 'defense', defense: 'attack', stamina: 'attack', balance: '' }[V.bits]; s = t === V.bits ? 1 : t === no ? -1 : s; } if (q.k === 'gimmick') s = T.gm.includes(q.id) ? 1 : 0;
+  const T = TALK[id], V = VOICE[id]; if (!T) return null; if (q.k === 'blade' && OWN[id] === q.id) return { s: 1, say: 'That is mine. That one was made for me. Put it on.' }; let s = 0; if (was && will) { const d = (will[T.fav] || 0) - (was[T.fav] || 0); s = d > .02 ? 1 : d < -.03 ? -1 : 0; } if (q.k === 'tip') { const t = BIT_TYPE[q.id], no = { attack: 'defense', defense: 'attack', stamina: 'attack', balance: '' }[V.bits]; s = t === V.bits ? 1 : t === no ? -1 : s; } if (q.k === 'gimmick') s = T.gm.includes(q.id) ? 1 : 0;
   if (!['blade', 'metal', 'core', 'tip', 'assist', 'gimmick'].includes(q.k)) return null; return { s, say: s > 0 ? turn(T.yes, hash(q.id)) : s < 0 ? turn(T.no, hash(q.id)) : T.meh };
 }
 export const asks = id => TALK[id] ? TALK[id].gm.map(g => GIMMICKS[g].name) : [];

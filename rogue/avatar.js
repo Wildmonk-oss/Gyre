@@ -402,4 +402,4 @@ export class Avatar {
   pose_(n) { this.show = n === 'idle' ? this.rest : POSE[n] || this.rest; }
   dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }
-export { put };
+export { put, POSE };
