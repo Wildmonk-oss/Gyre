@@ -1,4 +1,4 @@
-// Gyrebound's moving parts, run inside the physics. Each gimmick changes the actual top (its outline, tip, momentum or pieces);
+// Gyromancer's moving parts, run inside the physics. Each gimmick changes the actual top (its outline, tip, momentum or pieces);
 // nothing here decides a battle by itself. The same class spots the hits that are big enough to call the avatars out.
 import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';

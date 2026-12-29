@@ -287,7 +287,7 @@ export function build(spec) {
     body.hull.push(rest); body.Iu = I; body.trimM = Q.m; body.trimTop = Q.top; body.trimR = p.trimR = rest.rd;
     Object.assign(p, { m: M, Ia: I, It: I / 2 + bladeM * (t * t / 12 + dm.ip(zM - z, 2)) + Q.m * (Q.h * Q.h / 12 + dm.ip(Q.z - z, 2)), zc: z, cx: (ring.cx + Q.cx) / M, cy: (ring.cy + Q.cy) / M, trimTop: Q.top }); p.hull.push(rest);
   }
-  // Gyrebound: charms that change the toy itself (rim weights, thread lock, dry lubricant)
+  // Gyromancer: charms that change the toy itself (rim weights, thread lock, dry lubricant)
   if (spec.mods) { const M = spec.mods; if (M.inertia) { body.Ia *= M.inertia; body.It *= 1 + (M.inertia - 1) * 0.5; } if (M.ring) { const m2 = M.ring * 1e-3, i2 = m2 * 4e-4; body.m += m2; body.Ia += i2; body.It += i2 / 2; } if (M.lock) body.lock *= M.lock; if (M.slick) body.tipRings.forEach(r => { r.mu *= M.slick; }); }
   return body;
 }

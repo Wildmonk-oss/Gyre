@@ -1,10 +1,10 @@
-# Gyrebound
+# Gyromancer
 
 **A roguelike spinning-top battler with a ten second fighting game inside it.**
 
 **Play:** https://wildmonk-oss.github.io/Gyre/
 
-[![Gyrebound title screen: two avatars rising out of their tops](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
+[![Gyromancer title screen: two avatars rising out of their tops](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
 
 Pick a top, rip the cord and watch it fight in real physics. Hit something hard enough and what lives inside gets up to fight, and that part is you.
 

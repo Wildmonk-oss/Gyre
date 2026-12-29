@@ -1,24 +1,26 @@
 // The story so far. Words only: game.js decides when they are told, and nothing here changes a rule.
-// The Gyre fell, it is still turning, and what dies near it stays in the metal. Tops are cast from it. The Five hold the Crown, built on the spot. The Gyre is slowing.
+// The Gyre fell and never stopped turning; what dies near it stays in the metal, and tops are cast from that metal. What keeps a top alive is spinnergy.
+// The Crown Circuit is the biggest tournament there is. It is run by the Patron, whom nobody has seen in daylight. Lose, and his collectors take your top and drain it.
+// The Five are his keepers. All that spinnergy goes down, under the Crown. Every top you beat first is one he does not get, and what was in it goes to yours.
 // A beat: t the line, who is on screen ('mine', a starter's avatar or a boss id), shot: where the camera starts (SHOTS in game.js), host: the bound behind them, as a 'wedge' or a 'line'.
 export const PROLOGUE = [
-  { t: 'Something fell here once. It is still spinning.', who: 'palisade', shot: 'low' },
-  { t: 'They named it the Gyre. Whatever died near it went into the metal, and stayed.', who: 'tidecoil', shot: 'back', host: 'line' },
-  { t: 'So the smiths cast that metal into tops. While a top turns, the thing inside it sleeps. Hit it hard enough and it gets up.', who: 'cinderhorn', shot: 'side' },
-  { t: 'They built a stadium over the place and called it the Crown. Five keepers hold it now.', who: 'hollow', shot: 'face', dark: 1 },
-  { t: 'The Gyre is slowing down. When it stops, everything bound to it stops too.', who: 'zephyrax', shot: 'side', dark: 1 },
-  { t: 'You have one top, and something inside it that wants to go home.', who: 'longwei', shot: 'face', host: 'wedge' },
+  { t: 'Something fell here once. It is still spinning. They named it the Gyre.', who: 'palisade', shot: 'low' },
+  { t: 'What dies near it stays in the metal, so the smiths cast that metal into tops. What keeps one alive is called spinnergy.', who: 'tidecoil', shot: 'back', host: 'line' },
+  { t: 'Every year the Crown Circuit pulls in every blader in the valley. One bracket. One Crown.', who: 'cinderhorn', shot: 'side' },
+  { t: 'This year the losers are coming home with dead tops. Cold metal. Nobody in there.', who: 'orchid', shot: 'face', dark: 1 },
+  { t: 'The man who runs it is called the Patron. He sits where the light does not reach, and he never claps.', who: 'hollow', shot: 'face', dark: 1 },
+  { t: 'You have one top, and something inside it that has seen that man before.', who: 'longwei', shot: 'face', host: 'wedge' },
 ];
 export const ACT_STORY = [
-  [{ t: 'Nobody owns the Back Lot, so everybody plays there. Chalk rings, borrowed tops, scrap for stakes.', who: 'mine', shot: 'low' }, { t: 'The road to the Crown starts with whoever is holding the gate tonight.', who: 'mine', shot: 'face' }],
-  [{ t: 'The old line ran straight to the Crown. When the trains stopped, somebody bent the rails into rings.', who: 'mine', shot: 'side' }, { t: 'The metal still remembers where it was going.', who: 'mine', shot: 'low' }],
-  [{ t: 'The Crown. You can feel the Gyre through the floor.', who: 'mine', shot: 'low' }, { t: 'It used to hum. Now it ticks.', who: 'mine', shot: 'face' }],
+  [{ t: 'Open qualifiers. Anyone can enter, so everyone does. Chalk rings, borrowed tops, a man in a grey coat with a clipboard.', who: 'mine', shot: 'low' }, { t: 'Somebody loses across the lot. The man writes something down, and holds out his hand for the top.', who: 'mine', shot: 'face' }],
+  [{ t: 'The knockout rounds. The old line ran straight to the Crown, and tonight the collectors’ train runs on it, full of quiet tops.', who: 'mine', shot: 'side' }, { t: 'Yours is louder than it was. Everything you beat is in there now, turning with it.', who: 'mine', shot: 'low' }],
+  [{ t: 'The finals. You can feel the Gyre through the floor. It used to hum. Now it ticks.', who: 'mine', shot: 'low' }, { t: 'High up, behind the lights, somebody leans forward for the first time all year.', who: 'mine', shot: 'face' }],
 ];
 export const ENDING = boss => [
   { t: `${boss} watches a top lie down, and for once it is not somebody else’s.`, who: 'mine', shot: 'low' },
-  { t: 'Under the floor, the Gyre picks up. One turn. Then another.', who: 'mine', shot: 'side' },
-  { t: 'What lives in your top hears it. It could go home now.', who: 'mine', shot: 'face' },
-  { t: 'It looks at you instead, and waits for the next launch.', who: 'mine', shot: 'face', host: 'wedge' },
+  { t: 'Under the floor something cracks open. All over the valley, dead tops start to turn.', who: 'mine', shot: 'side' },
+  { t: 'The seat behind the lights is empty. It is still warm.', who: 'mine', shot: 'face' },
+  { t: 'What lives in your top looks at you, and waits for the next launch.', who: 'mine', shot: 'face', host: 'wedge' },
 ];
 // what a keeper says before the launch
 export const SAYS = {

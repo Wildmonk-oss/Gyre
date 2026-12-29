@@ -516,7 +516,7 @@ export class Stage {
     if (q.dof) { const f = m.dof.uniforms; f.t.value = this.Mix.texture; f.t2.value = this.A.depthTexture; f.t3.value = this.Acc.texture; f.px.value.set(this.H / 900 / this.W, this.H / 900 / this.H); f.foc.value = this.focus || 50; f.ap.value = this.aperture ?? 1.5; f.nf.value.set(cam.near, cam.far); f.k.value = Math.random() * 6; this.pass(m.dof, this.Dof, true); src = this.Dof; }
     r.setRenderTarget(src); cam.layers.set(2); const keep = this.scene.background; r.render(this.scene, cam); cam.layers.set(3); r.render(this.scene, cam); this.scene.background = keep;
     if (cz) { cz.over(cam, src); src = cz.warp(src); }
-    if (this.over) src = this.over(src) || src; this.finish(src);
+    if (this.over) { const q = this.over(src); if (q === null) return; src = q || src; } this.finish(src);
   }
   finish(src) {                                               // bloom, tone map, to screen
     const { m } = this; let p = src, d = m.down.uniforms; for (let i = 0; i < 6; i++) { d.t.value = p.texture; d.px.value.set(1 / p.width, 1 / p.height); d.k.value = i ? 0 : 1.1; this.pass(m.down, this.B[i], true); p = this.B[i]; }
