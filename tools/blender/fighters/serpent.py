@@ -28,7 +28,7 @@ def build():
     skull += pair([loft(H([(-.60, .55, .02), (-.15, .78, .0), (.40, .66, .0)]), [.26 * K, .32 * K, .22 * K], on='head'), loft(H([(-.25, .66, .50), (.35, .62, .50), (.95, .44, .38), (1.35, .28, .26)]), [(.10 * K, .20 * K), (.13 * K, .20 * K), (.11 * K, .16 * K), (.06 * K, .09 * K)], on='head')])
     jaw = [loft(H([(-.35, 0, -.17), (.25, 0, -.25), (.95, 0, -.24), (1.44, 0, -.18)]), [(.16 * K, .78 * K), (.18 * K, .80 * K), (.16 * K, .62 * K), (.12 * K, .44 * K)], 24, on='jaw')]
     face, chin = [Skin(F.flesh(q, vox=.06, smooth=4, keep='geo')) for q in (skull, jaw)]
-    F.flesh(skull, vox=.055, smooth=4, tris=3200); F.flesh(jaw, vox=.055, smooth=4, tris=1300)
+    F.flesh(skull, vox=.055, smooth=4, tris=2200); F.flesh(jaw, vox=.055, smooth=4, tris=900)
     # mouth: a dark roof and floor just inside the line of it, a forked tongue
     F.add(loft(H([(-.2, 0, -.10), (.5, 0, -.13), (1.36, 0, -.10)]), [(.06, .66 * K), (.06, .64 * K), (.05, .38 * K)], 18, 10, col='dark', on='head'), loft(H([(-.2, 0, -.10), (.4, 0, -.10), (1.30, 0, -.07)]), [(.06, .62 * K), (.06, .60 * K), (.05, .34 * K)], 18, 10, col='dark', on='jaw'))
     F.add(loft(H([(.1, 0, -.03), (.7, 0, -.01), (1.15, 0, -.02)]), [(.04, .10), (.035, .09), (.03, .07)], 8, 8, col='acc', on='jaw'), pair(loft(H([(1.12, .01, -.02), (1.32, .05, -.02), (1.50, .12, .01)]), [(.03, .045), (.025, .035), (.008, .008)], 6, 6, col='acc', on='jaw')))
@@ -39,25 +39,25 @@ def build():
         for i in range(len(A0) - 1):
             a0, a1 = A0[i] + .018, A0[i + 1] - .018
             def f(u, v): q = a0 + (a1 - a0) * u; return skin.out(hd(.45, 0, z0 + (z1 - z0) * v), unit(A(math.cos(q), math.sin(q), 0)), 4) + unit(A(math.cos(q), math.sin(q), 0)) * (off + .03 * math.sin(v * math.pi))
-            g = crisp(shell(f, 6, 5, .10, col='main', on=on), .03, 2); F.add(g if a0 < 0 else pair(g))
+            g = crisp(shell(f, 4, 4, .10, col='main', on=on), .03, 1); F.add(g if a0 < 0 else pair(g))
     lips(face, 'head', [0, .25, .50, .82, 1.22, 1.68, 2.12], -.09, .125, .045); lips(chin, 'jaw', [-.16, .16, .42, .74, 1.12, 1.56, 2.0], -.31, -.135, .035)
     # crown: plates fitted like broken stone, a pair to each row, the seams between them left open
     top = lambda x, y: face.out(hd(x, y, .10), Z, 3)
     def stone(c, h=.05):
         c = np.array(c, float); m = c.mean(0); c = m + (c - m) * .955
         def f(u, v): q = (c[0] * (1 - u) + c[1] * u) * (1 - v) + (c[3] * (1 - u) + c[2] * u) * v; return top(*q) + Z * (h + .035 * (1 - (2 * u - 1) ** 2) * (1 - (2 * v - 1) ** 2))
-        return crisp(shell(f, 7, 7, .11, col='main', on='head'), .03, 2)
-    F.add(pair([stone(c) for c in ([(1.64, .01), (1.60, .30), (1.30, .29), (1.34, .01)], [(1.31, .01), (1.27, .30), (.92, .36), (1.02, .01)], [(.99, .01), (.89, .37), (.50, .42), (.42, .01)], [(.39, .01), (.47, .43), (.02, .60), (-.10, .20)], [(.39, -.01), (-.10, .18), (-.52, .24), (-.40, .01)], [(-.02, .62), (-.13, .22), (-.52, .27), (-.48, .62)])]))
+        return crisp(shell(f, 5, 5, .11, col='main', on='head'), .03, 1)
+    F.add(pair([g for c in ([(1.64, .01), (1.60, .30), (1.30, .29), (1.34, .01)], [(1.31, .01), (1.27, .30), (.92, .36), (1.02, .01)], [(.99, .01), (.89, .37), (.50, .42), (.42, .01)], [(.39, .01), (.47, .43), (.02, .60), (-.10, .20)], [(.39, -.01), (-.10, .18), (-.52, .24), (-.40, .01)], [(-.02, .62), (-.13, .22), (-.52, .27), (-.48, .62)]) for g in stone(c)]))
     F.add(pair(ball(top(1.50, .15) + Z * .10, (.085, .045, .04), rot(0, 20, 35), 'dark', 'head', 10)))
     # eyes: small, in a dark socket: a lit iris, a slit, one spark
-    E = hd(.80, .58, .245); look = unit(A(.80, .60, .0)); b1 = unit(np.cross(Z, look)); b2 = np.cross(look, b1); ER = .27
+    look = unit(A(.70, .71, .10)); EP = face.out(hd(.62, .30, .235), look, 4); ER = .30; E = EP - look * .185; b1 = unit(np.cross(Z, look)); b2 = np.cross(look, b1)
     def disc(R, a, b, col, lift=(0, 0), n=24): c = unit(look + b1 * lift[0] + b2 * lift[1]); u1 = unit(np.cross(Z, c)); u2 = np.cross(c, u1); return shell(lambda u, v: E + unit(c + (u1 * math.cos(u * 2 * math.pi) * a + u2 * math.sin(u * 2 * math.pi) * b) * v) * R, n, 5, .03, col=col, on='head', closed=True)
-    sock = loft(H([(.36, .70, .28), (.62, .69, .235), (.92, .555, .20), (1.18, .43, .18)]), [(.05, .04), (.17, .12), (.17, .12), (.04, .04)], 14, 14, col='dark', on='head')
-    F.add(pair([sock, ball(E, ER, None, 'dark', 'head', 22)] + disc(ER + .012, .92, .92, 'acc') + disc(ER + .026, .17, .80, 'dark') + disc(ER + .04, .12, .12, 'glow', (.30, .20), 10)))
+    b3 = unit(b1 * .96 + b2 * .28); sock = [ball(EP - look * .035 - b1 * .10, (.17, .50, .245), np.array([look, b3, np.cross(look, b3)]).T, 'dark', 'head', 22)]
+    F.add(pair(sock + [ball(E, ER, None, 'dark', 'head', 20)] + disc(ER + .012, .92, .92, 'acc') + disc(ER + .026, .17, .84, 'dark') + disc(ER + .04, .12, .12, 'glow', (.30, .20), 10)))
     # the brow: one hard straight edge over the eye, low at the nose; and a cheek plate that comes up under it
-    F.add(pair([crisp(bar([(hd(x, y, z), w, .12, .10) for x, y, z, w in ((-.10, .78, .60, .16), (.35, .74, .53, .24), (.80, .60, .41, .24), (1.22, .42, .25, .12))], unit(A(.45, .85, -.22)), .5, col='main', on='head'), .03, 2)]))
+    F.add(pair(crisp(bar([(hd(x, y, z), w, .12, .10) for x, y, z, w in ((-.10, .80, .64, .16), (.35, .78, .59, .24), (.80, .67, .485, .24), (1.26, .45, .30, .12))], unit(A(.45, .85, -.22)), .5, col='main', on='head'), .03, 2)))
     # horns: cones of the same hide, ringed with old creases; the outer pair long and wide, the inner pair short
-    def spur(P, r, n=17): t = np.linspace(0, 1, n); return loft(spline(H(P), n), [max(.015, r * (1 - q ** 1.25) * (.90 if i % 4 == 3 else 1)) for i, q in enumerate(t)], 12, 40, cap=.3, col='main', on='head')
+    def spur(P, r, n=17): t = np.linspace(0, 1, n); return loft(spline(H(P), n), [max(.015, r * (1 - q ** 1.25) * (.90 if i % 4 == 3 else 1)) for i, q in enumerate(t)], 10, 26, cap=.3, col='main', on='head')
     F.add(pair([spur([(-.22, .60, .30), (-.34, .92, .72), (-.56, 1.22, 1.16), (-.92, 1.42, 1.66)], .33), spur([(-.30, .27, .42), (-.44, .36, .82), (-.72, .46, 1.26)], .23)]))
 
     # ---- hood. Behind: ribs from the spine to the rim, and a keel of plates down the middle. In front: a dark lining, a drum each side
