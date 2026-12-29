@@ -759,7 +759,7 @@ function padStep(now) {
 const setup = new Settings(store, {
   apply(k, v, all) {
     if (k === 'mute') { muted = v; if (v) sound.on = false; else if (navigator.userActivation?.hasBeenActive ?? true) sound.start(); } if (k === 'fx') { sound.setVol(v); sfx.setVol(v * 1.25); } if (k === 'music') { music.on = v > 0; music.setVol(v * 1.25); } if (k === 'song') music.pick = v;
-    if (k === 'shake' && view) view.shakeK = v; if (k === 'pic' && v !== 'auto') stage.setQuality(v === 'low' ? 'low' : 'desk'); if (k === 'keys') document.body.classList.toggle('nokeys', !v);
+    if (k === 'shake' && view) view.shakeK = v; if (k === 'pic' && v !== 'auto') { stage.setQuality(v === 'low' ? 'low' : 'desk'); stage.eyeLv = v === 'low' ? 3 : 0; } if (k === 'keys') document.body.classList.toggle('nokeys', !v);
   },
   open(on) { const live = mode === 'battle' || mode === 'clash' || mode === 'load'; setup.busy = live; setup.canQuit = mode === 'menu' && !$('#title') && !!run; if (on) { down.clear(); if (bt) bt.stick = null; } },
   how: () => { if (!$('.dialog')) acts.how(); }, quit: () => title(),
@@ -775,8 +775,18 @@ function tourTick(dt, o) {
   try { stage.frame({ bodies: [], t: tour.t, g: 9.81 }, { shutter: .004, dt, simDt: 0 }); } finally { stage.over = null; c.clearViewOffset(); c.near = 4; c.updateProjectionMatrix(); }
 }
 // ---------- loop ----------
-let last = performance.now(), fps = 60, qAt = last + 4000; function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); fps += (1 / Math.max(dt, .001) - fps) * .04; if (now - qAt > 4000 && !document.hidden && setup.v.pic === 'auto') { qAt = now; const L = ['low', 'phone', 'mid', 'desk'], i = L.indexOf(stage.qn); if (mode === 'battle') { if (fps < 34 && i > 0) { stage.setQuality(L[i - 1]); fps = 60; } } else if (fps < 42 && now > 12000 && stage.eyeLv < 3 && (mode === 'menu' || mode === 'clash')) { if (tick.slow) { stage.eyeLv++; fps = 60; } tick.slow = !tick.slow; } else tick.slow = false; }
+// ---------- keeping up ----------
+// Six settings from sharpest to quickest. A second of slow frames drops one; twenty good ones win one back, unless that one has already failed twice.
+// Where it settles is remembered, so the next visit starts there and not at the top.
+const RUNGS = [['desk', 0], ['desk', 1], ['mid', 2], ['phone', 2], ['low', 3], ['least', 3]], gait = { n: null, sum: 0, k: 0, good: 0, last: 0, rest: 0, fell: {} };
+function rung(n) { gait.n = n = Math.max(0, Math.min(RUNGS.length - 1, n)); const [q, e] = RUNGS[n]; if (stage.qn !== q) stage.setQuality(q); stage.eyeLv = e; gait.sum = gait.k = gait.good = 0; gait.rest = performance.now() + 1500; store.set('gait', n); }
+function paceStep(now) {
+  const d = now - gait.last; gait.last = now; if (setup.v.pic !== 'auto' || document.hidden || d > 700 || mode === 'load' || ringUp.busy || document.body.classList.contains('setup') || now < 5000) return; if (gait.n == null) return rung(store.get('gait') ?? (small ? 3 : 0)); if (now < gait.rest) return;
+  gait.sum += d; gait.k++; if (gait.sum < 1000 || gait.k < 8) return; const ms = gait.sum / gait.k; gait.sum = gait.k = 0;
+  if (ms > 22) { gait.good = 0; if (++gait.bad >= (ms > 40 ? 1 : 2) && gait.n < RUNGS.length - 1) { gait.fell[gait.n] = (gait.fell[gait.n] || 0) + 1; gait.bad = 0; rung(gait.n + (ms > 45 ? 2 : 1)); } } else { gait.bad = 0; if (ms < 17.5 && mode === 'battle' && ++gait.good > 20 && gait.n > (small ? 2 : 0) && (gait.fell[gait.n - 1] || 0) < 2) rung(gait.n - 1); }
+}
+gait.bad = 0; let last = performance.now(); function tick(now) {
+  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); paceStep(now); stage.hot = mode === 'battle' || mode === 'load';
   padStep(now);
   if (document.body.dataset.m !== mode) { document.body.dataset.m = mode; if (mode !== 'prep') film('setup', false); } gui.tint(run?.d.build.avatar || null); if (setup.shown && setup.busy) return; const pace = setup.v.speed;
   if ((mode === 'menu' || mode === 'prep') && !lg && board.queue.length && !(tick.n = (tick.n || 0) + 1 & 1)) board.work();

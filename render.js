@@ -249,21 +249,21 @@ export class Stage {
   }
   // The menus, the VS screen and the clashes are light to draw, so they get a picture of their own at the screen's full sharpness, whatever the arena can afford.
   eye() {
-    const L = [{ k: 1.5, top: 2, ms: 4, ao: 1 }, { k: 1, top: 2, ms: 4, ao: 1 }, { k: 1, top: 1.5, ms: 4, ao: 0 }, { k: 1, top: 1, ms: 2, ao: 0 }][this.eyeLv || 0], w = this.w, h = this.h, p = this.chunky ? Math.min(.9, 660 / Math.max(1, Math.min(w, h))) : Math.min(Math.min((devicePixelRatio || 1) * L.k, L.top), Math.sqrt(4.2e6 / (w * h))), W = Math.round(w * p), H = Math.round(h * p); let E = this.E; if (E && E.width === W && E.height === H && E.samples === L.ms && !!E.ao === !!L.ao) return E;
+    const L = [{ k: 1.5, top: 2, ms: 4, ao: 1 }, { k: 1, top: 2, ms: 4, ao: 1 }, { k: 1, top: 1.5, ms: 4, ao: 0 }, { k: 1, top: 1, ms: 2, ao: 0 }][Math.min(3, (this.eyeLv || 0) + (this.hot ? 1 : 0))], w = this.w, h = this.h, p = this.chunky ? Math.min(.9, 660 / Math.max(1, Math.min(w, h))) : Math.min(Math.min((devicePixelRatio || 1) * L.k, L.top), Math.sqrt(4.2e6 / (w * h))), W = Math.round(w * p), H = Math.round(h * p); let E = this.E; if (E && E.width === W && E.height === H && E.samples === L.ms && !!E.ao === !!L.ao) return E;
     E?.ao?.dispose(); E?.depthTexture?.dispose(); E?.dispose(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }; E = this.E = new THREE.WebGLRenderTarget(W, H, { ...o, samples: L.ms }); if (L.ao) { E.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); E.ao = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { ...o, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); } return E;
   }
   // soft shade where surfaces meet, worked out from the depth of the picture
   shade(E, cam, rad = 1.7) { if (!E.ao) return; const f = this.m.ao.uniforms; f.t.value = E.depthTexture; f.px.value.set(1 / E.width, 1 / E.height); f.pi.value.copy(cam.projectionMatrixInverse); f.rr.value.set(rad, cam.projectionMatrix.elements[5] * .5, E.width / E.height); this.pass(this.m.ao, E.ao, true); }
   setSky(t) { this.sky = t; if (this.pal) this.relight(); }
   relight() { this.scene.environment?.dispose(); this.scene.environment = studio(this.r, { ...this.mood, floor: this.pal.floor }, this.sky, this.full && innerWidth > 900 ? 512 : 256); }
-  setQuality(q) { this.q = { low: { k: 4, ms: 0, px: 1, dof: 0, sh: 1024 }, phone: { k: 5, ms: 2, px: 1.3, dof: 0, sh: 1024 }, mid: { k: 8, ms: 2, px: 1.35, dof: 0, sh: 2048 }, desk: { k: 10, ms: 4, px: 1.5, dof: 0, sh: 2048 }, high: { k: 16, ms: 4, px: 1.6, dof: 1, sh: 2048 }, ultra: { k: 40, ms: 8, px: 2, dof: 1, sh: 4096 } }[q]; this.key.shadow.mapSize.set(this.q.sh, this.q.sh); this.key.shadow.map?.dispose(); this.key.shadow.map = null; this.qn = q; this.w = 0; }
+  setQuality(q) { this.q = { least: { k: 3, ms: 0, px: .8, dof: 0, sh: 512 }, low: { k: 4, ms: 0, px: 1, dof: 0, sh: 1024 }, phone: { k: 4, ms: 2, px: 1.3, dof: 0, sh: 1024 }, mid: { k: 6, ms: 2, px: 1.35, dof: 0, sh: 2048 }, desk: { k: 8, ms: 4, px: 1.5, dof: 0, sh: 2048 }, high: { k: 16, ms: 4, px: 1.6, dof: 1, sh: 2048 }, ultra: { k: 40, ms: 8, px: 2, dof: 1, sh: 4096 } }[q]; this.key.shadow.mapSize.set(this.q.sh, this.q.sh); this.key.shadow.map?.dispose(); this.key.shadow.map = null; this.qn = q; this.w = 0; }
   resize(w, h) {
     const rough = this.chunky ? Math.min(.9, 660 / Math.max(1, Math.min(w, h))) : 0, p = rough || Math.min(devicePixelRatio || 1, this.q.px); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const c = this.full && !rough ? Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(5e6 / (w * h)))) : p, cw = Math.round(w * c), ch = Math.round(h * c), el = this.r.domElement; this.up = c / p; if (el.width !== cw || el.height !== ch || !this.m) { this.r.setPixelRatio(1); this.r.setSize(cw, ch, false); }
     const W = Math.round(w * p), H = Math.round(h * p); for (const t of this.rts || []) t.dispose(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-    const A = this.A = new THREE.WebGLRenderTarget(W, H, { ...o, samples: this.q.ms }); A.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
-    this.K = new THREE.WebGLRenderTarget(W, H, o); this.Acc = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false }); this.Mix = new THREE.WebGLRenderTarget(W, H, o); this.Dof = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false });
+    const A = this.A = new THREE.WebGLRenderTarget(W, H, { ...o, samples: p > 1.2 && this.q.ms > 2 ? 2 : this.q.ms }); A.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
+    this.K = new THREE.WebGLRenderTarget(W, H, o); this.KD = new THREE.WebGLRenderTarget(W, H, o); this.Acc = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false }); this.Mix = new THREE.WebGLRenderTarget(W, H, o); this.Dof = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: false });
     this.B = []; let bw = W, bh = H; for (let i = 0; i < 6; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); this.B.push(new THREE.WebGLRenderTarget(bw, bh, { ...o, depthBuffer: false })); }
-    this.rts = [A, this.K, this.Acc, this.Mix, this.Dof, ...this.B]; this.W = W; this.H = H; this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
+    this.rts = [A, this.K, this.KD, this.Acc, this.Mix, this.Dof, ...this.B]; this.W = W; this.H = H; this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
     if (!this.m) this.materials();
   }
   materials() {
@@ -320,10 +320,11 @@ export class Stage {
     const o = [0, 0, 0], P = (a, rho) => { const q = ar.polar(a, rho); return [Math.cos(a) * q, Math.sin(a) * q]; };
     const inGap = a => ar.gap && ar.gap.some(k => { let d = a - k[0]; d -= Math.floor(d / TAU) * TAU; return d < k[1]; });
     // floor
-    const nr = 150, na = 288, pos = [], nor = [], idx = []; for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const rho = R * Math.pow(i / nr, .85) * .99995 + 1e-6, a = j / na * TAU, [x, y] = P(a, rho); ar.floor(x, y, o); const l = Math.hypot(o[1], o[2], 1); pos.push(x * S, y * S, o[0] * S); nor.push(-o[1] / l, -o[2] / l, 1 / l); }
+    const nr = 112, na = 224, pos = [], nor = [], idx = []; for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const rho = R * Math.pow(i / nr, .85) * .99995 + 1e-6, a = j / na * TAU, [x, y] = P(a, rho); ar.floor(x, y, o); const l = Math.hypot(o[1], o[2], 1); pos.push(x * S, y * S, o[0] * S); nor.push(-o[1] / l, -o[2] / l, 1 / l); }
     for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + 1, c = a + na + 1, d = c + 1; idx.push(a, c, d, a, d, b); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); fg.setIndex(idx);
-    const fm = new THREE.MeshPhysicalMaterial({ color: pal.floor, roughness: .56, specularIntensity: .7, envMapIntensity: .8 }); fm.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, { uLine: T(new THREE.Color(pal.line)), uR: T(ar.rail ? ar.rail.R * S : R * S * .7) }); u.uHalf.value = this.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; floorShader(sh); }; fm.customProgramCacheKey = () => 'floor';
+    const noInk = this.noInk ||= new THREE.DataTexture(new Uint8Array(4), 1, 1); noInk.needsUpdate = true; const ink = this.ink = T(noInk), inkS = this.inkS = T(0);
+    const fm = new THREE.MeshPhysicalMaterial({ color: pal.floor, roughness: .56, specularIntensity: .7, envMapIntensity: .8 }); fm.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, { uGrain: T(this.grain()), uInk: ink, uInkS: inkS, uLine: T(new THREE.Color(pal.line)), uR: T(ar.rail ? ar.rail.R * S : R * S * .7) }); u.uHalf.value = this.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; floorShader(sh); }; fm.customProgramCacheKey = () => 'floor';
     const floor = new THREE.Mesh(fg, fm); floor.receiveShadow = true; g.add(floor); this.floorMesh = floor; this.occ.push(floor);
     this.trail.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; u.uHalf.value = this.trail.half;
     // generic strip builder along the outline
@@ -502,7 +503,9 @@ export class Stage {
     const cz = this.cz?.on && sim.cfg ? this.cz : null; this.cz?.apply(!!cz); this.lastDt = o.simDt || (sim.done && sim.t >= sim.len - 1e-6 ? o.dt : 0); if (cz) cz.frame(sim, o);
     this.pose(sim, o.shutter * .5); this.trail.flush();
     // three.js only lets objects the camera can see cast shadows, so refresh the map with every layer on, into a throwaway target
-    cam.layers.set(0); cam.layers.enable(1); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); r.render(this.scene, cam); r.shadowMap.needsUpdate = false;
+    cam.layers.set(0); cam.layers.enable(1); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+    // the shadows are all that is wanted from this one. Once they are down the camera is blinded, so the picture itself is never drawn
+    if (!this.shSkip) { const go = r.shadowMap.render; this.shSkip = 1; r.shadowMap.render = (...a) => { go.apply(r.shadowMap, a); if (this.shOnly) cam.layers.mask = 0; }; } this.shOnly = true; r.render(this.scene, cam); this.shOnly = false; r.shadowMap.needsUpdate = false;
     // 1. everything that isn't a top
     cam.layers.set(0); r.setRenderTarget(this.A); r.setClearColor(this.bg || '#0a0b0d', 1); r.clear(); if (cz) { cam.updateMatrixWorld(); cz.world(cam); } r.render(this.scene, cam);
     // 2. tops, K times inside the shutter, each with its own sub-pixel jitter: motion blur and antialiasing in one go
@@ -510,19 +513,36 @@ export class Stage {
     cam.layers.set(1);
     // only the tops move inside the shutter, so nothing else is walked or updated for each of these passes
     const hid = [this.arena, this.deck, this.sparks.mesh].filter(x => x?.visible); for (const x of hid) x.visible = false; this.scene.matrixWorldAutoUpdate = false;
+    // everything below happens in the one part of the picture that has tops in it
+    const box = this.reach(sim, cam); for (const t of [this.K, this.Acc]) { t.scissorTest = true; t.scissor.copy(box); } const gl = r.getContext(), G = t => r.properties.get(t).__webglFramebuffer;
     // a top that has gone thin is left out of most of these passes, so it blurs into the floor behind it
-    for (let k = 0; k < K; k++) {
+    const any = this.tops.some(t => t.main.visible || t.spare.visible) || sim.bodies.some(b => b.active);
+    for (let k = 0; any && k < K; k++) {
       const thin = this.thin ? this.tops.filter((t, i) => this.thin & (1 << i) && k % 3 && (t.main.visible || t.spare.visible)).map(t => [t, t.main.visible, t.spare.visible]) : null;
       this.pose(sim, o.shutter * (k + j0) / K); for (const t of this.tops) { if (t.main.visible) t.main.updateMatrixWorld(true); if (t.spare.visible) t.spare.updateMatrixWorld(true); } const jx = ((k + .5) / K - .5), jy = ((k * .618034 + j0) % 1 - .5); cam.setViewOffset(this.W, this.H, jx, jy, this.W, this.H);
-      r.setRenderTarget(this.K); r.setClearColor(0, 0); r.clear(); cam.layers.enableAll(); r.render(this.occScene, cam); cam.layers.set(1); if (thin) for (const [t] of thin) t.main.visible = t.spare.visible = false; r.render(this.scene, cam); if (thin) for (const [t, a, b] of thin) { t.main.visible = a; t.spare.visible = b; } this.pass(m.add, this.Acc);
+      // what the ring hides is drawn twice and copied for the rest: it is the same every time but for a sliver of a pixel
+      if (k % 5 === 0 || !this.occScene.children.length) { r.setRenderTarget(this.KD); r.setClearColor(0, 0); this.KD.scissorTest = true; this.KD.scissor.copy(box); r.clear(); cam.layers.enableAll(); r.render(this.occScene, cam); }
+      r.setRenderTarget(this.K); r.setClearColor(0, 0); r.clear(true, false, false); /* by hand: three remembers the last thing it bound for reading, and is wrong about it after every change of target */ gl.bindFramebuffer(gl.READ_FRAMEBUFFER, G(this.KD)); gl.blitFramebuffer(box.x, box.y, box.x + box.z, box.y + box.w, box.x, box.y, box.x + box.z, box.y + box.w, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, G(this.K)); cam.layers.set(1); if (thin) for (const [t] of thin) t.main.visible = t.spare.visible = false; r.render(this.scene, cam); if (thin) for (const [t, a, b] of thin) { t.main.visible = a; t.spare.visible = b; } this.pass(m.add, this.Acc);
     }
-    cam.clearViewOffset(); for (const x of hid) x.visible = true; this.scene.matrixWorldAutoUpdate = true;
+    this.K.scissorTest = this.Acc.scissorTest = false; cam.clearViewOffset(); for (const x of hid) x.visible = true; this.scene.matrixWorldAutoUpdate = true;
     // 3. composite, near glass, sparks
     m.mix.uniforms.t.value = this.A.texture; m.mix.uniforms.t2.value = this.Acc.texture; let src = this.Mix; this.pass(m.mix, this.Mix, true);
     if (q.dof) { const f = m.dof.uniforms; f.t.value = this.Mix.texture; f.t2.value = this.A.depthTexture; f.t3.value = this.Acc.texture; f.px.value.set(this.H / 900 / this.W, this.H / 900 / this.H); f.foc.value = this.focus || 50; f.ap.value = this.aperture ?? 1.5; f.nf.value.set(cam.near, cam.far); f.k.value = Math.random() * 6; this.pass(m.dof, this.Dof, true); src = this.Dof; }
     r.setRenderTarget(src); cam.layers.set(2); const keep = this.scene.background; r.render(this.scene, cam); cam.layers.set(3); r.render(this.scene, cam); this.scene.background = keep;
     if (cz) { cz.over(cam, src); src = cz.warp(src); }
     if (this.over) { const q = this.over(src); if (q === null) return; src = q || src; } this.finish(src);
+  }
+  // the scratches, dust and speckle of the floor never change, so they are painted once and looked up, not worked out for every dot of every frame
+  grain() {
+    if (this.grain_) return this.grain_.texture; const N = 2048, t = this.grain_ = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); t.texture.anisotropy = 8;
+    const q = fsm({}, `varying vec2 vUv; float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+      void main(){ vec3 vW=vec3((vUv-.5)*52.,0.); float w=1.; { float arc=0.; for(int k=0;k<5;k++){ float fk=float(k); vec2 c=vec2(h21(vec2(fk,1.7))-.5,h21(vec2(fk,4.1))-.5)*14.; float rr2=length(vW.xy-c), id=floor(rr2*2.2), a2=atan(vW.y-c.y,vW.x-c.x)*.1592+.5, st2=h21(vec2(id,fk)), on=step(.62,h21(vec2(id,fk+9.)))*smoothstep(0.,.05,fract(a2+st2))*smoothstep(.22+.3*st2,.10,fract(a2+st2)); arc=max(arc,on*(1.-smoothstep(.008,.008+fwidth(rr2)*1.1,abs(fract(rr2*2.2)-.5)/2.2))); } w*=1.-.16*arc; float dirt=smoothstep(9.,17.5,length(vW.xy))*vn(vW.xy*.9+3.); w*=1.-.13*dirt; } gl_FragColor=vec4(.93+.07*vn(vW.xy*1.7)+.05*vn(vW.xy*30.)-.05,w,.5+(.10*(vn(vW.xy*3.)-.5)+.12*(vn(vW.xy*34.)-.5))/.3,1.); }`), was = this.r.getRenderTarget(); this.pass(q, t); this.r.setRenderTarget(was); q.dispose(); return t.texture;
+  }
+  // the box on the screen that holds every top, wherever it gets to while the shutter is open
+  reach(sim, cam) {
+    const v = this.rv ||= new THREE.Vector3(), out = this.rb ||= new THREE.Vector4(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; cam.updateMatrixWorld(); const f = cam.projectionMatrix.elements[5] * .5 * this.H;
+    for (const b of sim.bodies) { if (!b.active) continue; const s = b.s, d = b.def, R = (Math.hypot(d.Rm, Math.max(d.zhi - d.zc, d.zc - d.zlo)) * 1.25 + .004) * S; v.set(s[0] * S, s[1] * S, s[2] * S).applyMatrix4(cam.matrixWorldInverse); const near = -v.z - R; if (near < cam.near * 2) { x0 = y0 = 0; x1 = this.W; y1 = this.H; break; } v.applyMatrix4(cam.projectionMatrix); const px = (v.x * .5 + .5) * this.W, py = (v.y * .5 + .5) * this.H, q = R * f / near + 6; x0 = Math.min(x0, px - q); x1 = Math.max(x1, px + q); y0 = Math.min(y0, py - q); y1 = Math.max(y1, py + q); }
+    x0 = Math.floor(Math.max(0, Math.min(this.W - 1, x0))); y0 = Math.floor(Math.max(0, Math.min(this.H - 1, y0))); x1 = Math.ceil(Math.max(x0 + 1, Math.min(this.W, x1))); y1 = Math.ceil(Math.max(y0 + 1, Math.min(this.H, y1))); return x1 > x0 && y1 > y0 && x1 < 1e8 ? out.set(x0, y0, x1 - x0, y1 - y0) : out.set(0, 0, 1, 1);
   }
   finish(src) {                                               // bloom, tone map, to screen
     const { m } = this; let p = src, d = m.down.uniforms; for (let i = 0; i < 6; i++) { d.t.value = p.texture; d.px.value.set(1 / p.width, 1 / p.height); d.k.value = i ? 0 : 1.1; this.pass(m.down, this.B[i], true); p = this.B[i]; }
@@ -536,7 +556,7 @@ const clamp01 = v => Math.max(0, Math.min(1, v)), Q = new THREE.Quaternion(), Q2
 function floorShader(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vW; uniform int uN; uniform vec4 uP[${MAXT}]; uniform vec3 uAx[${MAXT}]; uniform vec3 uC[${MAXT}]; uniform sampler2D uTrail; uniform float uHalf,uWear,uShowPath,uR,uCz,uCt,uCh,uCp,uCe; uniform vec3 uCb; uniform int uCw; uniform vec4 uWv[6]; uniform vec3 uWc[6]; uniform vec3 uLine;
+    varying vec3 vW; uniform int uN; uniform vec4 uP[${MAXT}]; uniform vec3 uAx[${MAXT}]; uniform vec3 uC[${MAXT}]; uniform sampler2D uTrail; uniform float uHalf,uWear,uShowPath,uR,uCz,uCt,uCh,uCp,uCe; uniform vec3 uCb; uniform int uCw; uniform vec4 uWv[6]; uniform vec3 uWc[6]; uniform vec3 uLine; uniform sampler2D uGrain,uInk; uniform float uInkS;
     float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
     float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
@@ -544,9 +564,9 @@ function floorShader(sh) {
       float ln=0.; for(int i=1;i<5;i++){ float d=abs(rr-float(i)*2.5); ln=max(ln,1.-smoothstep(.02,.02+fwidth(rr)*1.2,d)); }
       float cr=min(abs(vW.x),abs(vW.y)); ln=max(ln,(1.-smoothstep(.015,.015+fwidth(cr)*1.2,cr))*step(rr,10.));
       diffuseColor.rgb=mix(diffuseColor.rgb,uLine,ln*.32); float disc=1.-smoothstep(1.45,1.45+fwidth(rr)*1.5,rr); diffuseColor.rgb=mix(diffuseColor.rgb,uLine,disc*.55*(1.-ln));
-      diffuseColor.rgb*=.93+.07*vn(vW.xy*1.7)+.05*vn(vW.xy*30.); { float arc=0.; for(int k=0;k<5;k++){ float fk=float(k); vec2 c=vec2(h21(vec2(fk,1.7))-.5,h21(vec2(fk,4.1))-.5)*14.; float rr2=length(vW.xy-c), id=floor(rr2*2.2), a2=atan(vW.y-c.y,vW.x-c.x)*.1592+.5, st2=h21(vec2(id,fk)), on=step(.62,h21(vec2(id,fk+9.)))*smoothstep(0.,.05,fract(a2+st2))*smoothstep(.22+.3*st2,.10,fract(a2+st2)); arc=max(arc,on*(1.-smoothstep(.008,.008+fwidth(rr2)*1.1,abs(fract(rr2*2.2)-.5)/2.2))); } diffuseColor.rgb*=1.-.16*arc*uWear; float dirt=smoothstep(9.,17.5,length(vW.xy))*vn(vW.xy*.9+3.); diffuseColor.rgb*=1.-.13*dirt*uWear; } diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.62,clamp(tr.a,0.,1.)*uWear*.8); diffuseColor.rgb=mix(diffuseColor.rgb,tr.rgb/max(max(tr.r,max(tr.g,tr.b)),.001),clamp(max(tr.r,max(tr.g,tr.b)),0.,1.)*uShowPath*.6); if(uCz>0.) diffuseColor.rgb*=uCw==1?.13:.07;`)
+      vec4 gr=texture2D(uGrain,vW.xy/52.+.5); diffuseColor.rgb*=(gr.r+.05)*mix(1.,gr.g,uWear); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.62,clamp(tr.a,0.,1.)*uWear*.8); diffuseColor.rgb=mix(diffuseColor.rgb,tr.rgb/max(max(tr.r,max(tr.g,tr.b)),.001),clamp(max(tr.r,max(tr.g,tr.b)),0.,1.)*uShowPath*.6); if(uCz>0.) diffuseColor.rgb*=uCw==1?.13:.07;`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+.10*(vn(vW.xy*3.)-.5)+.12*(vn(vW.xy*34.)-.5)-clamp(tr.a,0.,1.)*.22*uWear,.1,1.); if(uCz>0.) roughnessFactor=uCw==1?.10+.25*vn(vW.xy*2.+uCt):.22;`)
+      roughnessFactor=clamp(roughnessFactor+(gr.b-.5)*.3-clamp(tr.a,0.,1.)*.22*uWear,.1,1.); if(uCz>0.) roughnessFactor=uCw==1?.10+.25*vn(vW.xy*2.+uCt):.22;`)
     .replace('#include <opaque_fragment>', `
       // analytic occlusion and blurred reflection of each spinning disc: a top at speed is a surface of revolution, so both have closed forms
       vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Vw=normalize(cameraPosition-vW), Rw=reflect(-Vw,Nw); float fr=.04+.96*pow(1.-max(dot(Nw,Vw),0.),5.);
@@ -566,6 +586,8 @@ function floorShader(sh) {
         if(uCw==0||uCw==3){ float c1=vn(vW.xy*.55+3.), c2=vn(vW.xy*1.3), cr=1.-smoothstep(.0,.075,abs(c1*.65+c2*.35-.5)); e+=vec3(1.,.25,.03)*cr*(uCw==3?.75+uCe:uCh)*(.9+.5*sin(uCt*4.+rr))*1.7*smoothstep(1.5,9.,rr); }
         if(uCw==2){ float sw=vn(vec2(an*2.5+log(rr+.6)*3.2-uCt*.9,log(rr+.6)*4.)); e+=mix(vec3(.25,.06,.9),vec3(1.,.42,.1),smoothstep(9.,1.,rr))*pow(sw,3.)*.7; }
         e+=tr.rgb*uShowPath*2.2; outgoingLight+=e; }
+      // the emblem is paint on top of all of it, in the same stroke as the floor
+      if(uInkS>0.){ vec4 ik=texture2D(uInk,vW.xy*uInkS+.5); outgoingLight=mix(outgoingLight,ik.rgb,ik.a*.85); }
       #include <opaque_fragment>`);
 }
 

@@ -42,8 +42,8 @@ const flat = (map, o = {}) => new THREE.MeshBasicMaterial({ map, transparent: tr
 // disposeTree frees materials, so textures are cached and meshes rebuilt per stadium
 export function decorate(stage, ar, key) {
   const T = THEMES[key], g = stage.arena, f = stage.floorMesh; if (!T || !g || !f) return; const X = textures(key), R = ar.R * 100;
-  const geo = f.geometry.clone(), P = geo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = .5 + P.getX(i) / (2.1 * R); uv[i * 2 + 1] = .5 + P.getY(i) / (2.1 * R); } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const d = new THREE.Mesh(geo, flat(X.floor, { opacity: .85 })); d.position.z = .012; d.renderOrder = 1; g.add(d);
+  // the floor draws its own emblem (floorShader), so the paint costs one look-up and not a second floor
+  stage.ink.value = X.floor; stage.inkS.value = 1 / (2.1 * R);
   // the exits: the wide mouth is the Xtreme zone, the others are Over
   const decals = []; if (ar.gap) ar.gap.forEach(([a0, w], i) => {
     const xt = i === 0, col = xt ? '#ff1f2e' : '#ffb400', r0 = R + .7, r1 = R + ar.tray * 100 - .4, mid = a0 + w / 2, pad = .02; const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40, 1, a0 + pad, w - pad * 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .85 })); m.position.z = -4.42; g.add(m); decals.push(m.material);
