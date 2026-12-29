@@ -136,7 +136,8 @@ const e1 = new THREE.Euler(), a4 = new V3(), a5 = new V3(), q2 = new THREE.Quate
 // are thrown out behind and swing a little past, and the head settles last. [how quick, against the pose's own pace; how damped: 1 stops dead, less swings past]
 //             lean        twist       chest x     chest z      right hand x y z                       left hand x y z                        head
 const SPRING = [[1.12, .74], [1.18, .72], [1.05, .86], [1.0, .74], [.90, .80], [.80, .74], [.84, .72], [.84, .80], [.76, .74], [.79, .72], [.70, .62]];
-function spring(o, i, to, w, z, dt) { const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let x = o.p[i], v = o.v[i]; for (let j = 0; j < n; j++) { v = (v + h * w * w * (to - x)) / (1 + 2 * z * w * h + h * h * w * w); x += h * v; } o.p[i] = x; o.v[i] = v; }
+// A spring remembers, so one bad number would stay in it for good and take the whole fighter with it: it starts again from rest instead.
+function spring(o, i, to, w, z, dt) { if (!Number.isFinite(to)) to = 0; if (!Number.isFinite(o.p[i] + o.v[i])) { o.p[i] = to; o.v[i] = 0; } const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let x = o.p[i], v = o.v[i]; for (let j = 0; j < n; j++) { v = (v + h * w * w * (to - x)) / (1 + 2 * z * w * h + h * h * w * w); x += h * v; } o.p[i] = x; o.v[i] = v; }
 // where a tail or a snake's body goes, from the waist out: control points in body space. t the clock, p the pose, h how hard it is lashing (0 to 1)
 const SPINE = {
   // down off the hips, twice round the top it rides, tail tip up at the back
@@ -345,7 +346,7 @@ export class Avatar {
     this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
     for (let i = 0; i < 11; i++) { const [w, z] = SPRING[i]; spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? .9 : z, dt); }
     // at ease nobody stands still: the weight rolls from side to side, the shoulders follow it and the hands follow the shoulders, each a little later. A move takes over from it
-    const V = this.vel, ease = this.ease = (this.ease ?? 1) + ((!f || !this.an && !['sp', 'ko', 'hurt'].includes(f.st) ? 1 : .15) - (this.ease ?? 1)) * (1 - Math.exp(-dt * 7)), roll = Math.sin(t * 1.25) * ease, roll2 = Math.sin(t * 1.25 - .7) * ease, gv = f ? (f.v || 0) * f.dir + (f.st === 'move' ? f.mv * f.dir * .22 : 0) : 0;
+    const V = this.vel, ease = this.ease = (this.ease ?? 1) + ((!f || !this.an && !['sp', 'ko', 'hurt'].includes(f.st) ? 1 : .15) - (this.ease ?? 1)) * (1 - Math.exp(-dt * 7)), roll = Math.sin(t * 1.25) * ease, roll2 = Math.sin(t * 1.25 - .7) * ease, gv = f ? (f.v || 0) * f.dir + (f.st === 'move' ? (f.mv || 0) * f.dir * .22 : 0) : 0;
     spring(this.sway, 0, soft(gv * .32, .24), 8, .5, dt); spring(this.sway, 1, soft(V[1] * .035, .16), 11, .5, dt); spring(this.sway, 2, soft((V[7] - V[4]) * .006, .14), 13, .55, dt); this.k.eye.value.copy(eye); this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
     // the whole body goes with the move: a turn, a leap, a dip of the horns, a lash of the tail
     const mx = this.an?.x, mu = this.an?.u || 0, up = Math.sin(mu * Math.PI); this.hop = (this.hop || 0) + ((mx?.hop || 0) * up - (this.hop || 0)) * (1 - Math.exp(-dt * 30)); this.lash = (this.lash || 0) + ((mx?.lash ? up : 0) - (this.lash || 0)) * (1 - Math.exp(-dt * 18)); const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0; this.body.rotation.z = spin; this.body.rotation.y = (mx?.dip || 0) * up; this.body.position.z = this.hop;
