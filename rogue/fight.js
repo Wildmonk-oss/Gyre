@@ -4,6 +4,8 @@ import { moveTable } from './moves.js';
 import { KITS, RULES } from './kits.js';
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
+// how much of a blow comes off the spin in the live fight
+export const TOLL = .7;
 export const FPS = 60, HALF = 15, GAP = 6, ROOM = 7.4;   // ROOM: how close two fighters stand in the live fight
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -18,15 +20,15 @@ export const HABITS = {
 };
 export const NONE = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0, u: 0, hh: 0, gp: 0 };
 class F {
-  constructor(o, i) { Object.assign(this, { o, i, x: i ? 6.5 : -6.5, dir: i ? -1 : 1, v: 0, st: 'idle', f: 0, hp: o.hp ?? o.max, meter: o.meter ?? 0, guard: 100, combo: 0, comboT: 0, slow: 0, burn: 0, poison: 0, buf: null, bufT: 0, inv: 0, took: 0, dealt: 0, hits: 0, struck: 0, broke: false, parryT: 0, gOn: 99, lights: 0, sway: 0, walled2: 0, held: 0, rep: 0 }); const T = this.T = new Set(o.tech), C = this.C = new Set(o.charm), G = this.G = new Set(o.gm); this.M = moveTable(o.moves, o.avatar); this.sig = 0; this.qk = 1; this.brace = 0; this.fresh = 99; this.rules = [SIG[o.avatar], TWIST[o.twist]].filter(Boolean); this.spk = o.moves?.special?.slice(3) || o.avatar; this.cd = 0; this.sp = SP[this.spk] || SP.cinderhorn; this.parry = C.has('mirror') ? 16 : 8; if (C.has('fuse')) this.meter = Math.max(this.meter, 50); }
+  constructor(o, i) { Object.assign(this, { o, i, x: i ? 6.5 : -6.5, dir: i ? -1 : 1, v: 0, st: 'idle', mv: 0, f: 0, hp: o.hp ?? o.max, meter: o.meter ?? 0, guard: 100, combo: 0, comboT: 0, slow: 0, burn: 0, poison: 0, buf: null, bufT: 0, inv: 0, took: 0, dealt: 0, hits: 0, struck: 0, broke: false, parryT: 0, gOn: 99, lights: 0, sway: 0, walled2: 0, held: 0, rep: 0 }); const T = this.T = new Set(o.tech), C = this.C = new Set(o.charm), G = this.G = new Set(o.gm); this.M = moveTable(o.moves, o.avatar); this.sig = 0; this.qk = 1; this.brace = 0; this.fresh = 99; this.rules = [SIG[o.avatar], TWIST[o.twist]].filter(Boolean); this.spk = o.moves?.special?.slice(3) || o.avatar; this.cd = 0; this.sp = SP[this.spk] || SP.cinderhorn; this.parry = C.has('mirror') ? 16 : 8; if (C.has('fuse')) this.meter = Math.max(this.meter, 50); }
   get busy() { return !['idle', 'move', 'guard'].includes(this.st); }
 }
 export class Fight {
-  constructor(a, b, o = {}) { this.p = [new F(a, 0), new F(b, 1)]; this.t = 0; this.len = Math.round((o.secs || 10) * FPS); this.ev = []; this.shots = []; this.stop = 0; this.over = null; this.first = null; this.rule = RULES[o.rule] || {}; this.human = o.human ?? -1; this.lvl = o.lvl ?? .5; this.rnd = o.rnd || Math.random; this.ease = o.ease || 1; this.q = null; this.live = !!o.live; if (this.live) { this.len = Infinity; for (const q of this.p) for (const k of Object.keys(q.M)) if (k[0] === 'l' || k === 'h') { const M = q.M[k]; q.M[k] = { ...M, s: Math.max(3, Math.round(M.s * (k === 'h' ? .68 : .8))), a: M.a + 1, r: Math.max(5, Math.round(M.r * .68)), step: 0 }; } } for (const q of this.p) { if (this.rule.meter) q.meter = this.rule.meter; if (this.rule.spd) q.o.spd *= this.rule.spd; } }
+  constructor(a, b, o = {}) { this.p = [new F(a, 0), new F(b, 1)]; this.t = 0; this.len = Math.round((o.secs || 10) * FPS); this.ev = []; this.shots = []; this.stop = 0; this.over = null; this.first = null; this.rule = RULES[o.rule] || {}; this.human = o.human ?? -1; this.lvl = o.lvl ?? .5; this.rnd = o.rnd || Math.random; this.ease = o.ease || 1; this.q = null; this.live = !!o.live; this.p.forEach((q, i) => q.slots = o.slots?.[i] || 3); if (this.live) { this.len = Infinity; for (const q of this.p) for (const k of Object.keys(q.M)) if (k[0] === 'l' || k === 'h') { const M = q.M[k]; q.M[k] = { ...M, s: Math.max(3, Math.round(M.s * (k === 'h' ? .68 : .8))), a: M.a + 1, r: Math.max(5, Math.round(M.r * .68)), step: 0 }; } } for (const q of this.p) { if (this.rule.meter) q.meter = this.rule.meter; if (this.rule.spd) q.o.spd *= this.rule.spd; } }
   // every signature and style gets a say, in turn
   sig(k, q, ...a) { for (const R of q.rules) if (R[k]) R[k](this, q, ...a); }
   arm(q, n) { return q.rules.some(R => R.arm?.(q, n)); }
-  heal(q, n) { q.hp = Math.min(q.o.max, q.hp + n); q.took = Math.max(0, q.took - n); }
+  heal(q, n) { if (this.live) n *= TOLL; q.hp = Math.min(q.o.max, q.hp + n); q.took = Math.max(0, q.took - n); }
   emit(k, d) { this.ev.push({ k, ...d }); }
   get left() { return Math.max(0, (this.len - this.t) / FPS); }
   // Live: the fighters ride the tops. D: how far apart the two tops are. While the tops run free they stand in the middle of theirs; once time stops they have the width of it to fight on.
@@ -35,6 +37,7 @@ export class Fight {
   // While time is stopped they are off their tops and go where they like. P: where each one is, on the flat. The rules still see one line, the one between the two of them, and what they do along it is turned back into steps on the floor.
   // I.ix, I.iy: which way a fighter wants to go
   roam(A, B) {
+    if (this.marked !== this.P) this.mark();
     const P = this.P, p = this.p, dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], d = Math.max(.01, Math.hypot(dx, dy)), u = [dx / d, dy / d], s = this.flip ? -1 : 1, x0 = [-s * d / 2, s * d / 2], want = [A, B].map(I => { const l = Math.hypot(I.ix || 0, I.iy || 0); return l > .2 ? [I.ix / Math.max(1, l), I.iy / Math.max(1, l)] : null; }); this.D = d;
     p.forEach((q, i) => { const I = i ? B : A, w = want[i], g = i ? -1 : 1; q.x = x0[i]; q.dir = i ? -s : s; I.mv = w ? ((w[0] * u[0] + w[1] * u[1]) * g > -.3 ? q.dir : -q.dir) : 0; q.was = q.st; }); this.step(A, B);
     p.forEach((q, i) => {
@@ -49,6 +52,8 @@ export class Fight {
     });
     // a dash goes straight through; otherwise nobody stands in anybody
     if (p[0].st !== 'dash' && p[1].st !== 'dash') { const ex = P[1][0] - P[0][0], ey = P[1][1] - P[0][1], e = Math.hypot(ex, ey) || .01, k = (ROOM - e) / 2 * .5; if (k > 0) { P[0][0] -= ex / e * k; P[0][1] -= ey / e * k; P[1][0] += ex / e * k; P[1][1] += ey / e * k; } }
+    // nobody is juggled for ever: after a second and a bit the one a person plays slips free
+    if (this.stop <= 0 && this.human >= 0) { const q = p[this.human]; q.pin = ['hurt', 'stun', 'crush', 'blocked'].includes(q.st) ? (q.pin || 0) + 1 : Math.max(0, (q.pin || 0) - 3); if (q.pin > 80) { q.pin = 0; q.v = 0; q.inv = 32; q.combo = 0; this.go(q, 'idle'); this.emit('slip', { i: q.i, x: q.x }); } }
     p.forEach((q, i) => { if (this.wall?.(P[i]) && q.st === 'hurt' && Math.abs(q.v) > .12 && !(q.edgeT > this.t)) { q.edgeT = this.t + 50; q.v *= -.55; this.stop = 9; this.emit('edge', { i, x: q.x }); this.hurt(p[1 - i], q, 4); this.push(i, .2, 4 / q.o.max, 1, 'edge'); } });
   }
   // thrown into a wall, or landed on by a top: it hurts, and leaves them open
@@ -92,7 +97,7 @@ export class Fight {
       case 'tw': if (q.f > 38 && q.f < 72) { if (Math.abs(o.x - q.x) > 6.4) q.x += q.dir * .85; if (!q.done && Math.abs(o.x - q.x) < 7) { q.done = true; this.hit(q, o, { dmg: 15, hs: 34, bs: 20, kb: 1, gd: 45, m: 6, big: 2 }, 'tw'); } } if (q.st === 'tw' && q.f >= 88) this.go(q, 'idle'); return;
       case 'dash': { if (this.live && q.f >= 6 && q.buf && 'lhsu'.includes(q.buf)) { this.go(q, 'idle'); q.rush = 1; break; } if (this.live && q.f >= 12 && q.buf === 'd') { this.go(q, 'idle'); break; } const L = 13, k = (q.T.has('quickstep') ? 1.35 : 1) * (q.o.trait === 'slick' ? 1.3 : 1); if (q.f <= L) q.x += q.dd * .62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L); q.inv = q.f > 1 && q.f < 11 ? 2 : 0; if (q.f >= (this.live ? 14 : q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle'); return; }
       case 'hurt': case 'blocked': case 'stun': case 'crush': q.x += q.v; q.v *= .86; if (q.f >= q.lock) { q.st === 'crush' && (q.guard = 60); this.go(q, 'idle'); } return;
-      case 'ko': if (this.live) { if (q.f >= 105 && !q.out) { q.hp = q.o.max * .45; q.took = q.o.max * .55; q.guard = 100; q.inv = 50; q.combo = 0; this.go(q, 'idle'); this.emit('up', { i: q.i }); } return; } q.x += q.v; q.v *= .93; return;
+      case 'ko': if (this.live) { if (q.f >= 105 && !q.out) {  q.guard = 100; q.inv = 50; q.combo = 0; this.go(q, 'idle'); this.emit('up', { i: q.i }); } return; } q.x += q.v; q.v *= .93; return;
     }
     if (q.buf === 's' && q.meter >= 100) return this.special(q); if (q.buf === 's') q.buf = null;
     if (q.buf === 'u') { q.buf = null; if (q.M.sk && q.cd <= 0) return this.skill(q); }
@@ -110,7 +115,7 @@ export class Fight {
     if (id === 'grab' && on && !q.done && d < S.reach) { q.done = true; H({ unblock: 1, hs: 40, kb: .7, big: 2 }); }
     if (id === 'rush' && on) { q.inv = 2; if (d > S.reach - 1) q.x += q.dir * .55; if (!q.done && d <= S.reach) { q.done = true; H(); } }
     if (id === 'blink') { if (f < S.s) q.inv = 2; if (f === S.s - 4) { q.x = clamp(o.x + q.dir * 6.4, -HALF, HALF); q.dir = o.x >= q.x ? 1 : -1; this.emit('dash', { i: q.i }); } if (on && !q.done && Math.abs(o.x - q.x) <= S.reach) { q.done = true; H(); } }
-    if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + 14); this.emit('mend', { i: q.i }); }
+    if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + (this.live ? 9 : 14)); this.emit('mend', { i: q.i }); }
     if (f >= S.s + S.a + S.r) this.go(q, 'idle');
   }
   special(q) { q.meter = 0; q.buf = null; this.go(q, 'sp'); q.n = 0; q.qk = 1; const o = this.p[1 - q.i]; o.brace = 0; this.stop = 14; this.emit('special', { i: q.i }); if (this.live) { q.qk = 1.15; o.brace = .3; } else if (q.i === this.human) this.ask('special', KITS[q.spk].qte); else this.ask('brace', { kind: 'time', key: 'g', beats: [46], win: 5, say: 'Brace' }); }
@@ -175,7 +180,15 @@ export class Fight {
     if (!armor) { this.go(o, 'hurt'); o.lock = M.hs + (ctr && o.o.style === 'brute' ? 18 : 0); o.v = q.dir * M.kb * (t === 'bounce' ? 1.5 : 1) * (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) * (o.o.avatar === 'cinderhorn' ? .7 : 1); if ((hv && t === 'pull') || M.pull) o.v = -q.dir * .2; if (hv && this.rule.heavy) o.v *= 1.4; } if (hv && q.i === this.human && !this.chained && (was === 'stun' || was === 'crush')) { if (this.live) this.push(o.i, .45, 0, 2, 'chain'); else { this.chained = true; this.ask('chain', { kind: 'seq', n: 4, len: 105, say: 'Punish' }); } } return true;
   }
   mk(q) { return q.T.has('channel') ? 1.4 : 1; }
-  hurt(q, o, d) { if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
+  // ---- one bar, in the live fight: the spin of the top is the health of its fighter ----
+  // hp is the spin, and the game keeps it so. One freeze can knock one slot's worth out of it and no more: after that blows only fill the arrow. Start one with a slot or less and it can be your last.
+  // floor: what the rival cannot get below this time. shut: they have got there. What you spend on your own swings comes on top, so the floor goes down with it.
+  mark() { this.marked = this.P; for (const q of this.p) { q.floor = Math.max(0, q.hp - q.o.max / q.slots); q.shut = false; } }
+  spare(o, d) {
+    if (!this.P) return Math.max(0, Math.min(d, o.hp - .04 * o.o.max)); if (this.marked !== this.P) this.mark(); if (o.floor < .01 * o.o.max || o.hp - d > o.floor + .01) return d;
+    d = Math.max(0, o.hp - o.floor); if (!o.shut) { o.shut = true; this.emit('slot', { i: o.i, x: o.x, last: o.floor <= o.o.max / o.slots }); this.push(o.i, .5, 0, 2, 'slot'); this.stop = Math.max(this.stop, 12); } return d;
+  }
+  hurt(q, o, d) { if (this.live && o.hp > 0) d = this.spare(o, d * TOLL); if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
   after(q, o) {
     if (this.over) return; this.sig('tick', q, o); if (this.over) return; if (this.rule.rails && q.st === 'hurt' && Math.abs(q.x) > HALF - .2 && !(q.zap > this.t)) { q.zap = this.t + 45; q.v = -Math.sign(q.x) * .3; this.emit('zap', { i: q.i, x: q.x }); this.hurt(o, q, 6); if (this.over) return; }
     if (q.hang && o.st !== 'sp') q.hang = 0; if (q.cd > 0) q.cd--;

@@ -347,6 +347,8 @@ export class Avatar {
   }
   update(dt, f, eye) {
     this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
+    // a pose that has lost its numbers would hide the fighter for good: start it again from rest
+    if (![...p, ...this.vel, ...this.sway.p, ...this.sway.v].every(Number.isFinite)) { for (let i = 0; i < p.length; i++) { p[i] = this.rest[i] ?? 0; this.vel[i] = 0; } this.sway.p.fill(0); this.sway.v.fill(0); }
     for (let i = 0; i < 11; i++) { const [w, z] = SPRING[i]; spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? .9 : z, dt); }
     // at ease nobody stands still: the weight rolls from side to side, the shoulders follow it and the hands follow the shoulders, each a little later. A move takes over from it
     const V = this.vel, ease = this.ease = (this.ease ?? 1) + ((!f || !this.an && !['sp', 'ko', 'hurt'].includes(f.st) ? 1 : .15) - (this.ease ?? 1)) * (1 - Math.exp(-dt * 7)), roll = Math.sin(t * 1.25) * ease, roll2 = Math.sin(t * 1.25 - .7) * ease, gv = f ? (f.v || 0) * f.dir + (f.st === 'move' ? (f.mv || 0) * f.dir * .22 : 0) : 0;

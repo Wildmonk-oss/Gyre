@@ -20,7 +20,7 @@ export const MOVE_LIST = {
   grab: { slot: 'skill', name: 'Rim grab', rarity: 2, note: 'Short reach. Goes through guards.', cd: 210, f: { s: 11, a: 4, r: 24, dmg: 14, reach: 8, pose: 'l3' } },
   rush: { slot: 'skill', name: 'Slipstream', rarity: 2, note: 'Dashes in and strikes. Nothing can hit you during the dash.', cd: 220, f: { s: 8, a: 14, r: 18, dmg: 10, reach: 7.6, pose: 'l3' } },
   blink: { slot: 'skill', name: 'Backspin', rarity: 3, note: 'Puts you behind the rival, then strikes.', cd: 260, f: { s: 16, a: 4, r: 18, dmg: 12, reach: 8, pose: 'l3' } },
-  mend: { slot: 'skill', name: 'Recentre', rarity: 2, note: 'Gives you 14 spirit. You can be hit while you do it.', cd: 420, f: { s: 40, a: 2, r: 8, dmg: 0, pose: 'h' } },
+  mend: { slot: 'skill', name: 'Recentre', rarity: 2, note: 'Gives you 9% spin. You can be hit while you do it.', cd: 420, f: { s: 40, a: 2, r: 8, dmg: 0, pose: 'h' } },
   // another avatar's special, worn in place of your own
   sp_cinderhorn: { slot: 'special', name: 'Stampede', rarity: 3, sp: 'cinderhorn' },
   sp_galewing: { slot: 'special', name: 'Feather volley', rarity: 3, sp: 'galewing' },
