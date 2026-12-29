@@ -19,7 +19,7 @@ vec3 hide(float k,vec2 q,float cell){                             // q: surface 
   if(k<.5) return vec3(0.,1.,.3);
   vec2 s0=vec2(0.); if(k>1.5&&k<2.5||k>4.5&&k<6.5){ bool a=k<2.5,b=k<5.5; s0=scale(a?q*vec2(cell,3.4):b?q*vec2(cell*.8,1.9):q*9.+n2(q*3.)*1.5,b&&!a?1.25:1.); }          // asked for once: every call is a copy the graphics card has to compile
  
-  if(k>7.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.5+4.), b=n2(q*4.6); return vec3(0.,(1.-.24*smoothstep(.56,.62,a))*(1.+.10*(b-.5)*f),1.); }
+  if(k>7.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.5+4.), b=n2(q*4.6); float g=n2(q*13.); return vec3(.012*smoothstep(.45,.85,g)*f,(1.-.24*smoothstep(.54,.66,a))*(1.-.12*smoothstep(.60,.68,b))*(1.+.07*(g-.5)*f),1.); }
   if(k<1.5){ vec2 w=q+vec2(n2(q*vec2(1.1,.8))*.55,0.); float f=1.-smoothstep(.035,.10,px), s=n2(vec2(w.x*24.,w.y*1.9)), t=n2(vec2(w.x*10.+7.,w.y*1.2)), l=n2(vec2(w.x*3.4,w.y*1.1+3.)); return vec3((s*.45+t*.55)*.045*f,.66+.30*mix(.5,s*.5+t*.5,f)+.22*l,0.); }
   if(k<2.5){ vec2 s=s0; float f=1.-smoothstep(.06,.16,px); return vec3(s.x*.05*f,mix(1.,1.08-.42*s.y,f),.55); }
   if(k<3.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.3); return vec3(0.,.96+.13*(a-.5)+.03*(n2(q*22.)-.5)*f,.95); }
