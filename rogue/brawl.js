@@ -47,7 +47,7 @@ export class Brawl {
   swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i]; this.pay(i, k); let D = 1, K = 1; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
   dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1); }
   // lights are for opening them up; it is the finisher and the heavy that move metal
-  heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .4 : .62 : 1; }
+  heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .26 : .46 : 1; }
   grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }
   // a perfect dodge: breath back, and the next few swings are free
   flurry(i) { this.gain(i, 45); this.free[i] = true; this.flow = this.flow || [0, 0]; this.flow[i] = 75; }
@@ -72,7 +72,8 @@ export class Brawl {
   steer(i, I, want, lvl, rnd = Math.random) {
     const P = this.f.P, x = P[1 - i][0] - P[i][0], y = P[1 - i][1] - P[i][1], l = Math.hypot(x, y) || 1, u = [x / l, y / l], to = Math.sign(I.mv || 0) * this.f.p[i].dir; let side = 0; if (want != null) { let w = want - Math.atan2(y, x); w -= Math.round(w / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(w) > .3) side = -Math.sign(w) * (.35 + .65 * lvl); }
     if (l < 13 && !I.g && !this.f.p[i].busy && side && rnd() < .012 + .03 * lvl && this.can(i, 'd')) { I.d = 1; I.l = I.h = 0; const f = l < 8 ? .75 : .3; I.ix = u[0] * f - u[1] * side; I.iy = u[1] * f + u[0] * side; return I; }
-    I.ix = u[0] * to - u[1] * side * .8; I.iy = u[1] * to + u[0] * side * .8; return I;
+    // no twitching: the way it wants to go turns gradually
+    const A = this.feet_ ||= [[0, 0], [0, 0]], F = A[i]; F[0] += (u[0] * to - u[1] * side * .8 - F[0]) * .1; F[1] += (u[1] * to + u[0] * side * .8 - F[1]) * .1; I.ix = F[0]; I.iy = F[1]; return I;
   }
 }
 // The nearest thing to a sure exit for a top standing here, as a world angle. Null in a closed ring.

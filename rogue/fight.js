@@ -4,7 +4,8 @@ import { moveTable } from './moves.js';
 import { KITS, RULES } from './kits.js';
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
-export const FPS = 60, HALF = 15, GAP = 6;
+export const FPS = 60, HALF = 15, GAP = 6, ROOM = 7.4;   // ROOM: how close two fighters stand in the live fight
+
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const MOVES = moveTable();
 const SP = { cinderhorn: { s: 18, a: 26, r: 22 }, galewing: { s: 16, a: 20, r: 18 }, palisade: { s: 24, a: 6, r: 26 }, tidecoil: { s: 16, a: 30, r: 18 }, stingshade: { s: 11, a: 5, r: 24 }, duskmoth: { s: 18, a: 10, r: 18 }, hollowking: { s: 26, a: 70, r: 20 }, vorhelm: { s: 22, a: 41, r: 24 }, zephyrax: { s: 22, a: 34, r: 22 }, longwei: { s: 20, a: 40, r: 18 }, riverjaw: { s: 22, a: 6, r: 28 }, emberskink: { s: 14, a: 36, r: 20 }, orchid: { s: 10, a: 30, r: 20 }, kabuto: { s: 16, a: 24, r: 24 } };
@@ -38,15 +39,16 @@ export class Fight {
     p.forEach((q, i) => { const I = i ? B : A, w = want[i], g = i ? -1 : 1; q.x = x0[i]; q.dir = i ? -s : s; I.mv = w ? ((w[0] * u[0] + w[1] * u[1]) * g > -.3 ? q.dir : -q.dir) : 0; q.was = q.st; }); this.step(A, B);
     p.forEach((q, i) => {
       const w = want[i], g = i ? -1 : 1, m = (q.x - x0[i]) * s; if (q.st === 'dash' && (q.was !== 'dash' || !q.dv)) q.dv = w || [u[0] * g, u[1] * g];
-      if (q.st === 'dash') { const k = Math.abs(m) * 1.75; P[i][0] += q.dv[0] * k; P[i][1] += q.dv[1] * k; } else if (q.st === 'move') { if (w) { const k = .3 * q.o.spd * (q.slow > 0 ? .5 : 1); P[i][0] += w[0] * k; P[i][1] += w[1] * k; } } else { P[i][0] += u[0] * m; P[i][1] += u[1] * m; } if (q.st !== 'dash') q.dv = null;
+      if (q.st === 'dash') { const k = Math.abs(m) * 1.75; P[i][0] += q.dv[0] * k; P[i][1] += q.dv[1] * k; } else if (q.st !== 'move') { P[i][0] += u[0] * m; P[i][1] += u[1] * m; }
+      if (this.stop <= 0) { const V = q.vel ||= [0, 0], k = q.st === 'move' && w ? .33 * q.o.spd * (q.slow > 0 ? .5 : 1) : 0, sw = q.M[q.st] ? .07 : 0, g2 = k ? .24 : q.st === 'dash' ? 1 : q.st === 'hurt' || q.st === 'stun' ? .5 : .16; V[0] += ((w ? w[0] * (k || sw) : 0) - V[0]) * g2; V[1] += ((w ? w[1] * (k || sw) : 0) - V[1]) * g2; if (q.st === 'dash') { V[0] = q.dv[0] * .3; V[1] = q.dv[1] * .3; } else { P[i][0] += V[0]; P[i][1] += V[1]; q.dv = null; } }
     });
     // a swing carries its owner to whatever it is meant for, if that is near enough: the rival first, then the rival's frozen top
     if (this.stop <= 0) p.forEach((q, i) => {
       const M = q.M[q.st]; if (!M || q.st === 'sk' || q.done || q.f > M.s + M.a || !(q.st[0] === 'l' || q.st === 'h')) return; const h = q.st === 'h', far = M.reach + (h ? 9 : 7) + (q.rushed ? 5 : 0), rate = (h ? .85 : 1.15) * (q.rushed ? 1.6 : 1), go = (to, near) => { const x = to[0] - P[i][0], y = to[1] - P[i][1], l = Math.hypot(x, y) || 1, k = Math.min(rate, l - near); if (l > far) return false; if (k > 0) { P[i][0] += x / l * k; P[i][1] += y / l * k; } return true; };
-      if (!go(P[1 - i], GAP * .95)) { const T = this.brawl?.T?.[1 - i]; if (T) go(T, 3.6); }
+      if (!go(P[1 - i], ROOM)) { const T = this.brawl?.T?.[1 - i]; if (T) go(T, 3.6); }
     });
     // a dash goes straight through; otherwise nobody stands in anybody
-    if (p[0].st !== 'dash' && p[1].st !== 'dash') { const ex = P[1][0] - P[0][0], ey = P[1][1] - P[0][1], e = Math.hypot(ex, ey) || .01, k = (GAP * .92 - e) / 2; if (k > 0) { P[0][0] -= ex / e * k; P[0][1] -= ey / e * k; P[1][0] += ex / e * k; P[1][1] += ey / e * k; } }
+    if (p[0].st !== 'dash' && p[1].st !== 'dash') { const ex = P[1][0] - P[0][0], ey = P[1][1] - P[0][1], e = Math.hypot(ex, ey) || .01, k = (ROOM - e) / 2 * .5; if (k > 0) { P[0][0] -= ex / e * k; P[0][1] -= ey / e * k; P[1][0] += ex / e * k; P[1][1] += ey / e * k; } }
     p.forEach((q, i) => { if (this.wall?.(P[i]) && q.st === 'hurt' && Math.abs(q.v) > .12 && !(q.edgeT > this.t)) { q.edgeT = this.t + 50; q.v *= -.55; this.stop = 9; this.emit('edge', { i, x: q.x }); this.hurt(p[1 - i], q, 4); this.push(i, .2, 4 / q.o.max, 1, 'edge'); } });
   }
   // thrown into a wall, or landed on by a top: it hurts, and leaves them open
@@ -77,8 +79,9 @@ export class Fight {
     if (!q.busy) q.dir = o.x >= q.x ? 1 : -1; const slow = q.slow > 0 ? .5 : 1, M = q.st === 'sk' ? null : q.M[q.st];
     if (M) {
       const fast = slow; if (slow < 1 && this.t % 2) q.f--; let held = false; for (const R of q.rules) if (R.hold?.(this, q, I, M)) held = true; if (!held && q.o.style === 'brute' && q.st === 'h' && q.f === 3 && q.held < 18) { if (!q.held++) this.emit('tell', { i: q.i, x: q.x }); held = true; } if (held) q.f--; const lunge = q.st === 'h' && q.G.has('coil') && !q.sprung ? 2.4 : 1; if (M.step && q.f <= M.s + M.a) q.x += q.dir * M.step * lunge * q.o.spd * fast; else if (M.next && q.f <= M.s) q.x += q.dir * .09 * q.o.spd;
-      if (q.f > M.s && q.f <= M.s + M.a && !q.done && Math.abs(o.x - q.x) <= M.reach + (lunge > 1 ? 1.4 : 0)) { q.done = true; this.hit(q, o, M, q.st); if (q.st === 'h') q.sprung = true; }
+      if (q.f > M.s && q.f <= M.s + M.a && !q.done && Math.abs(o.x - q.x) <= M.reach + (lunge > 1 ? 1.4 : 0) + (this.live ? 1.2 : 0)) { q.done = true; this.hit(q, o, M, q.st); if (q.st === 'h') q.sprung = true; }
       if (q.f >= M.s && !q.swung) { q.swung = true; this.emit('swing', { i: q.i, m: q.st, pose: M.pose }); this.sig('swing', q, o, q.st, M); } if (this.over || this.q) return; if (q.done && q.f > M.s + 1 && M.next && q.buf === 'l') { q.buf = null; this.sig('chain', q); this.go(q, M.next); return; } if (q.done && q.f > M.s + 2 && q.buf === 's' && q.meter >= 100) { this.special(q); return; } if (q.done && q.st !== 'h' && q.f > M.s + 2 && q.buf === 'h') { q.buf = null; this.go(q, 'h'); return; } if (q.done && q.f > M.s + 2 && q.buf === 'u' && q.M.sk && q.cd <= 0) { this.skill(q); return; }
+      if (this.P && q.f > M.s + M.a) { if (q.buf === 'd') { this.go(q, 'idle'); return this.act(q, o, { ...I, l: 0, h: 0, s: 0, u: 0, d: 0 }); } if (M.next && q.buf === 'l') { q.buf = null; this.go(q, M.next); return; } if (q.st !== 'h' && q.buf === 'h') { q.buf = null; this.go(q, 'h'); return; } if (I.mv && q.f > M.s + M.a + (q.done ? 3 : 6)) { this.go(q, 'move'); return; } }
       if (q.f >= M.s + M.a + M.r) this.go(q, 'idle'); return;
     }
     // burst: half the special meter blasts you free of a combo and throws the rival off
@@ -110,7 +113,7 @@ export class Fight {
     if (id === 'mend' && f === S.s + 1) { q.hp = Math.min(q.o.max, q.hp + 14); this.emit('mend', { i: q.i }); }
     if (f >= S.s + S.a + S.r) this.go(q, 'idle');
   }
-  special(q) { q.meter = 0; q.buf = null; this.go(q, 'sp'); q.n = 0; q.qk = 1; const o = this.p[1 - q.i]; o.brace = 0; this.stop = 14; this.emit('special', { i: q.i }); if (q.i === this.human) this.ask('special', KITS[q.spk].qte); else this.ask('brace', { kind: 'time', key: 'g', beats: [46], win: 5, say: 'Brace' }); }
+  special(q) { q.meter = 0; q.buf = null; this.go(q, 'sp'); q.n = 0; q.qk = 1; const o = this.p[1 - q.i]; o.brace = 0; this.stop = 14; this.emit('special', { i: q.i }); if (this.live) { q.qk = 1.15; o.brace = .3; } else if (q.i === this.human) this.ask('special', KITS[q.spk].qte); else this.ask('brace', { kind: 'time', key: 'g', beats: [46], win: 5, say: 'Brace' }); }
   spStep(q, o) {
     const S = q.sp, f = q.f, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), k = q.spk, H = (dmg, x = {}) => this.hit(q, o, { dmg, hs: 26, bs: 16, kb: .5, gd: 34, m: 0, big: 2, sp: 1, ...x }, 'sp');
     if (k === 'cinderhorn' && on) { q.x += q.dir * .6; if (f % 3 === 0) this.emit('trail', { i: q.i, x: q.x }); if (d < 7 && !q.done) { q.done = true; this.emit('sig', { i: q.i, sig: 'blaze', x: o.x }); o.burn = Math.max(o.burn, 60); H(24, { kb: 1.05, hs: 36 }); } }
@@ -152,7 +155,9 @@ export class Fight {
     const t0 = o.took, ov = o.v, qv = q.v; o.v = q.v = 0; const r = this.strike(q, o, M, name), d = Math.max(0, o.took - t0) / o.o.max; this.push(o.i, o.v * q.dir, d, o.st === 'ko' ? 3 : o.st === 'crush' ? 2 : M.big, name); if (q.v) this.push(q.i, Math.abs(q.v) * 1.6, 0, 1, 'back'); if (this.P && r) o.v *= [1.15, 1.7, 2.3][M.big || 0] * (q.rushed ? 1.25 : 1); o.v ||= ov; q.v ||= qv; return r;
   }
   strike(q, o, M, name) {
-    if (o.st === 'ko') return false; if (o.inv > 0 && !M.unblock) { this.emit('miss', { i: o.i }); if (this.P && o.st === 'dash' && o.f <= 9 && !M.sp && !M.echo && !(o.flurryT > this.t)) { o.flurryT = this.t + 90; this.go(q, 'stun'); q.lock = 62; q.v = 0; q.open = 70; q.combo = 0; this.brawl?.flurry(o.i); this.stop = 12; this.emit('flurry', { i: o.i, x: o.x }); } return false; } if (name === 'h' && o.st === 'h' && !o.done && o.f >= o.M.h.s - 8 && !this.locked && this.human >= 0) { this.locked = true; this.emit('lock', { i: q.i, x: (q.x + o.x) / 2 }); this.ask('lock', { kind: 'mash', key: 'h', n: 10, len: 75, say: 'Blades locked' }); return false; }
+    if (o.st === 'ko') return false; if (o.inv > 0 && !M.unblock) { this.emit('miss', { i: o.i }); if (this.P && o.st === 'dash' && o.f <= 9 && !M.sp && !M.echo && !(o.flurryT > this.t)) { o.flurryT = this.t + 90; this.go(q, 'stun'); q.lock = 62; q.v = 0; q.open = 70; q.combo = 0; this.brawl?.flurry(o.i); this.stop = 12; this.emit('flurry', { i: o.i, x: o.x }); } return false; } if (name === 'h' && o.st === 'h' && !o.done && o.f >= o.M.h.s - 8 && !this.locked && this.human >= 0) { this.locked = true; this.emit('lock', { i: q.i, x: (q.x + o.x) / 2 }); if (this.live) { // two heavies meet: both are thrown back, whoever wound up longer keeps their feet
+      const w = Math.abs((q.held || 0) - (o.held || 0)) < 4 ? -1 : (q.held || 0) > (o.held || 0) ? q.i : o.i; for (const z of this.p) { this.go(z, 'hurt'); z.lock = z.i === w ? 8 : 24; z.v = -z.dir * (z.i === w ? .15 : .5); } this.stop = 12; this.locked = false; return false; }
+      this.ask('lock', { kind: 'mash', key: 'h', n: 10, len: 75, say: 'Blades locked' }); return false; }
     if (!M.unblock && q.rules.some(R => R.through?.(q, name))) M = { ...M, unblock: 1 }; const x = (q.x + o.x) / 2 + q.dir * .8, guarding = o.st === 'guard' || o.st === 'blocked', B = M.sp ? { feather: 1 } : 0;
     if (o.st === 'guard' && o.gOn < o.parry && !M.unblock && !(M.sp && !B)) { this.emit('parry', { i: o.i, x }); this.sig('block', o, q, true); o.meter = Math.min(100, o.meter + 30); if (!M.sp) { this.go(q, 'stun'); q.lock = 40; q.v = -q.dir * .16; q.open = 60; } this.stop = 12; o.gOn = 50; return false; }
     let d = M.dmg * q.o.pow * (this.live ? .95 : 1); const t = q.o.trait, light = name[0] === 'l', hv = name === 'h';
@@ -166,8 +171,8 @@ export class Fight {
     if (o.G.has('barrier') && !o.walled) { o.walled = true; this.emit('wall', { i: o.i, x }); this.stop = 8; o.v = q.dir * .1; return false; }
     q.hits++; o.struck++; q.combo++; q.comboT = 50; const om = o.M[o.st], ctr = om && om.s != null && o.f <= om.s; if (ctr) d *= 1.2; const armor = (this.arm(o, name) && name !== 'sp') || !M.big && !M.sp && (stale || (light && o.st === 'h' && o.o.style === 'brute' && o.f <= o.M.h.s + 1) || (o.st === 'h' && o.G.has('mail')) || (o.st === 'sp' && o.spk === 'cinderhorn')); if (light && t === 'burn' && ++q.lights % 3 === 0) { o.burn = 120; this.emit('burn', { i: o.i }); }
     q.meter = Math.min(100, q.meter + M.m * this.mk(q)); o.meter = Math.min(100, o.meter + d * .7 * this.mk(o)); this.hurt(q, o, d); this.sig('took', o, q, d, name); this.emit('hit', { i: o.i, x, d, big: M.big || 0, sp: M.sp, ctr, combo: q.combo, m: name });
-    this.stop = this.live ? (M.sp && M.dmg > 15 ? 17 : M.big === 2 ? 15 : M.big ? 10 : 6) : M.sp && M.dmg > 15 ? 13 : M.big === 2 ? 11 : M.big ? 7 : 3; if (o.st === 'ko') return true; this.sig('land', q, o, name, d); if (this.over) return true;
-    if (!armor) { this.go(o, 'hurt'); o.lock = M.hs + (ctr && o.o.style === 'brute' ? 18 : 0); o.v = q.dir * M.kb * (t === 'bounce' ? 1.5 : 1) * (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) * (o.o.avatar === 'cinderhorn' ? .7 : 1); if ((hv && t === 'pull') || M.pull) o.v = -q.dir * .2; if (hv && this.rule.heavy) o.v *= 1.4; } if (hv && q.i === this.human && !this.chained && (was === 'stun' || was === 'crush')) { this.chained = true; this.ask('chain', { kind: 'seq', n: 4, len: 105, say: 'Punish' }); } return true;
+    this.stop = this.live ? (M.sp && M.dmg > 15 ? 16 : M.big === 2 ? 12 : M.big ? 6 : 2) : M.sp && M.dmg > 15 ? 13 : M.big === 2 ? 11 : M.big ? 7 : 3; if (o.st === 'ko') return true; this.sig('land', q, o, name, d); if (this.over) return true;
+    if (!armor) { this.go(o, 'hurt'); o.lock = M.hs + (ctr && o.o.style === 'brute' ? 18 : 0); o.v = q.dir * M.kb * (t === 'bounce' ? 1.5 : 1) * (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) * (o.o.avatar === 'cinderhorn' ? .7 : 1); if ((hv && t === 'pull') || M.pull) o.v = -q.dir * .2; if (hv && this.rule.heavy) o.v *= 1.4; } if (hv && q.i === this.human && !this.chained && (was === 'stun' || was === 'crush')) { if (this.live) this.push(o.i, .45, 0, 2, 'chain'); else { this.chained = true; this.ask('chain', { kind: 'seq', n: 4, len: 105, say: 'Punish' }); } } return true;
   }
   mk(q) { return q.T.has('channel') ? 1.4 : 1; }
   hurt(q, o, d) { if (d <= 0) return; d = Math.min(d, o.hp); o.hp -= d; o.took += d; if (q) q.dealt += d; if (o.hp <= .01) { if (o.G.has('split') && !o.o.usedSplit) { o.o.usedSplit = true; o.hp = o.o.max * .25; this.emit('split', { i: o.i }); return; } o.hp = 0; o.broke = true; this.go(o, 'ko'); o.v = (q ? q.dir : -o.dir) * .5; this.emit('ko', { i: o.i, x: o.x }); this.end('break', o.i); if (this.live) { this.go(o, 'ko'); o.v = .5; this.q = null; this.stop = 16; } else this.stop = 0; } }
