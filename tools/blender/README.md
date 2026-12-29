@@ -20,6 +20,8 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 - With very many small pieces use `crisp(g, w, seg=1)`: half the triangles. Keep a fighter under about 80,000.
 - **Everything worn is held by something.** A strap ends at a ring or a buckle, a plate hangs from a rivet, a tasset tucks behind the belt. Plates that slide over one another at a joint are cut from balls about that joint, each a size smaller, and what turns at the wrist is round, so no pose drives one through the next.
 
+The two sky dragons are one body, `fighters/sky.py`: a long even tube in links, rudder fins, blade horns, tiny three-clawed arms. `dragon.py` and `wyrm.py` only set its length, thickness, horns and markings. Keep `chain.len` close to the length of the path in `sky()` (rogue/avatar.js), or the links stretch.
+
 ## The rig
 
 | key | meaning |
@@ -35,6 +37,7 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 | `arms2` `sword` `big` | a second pair of arms (same keys as the first, plus `lag` and `off`; regions `arm2L`, joints `hand2L`; frames in `F.two`), a weapon joint in the right hand, and a camera that stands further back |
 | `hr` `face` | how big a clenched hand is, and balls `[x y z r]` in head space it keeps out of |
 | `armless` `lift` | a fighter with no arms (`serpent.py`): the tail joints that carry what a run would bolt to them, `[upper, fore, radius, radius]` right then left. `sh` is then a spot on the hood for the smaller shoulder parts; it wears no pauldrons. `lift`: how much higher it floats, so its coil clears the top |
+| `reach` | short arms: how much of every pose's hand movement they make, drawn in toward the shoulder. Moves then have to carry the body in (see `longwei` in rogue/anim.js) |
 | `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
 
 `F.up F.fo F.hand` map points from a limb's own space (upper arm and forearm run along +z, elbow points +x; the hand runs along +x, palm down) into the body's. `F.sh F.el F.ha F.hd` are the joints.

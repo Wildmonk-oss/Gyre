@@ -6,7 +6,7 @@ const V3 = THREE.Vector3, a3 = new V3(), TAU = Math.PI * 2, C = c => new THREE.C
 // ---- materials ----
 // Every shape carries a note in `det` on what it is, so the shader can work detail into it: 1 a horn (how far along, spare), 2 a flat plate (half its depth, its
 // bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff, 8 frog: smooth and wet, with soft blotches.
-export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2.25, scorpion: 3, moth: 7, dragon: 2, hellbender: 8, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4, warlord: 4 };
+export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2.25, scorpion: 3, moth: 7, dragon: 2.25, hellbender: 8, salamander: 6, mantis: 3, beetle: 3, wyrm: 2.25, king: 4, warlord: 4 };
 const VS = `attribute vec3 det; varying vec3 vN,vP,vL,vD; void main(){ vL=position; vD=det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const DETAIL = `
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -123,7 +123,7 @@ const POSE = {
   hw: P(-.36, -1.15, -.9, 6.7, [-2.9, -2.6, 9.9], [3.5, .8, 7.4]), h: P(.72, 1.05, 2.4, 5.5, [7.2, .3, 4.9], [-.6, 2.4, 6.6], -.35),
   charge: P(1.12, 0, 2.2, 4.9, [-.8, -2.6, 5.4], [-.8, 2.6, 5.4], -.5), spread: P(-.15, 0, 0, 7, [.6, -4.4, 9.2], [.6, 4.4, 9.2], -.2), sweep: P(.35, .2, 1.1, 6.7, [5.2, -2.8, 7.8], [5.2, 2.8, 8.2]), grip: P(-.04, -.62, .3, 6.5, [.4, -2.7, 4.6], [6.4, .9, 9.0], .06), raise: P(-.4, 0, -.4, 7.2, [1.2, -1.1, 12], [1.2, 1.1, 12], -.35), slam: P(.85, 0, 1.8, 4.7, [4.4, -.8, 2.2], [4.4, .8, 2.2], .2), claw: P(.42, 0, 1.2, 6.2, [5.6, -1.6, 7.9], [5.6, 1.6, 6.4], -.2), crouch: P(.62, .3, .6, 5.1, [2.2, -2, 4.4], [2.4, 1.9, 4.6], -.35),
 };
-const REST = { bull: P(.16, .30, .2, 6.35, [2.7, -3.0, 5.0], [3.9, 2.7, 5.2], .04) };      // who stands their own way
+const REST = { bull: P(.16, .30, .2, 6.35, [2.7, -3.0, 5.0], [3.9, 2.7, 5.2], .04), dragon: P(.20, .16, .3, 6.5, [3.6, -2.6, 5.2], [4.0, 2.4, 5.7], -.02), wyrm: P(.26, .16, .4, 6.6, [3.6, -2.7, 5.4], [4.2, 2.4, 5.9], -.04) };      // who stands their own way
 const KEY = { l1: [['l1w', 3], ['l1', 9], ['idle', 99]], l2: [['l2w', 3], ['l2', 9], ['idle', 99]], l3: [['l3w', 6], ['l3', 18], ['idle', 99]], h: [['hw', 16], ['h', 30], ['idle', 99]] };
 const SPK = { vorhelm: [['grip', 60], ['sweep', 74], ['idle', 99]], cinderhorn: [['crouch', 14], ['charge', 46], ['idle', 99]], galewing: [['spread', 14], ['sweep', 40], ['idle', 99]], palisade: [['raise', 22], ['slam', 44], ['idle', 99]], tidecoil: [['spread', 14], ['claw', 48], ['idle', 99]], stingshade: [['crouch', 22], ['idle', 99]], duskmoth: [['raise', 12], ['spread', 34], ['idle', 99]], hollowking: [['raise', 26], ['spread', 98], ['idle', 200]], zephyrax: [['spread', 22], ['claw', 38], ['spread', 60], ['idle', 99]], longwei: [['raise', 18], ['claw', 62], ['idle', 99]], riverjaw: [['raise', 22], ['slam', 48], ['idle', 99]], emberskink: [['crouch', 13], ['claw', 52], ['idle', 99]], orchid: [['crouch', 9], ['l1', 16], ['l2', 23], ['l3', 30], ['l1', 40], ['idle', 99]], kabuto: [['crouch', 15], ['charge', 34], ['l3', 56], ['idle', 99]] };
 
@@ -139,6 +139,12 @@ const SPRING = [[1.12, .74], [1.18, .72], [1.05, .86], [1.0, .74], [.90, .80], [
 // A spring remembers, so one bad number would stay in it for good and take the whole fighter with it: it starts again from rest instead.
 function spring(o, i, to, w, z, dt) { if (!Number.isFinite(to)) to = 0; if (!Number.isFinite(o.p[i] + o.v[i])) { o.p[i] = to; o.v[i] = 0; } const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let x = o.p[i], v = o.v[i]; for (let j = 0; j < n; j++) { v = (v + h * w * w * (to - x)) / (1 + 2 * z * w * h + h * h * w * w); x += h * v; } o.p[i] = x; o.v[i] = v; }
 // where a tail or a snake's body goes, from the waist out: control points in body space. t the clock, p the pose, h how hard it is lashing (0 to 1)
+// h: the tail thrown. It runs out straight behind, the tip late on the way in and past on the way out, and the turn of the body brings it round
+const sky = (t, p, h, A, s) => {
+  const w = (i, k) => Math.sin(t * 1.5 - i * .75) * k, o = [], late = 2.4 * h * Math.cos((A?.an?.u ?? .5) * Math.PI);
+  for (let i = 0; i < 9; i++) { const u = i / 8, a = 2.6 + u * 6.4, r = (1.5 + 1.5 * Math.min(1, u * 2.2)) * s; o.push([Math.cos(a) * r + p[2] * .3 * (1 - u) - .85 * Math.min(1, u * 2.5), Math.sin(a) * r, 5.3 - .75 * Math.min(1, u * 1.8) + .5 * u * u + w(i, .10)]); }
+  o.push([(-5.0 - h * 1.2) * s, 1.3 + w(9, .25) + late * .2, 5.7], [(-7.0 - h * 2.2) * s, .1 + w(10, .4) + late * .5, 7.2 - h * 1.0], [(-6.3 - h * 4.6) * s + w(11, .3), -1.3 + w(11, .6) + late * .8, 9.7 - h * 3.0], [(-4.9 - h * 7.6) * s + w(12, .4), -.4 + w(12, .8) + late, 11.6 - h * 4.6], [(-6.1 - h * 8.2) * s + w(13, .6), 1.0 + w(13, 1) + late * 1.2, 13.4 - h * 6.0]); return o;
+};
 const SPINE = {
   // down off the waist into a coil and a half that floats clear of the top, so the blade under it is always seen; tail tip up at the back.
   // Lashing, the tail runs out straight behind; the body's own turn brings it round, the tip late on the way in and past on the way out
@@ -149,10 +155,8 @@ const SPINE = {
   brand: (t, p, h) => [0, 1, 2, 3, 4].map(i => { const u = (i + 1) / 5, w = Math.sin(t * 2.6 - i * .9) * u; return [-1.0 - 4.4 * u + u * u * .5 + h * u * u * 11, w * (.8 + .8 * u) + h * Math.sin(u * 3) * 4, 3.6 - Math.sin(u * 2.6) * 1.0 + u * u * 5.6]; }),
   // over the shoulder and aimed; the last point goes where the sting goes
   sting: (t, p, h, f, A) => { const T = A.tt || [2.8, 11.6]; return [[p[2] - 2.6, .1, 3.9], [-4.9, .1 + Math.sin(t * 1.4) * .15, 6.0], [-5.2, Math.sin(t * 1.4) * .3, 9.0], [-3.4 + (T[0] - 2.8) * .18, Math.sin(t * 1.4) * .3, 11.9 + (T[1] - 11.6) * .25], [T[0] * .5 - 1.2, Math.sin(t * 1.4) * .15, 12.7 + (T[1] - 11.6) * .55], [T[0], 0, T[1]]]; },
-  // Zephyrax: from the chest one and a half slow turns round the whirl, then out behind and up over its own shoulder
-  sky: (t, p, h) => { const o = [[p[2] * .6 - .35, .35, p[3] - 2.6]], w = (i, k) => Math.sin(t * 1.5 - i * .75) * k; for (let i = 0; i < 7; i++) { const a = 2.5 + i * 1.32, R = 1.6 + i * .2; o.push([Math.cos(a) * R + p[2] * .3 * (1 - i / 7), Math.sin(a) * R, 4.7 - i * .12 + w(i, .07)]); } o.push([-4.3 + h * 4, 1.0 + w(9, .25), 4.2], [-5.5 + h * 6 + w(10, .25), .4 + w(10, .5), 5.6], [-4.4 + h * 8 + w(11, .5), -.3 + w(11, .7), 8.6], [-5.2 + h * 10 + w(12, .9), w(12, 1), 11.2 + w(12, .3)]); return o; },
-  // a dragon's length: down behind, one great turn, and up over its own shoulder
-  lung: (t, p, h) => { const s = (i, k) => Math.sin(t * 1.4 - i * .8) * k; return [[-1.7, .8, 4.3], [-.9, 2.3 + s(1, .15), 4.05], [1.4, 1.8, 3.9], [1.9, -.7, 3.9 + s(2, .1)], [.2, -2.4, 4.0], [-2.5, -2.0, 4.4 + s(3, .2)], [-4.4 + h * 2, -.2 + s(4, .3), 5.0], [-5.4 + h * 4, 1.1 + s(5, .4), 7.4], [-4.7 + h * 7, .8 + s(6, .6), 9.9], [-5.6 + h * 10, -.4 + s(7, .8), 11.9 - h * 3]]; },
+  // the sky dragons: down off the arms, one wide turn hung in the air round the top, then away behind and up in an S, higher than the head
+  lung: (t, p, h, f, A) => sky(t, p, h, A, 1), sky: (t, p, h, f, A) => sky(t, p, h, A, 1.12),
 };
 const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15, r0: .95, r1: .8, r2: 1.1, tor: { w: 2.4, d: 1.8, h: 3 } } };
 export class Avatar {
@@ -355,11 +359,11 @@ export class Avatar {
     spring(this.sway, 0, soft(gv * .32, .24), 8, .5, dt); spring(this.sway, 1, soft(V[1] * .035, .16), 11, .5, dt); spring(this.sway, 2, soft((V[7] - V[4]) * .006, .14), 13, .55, dt); this.k.eye.value.copy(eye); this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
     // the whole body goes with the move: a turn, a leap, a dip of the horns, a lash of the tail
     const mx = this.an?.x, mu = this.an?.u || 0, up = Math.sin(mu * Math.PI); this.hop = (this.hop || 0) + ((mx?.hop || 0) * up - (this.hop || 0)) * (1 - Math.exp(-dt * 30)); this.lash = (this.lash || 0) + (Math.min(1, up * (mx?.lash || 0)) - (this.lash || 0)) * (1 - Math.exp(-dt * 18)); const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0; this.body.rotation.z = spin; this.body.rotation.y = (mx?.dip || 0) * up; this.body.position.z = this.hop;
-    this.body.scale.setScalar(this.size); const c = this.chest; c.position.set((f && f.D ? Math.min(p[2], f.D * (this.wear ? .35 : .32)) : p[2]) + Math.sin(t * 2.5) * .05 * ease, roll * .20, p[3] + (this.rig?.lift || 0) + br * .13 - Math.abs(roll) * .10); c.rotation.set(roll * .055 + this.sway.p[1], p[0] + this.sway.p[0] + br * .018, p[1] + roll2 * .07 + this.sway.p[2], 'ZYX');
+    this.body.scale.setScalar(this.size); const c = this.chest; c.position.set((f && f.D ? Math.min(p[2], f.D * (this.wear || this.rig?.reach ? .35 : .32)) : p[2]) + Math.sin(t * 2.5) * .05 * ease, roll * .20, p[3] + (this.rig?.lift || 0) + br * .13 - Math.abs(roll) * .10); c.rotation.set(roll * .055 + this.sway.p[1], p[0] + this.sway.p[0] + br * .018, p[1] + roll2 * .07 + this.sway.p[2], 'ZYX');
     this.head.rotation.set(Math.sin(t * 1.3) * .03 - roll2 * .05 - this.sway.p[1] * .8, p[10] - p[0] * .55 - this.sway.p[0] * .5 + Math.sin(t * 2.6 - .8) * .03, soft(-p[1] * .75 - soft(V[1] * .03, .2), .85) - roll2 * .05); c.updateMatrix();
     for (const A of this.arms) {
       const o = A.side < 0 ? 4 : 7, lag = A.side * .9, sp = Math.hypot(V[o], V[o + 1], V[o + 2]); a1.copy(A.sh).applyMatrix4(c.matrix);
-      a2.set(p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * .16 * ease, p[o + 1] + A.off[1] + roll2 * .16 + A.side * Math.min(.9, sp * .012) * (live ? .4 : 1), p[o + 2] + A.off[2] + Math.sin(t * 2.6 - .9 + lag) * .17 * ease);      /* a hand in flight swings wide: an arc, not a line */ if (A.lag) { A.at ||= a2.clone(); A.at.lerp(a2, 1 - Math.exp(-A.lag * dt)); a2.copy(A.at); } if (f && f.D && (f.M?.[f.st] || f.st === 'sp')) a2.x = Math.min(a2.x, (f.D - .2) / this.size); A.S ||= new V3(); A.H ||= new V3(); A.S.copy(a1); A.H.copy(a2); }
+      a2.set(p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * .16 * ease, p[o + 1] + A.off[1] + roll2 * .16 + A.side * Math.min(.9, sp * .012) * (live ? .4 : 1), p[o + 2] + A.off[2] + Math.sin(t * 2.6 - .9 + lag) * .17 * ease);      /* a hand in flight swings wide: an arc, not a line */ if (A.lag) { A.at ||= a2.clone(); A.at.lerp(a2, 1 - Math.exp(-A.lag * dt)); a2.copy(A.at); } if (f && f.D && (f.M?.[f.st] || f.st === 'sp')) a2.x = Math.min(a2.x, (f.D - .2) / this.size); A.S ||= new V3(); A.H ||= new V3(); A.S.copy(a1); if (this.rig?.reach) a2.sub(a1).multiplyScalar(this.rig.reach).add(a1);      /* short arms: the same gesture, drawn in toward the shoulder */ A.H.copy(a2); }
     this.part(c);
     for (const A of this.arms) {
       a1.copy(A.S); a4.subVectors(A.H, A.S); const d = a4.length(); a1.addScaledVector(a4, .22 * clamp(d / (A.u + A.f) - .55, 0, .5) / Math.max(d, .01)); a2.copy(A.H); this.solve(A, a1, a2);      // the shoulder goes out after the reach
