@@ -124,6 +124,8 @@ export const ASSISTS = {
   odd: a('Odd', 'balance', [17, 10, 13], 4.5, 2, [9, .24, 'half', .34], { chain: .03, soak: .12 }, 'One half all teeth, the other a clean shield.'),
 };
 
+for (const q of Object.values(ASSISTS)) q.rarity = Math.max(2, q.rarity);      // none of them is common: an assist blade is a find
+
 // ---- blade tricks ---- things real blades do, given to blades here whose shape suits them
 export const TRICKS = {
   spring: { name: 'Spring wings', note: 'The wings swing out while it is fast.', f: { early: .14 } }, single: { name: 'One true edge', note: 'All its weight is behind one point.', f: { first: .3 } },

@@ -20,6 +20,12 @@ export const MOVE_LIST = {
   grab: { slot: 'skill', name: 'Rim grab', rarity: 2, note: 'Short reach. Goes through guards.', cd: 210, f: { s: 11, a: 4, r: 24, dmg: 14, reach: 8, pose: 'l3' } },
   rush: { slot: 'skill', name: 'Slipstream', rarity: 2, note: 'Dashes in and strikes. Nothing can hit you during the dash.', cd: 220, f: { s: 8, a: 14, r: 18, dmg: 10, reach: 7.6, pose: 'l3' } },
   blink: { slot: 'skill', name: 'Backspin', rarity: 3, note: 'Puts you behind the rival, then strikes.', cd: 260, f: { s: 16, a: 4, r: 18, dmg: 12, reach: 8, pose: 'l3' } },
+  // ground and grip: these are for where the two of you stand, more than for the damage
+  slab: { slot: 'skill', name: 'Raise wall', rarity: 1, note: 'A slab of stone comes up behind the rival and stays for 3 seconds. Nobody gets past it, and knocking them into it stuns.', cd: 260, f: { s: 12, a: 2, r: 12, dmg: 0, pose: 'h' } },
+  hook: { slot: 'skill', name: 'Chain hook', rarity: 1, note: 'Long reach. Drags the rival right up to you, open for a moment. A guard stops it.', cd: 230, f: { s: 13, a: 16, r: 10, dmg: 5, reach: 25, pose: 'l3' } },
+  line: { slot: 'skill', name: 'Line up', rarity: 1, note: 'Slips you round to the far side of the rival, so that your hit sends them at the nearest exit.', cd: 210, f: { s: 12, a: 4, r: 12, dmg: 9, reach: 8.4, pose: 'l3' } },
+  pound: { slot: 'skill', name: 'Ground pound', rarity: 2, note: 'Leap at the rival and come down hard. Hits everything in a wide ring, and half gets through a guard.', cd: 260, f: { s: 24, a: 3, r: 22, dmg: 13, reach: 12.5, pose: 'h' } },
+  swap: { slot: 'skill', name: 'Trade places', rarity: 2, note: 'You and the rival change places in a blink. They are left facing the wrong way.', cd: 240, f: { s: 8, a: 2, r: 6, dmg: 0, pose: 'l2' } },
   mend: { slot: 'skill', name: 'Recentre', rarity: 2, note: 'Gives you 9% spin. You can be hit while you do it.', cd: 420, f: { s: 40, a: 2, r: 8, dmg: 0, pose: 'h' } },
   // another avatar's special, worn in place of your own
   sp_cinderhorn: { slot: 'special', name: 'Stampede', rarity: 3, sp: 'cinderhorn' },
