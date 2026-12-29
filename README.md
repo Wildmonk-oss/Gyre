@@ -55,13 +55,12 @@ That checks the physics, plays sixty whole runs without a screen, opens every sc
 3. Climb the map: battles, tough rivals, mini bosses, shops, encounters, a workbench, and a boss drawn at random from five. Three acts, three lives, and every fight a little harder than the last.
 4. A match is three on three and hidden: you find out who they sent in the tunnel. First to 3 points, 5 against a boss. Outlast them for 1, burst them for 2, over the edge for 2, out through the Xtreme zone for 3.
 5. Launch flat, banked, sliding, sniping or flashing, and drag round the ring to choose where you let go: the floor shows the path your top would take alone. After that nothing steers it but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
-6. When they clash, or when you call it, time stops and the spirits brawl. Every blow is stored in the rival's frozen top and pushes its arrow the way you hit, so get behind them and knock them toward an exit. No swing can be called off: miss or get blocked and you can be punished. Spin is your health and your ammo, and losing a slot of it stuns you.
+6. When they clash, time stops and the spirits brawl. Every blow is stored in the rival's frozen top and pushes its arrow the way you hit, so get behind them and knock them toward an exit. No swing can be called off: miss or get blocked and you can be punished. Spin is your health and your ammo, and losing a slot of it stuns you.
 7. Win blades, metals, assist blades, ratchets, bits, gimmicks, charms, techniques, moves, abilities and launchers on the way. The Collection on the title screen shows them all.
 
 | While they spin | |
 | --- | --- |
 | J K, or 1 2 | Fire ability |
-| Space, or F | Freeze time, when the tops are close |
 
 | While time is stopped | |
 | --- | --- |
@@ -79,15 +78,15 @@ Controllers work as soon as you press a button on them:
 | PlayStation | Xbox | In a fight | In menus |
 | --- | --- | --- | --- |
 | Left stick | Left stick | Move | Move |
-| ✕ | A | Freeze time, dash | Choose |
+| ✕ | A | Dash | Choose |
 | □ | X | Light | Choose |
 | △ | Y | Heavy, hold to wind up | Launch |
 | ○ | B | Grab | Back |
-| L2 | LT | Guard | Move where you let go |
+| L2 | LT | Shield | Move where you let go |
 | R2 | RT | Special, or your skill until it is full | Move where you let go |
-| L1 | LB | First ability; guard while time is stopped | Change top, or page |
+| L1 | LB | First ability; shield while time is stopped | Change top, or page |
 | R1 | RB | Second ability; skill while time is stopped | Change top, or page |
-| Right stick | Right stick | | Scroll, turn your fighter |
+| Right stick | Right stick | | Scroll |
 | Options or touchpad | Menu | Pause and settings | Settings |
 | Create | View | Mute | Mute |
 

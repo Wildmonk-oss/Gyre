@@ -33,6 +33,8 @@ const ZUP = new V3(0, 0, 1),
   V = new V3(),
   QZ = new THREE.Quaternion(),
   QT = new THREE.Quaternion();
+// what each colour means is in hue()
+const TONE = { free: [1, 1, 1], parry: [0.15, 1, 0.35], armor: [0.12, 0.5, 1], caught: [1, 0.1, 0.06] };
 export class FightView {
   constructor(stage) {
     this.stage = stage;
@@ -853,11 +855,20 @@ export class FightView {
       this.burst(e.x, 7, 8, '#9fd0ff', 0.6);
       this.ring(e.x, 7, 5, '#9fd0ff', 0.22);
       this.shake = Math.max(this.shake, 0.12 * sh);
-      this.shield[e.i].k = 1;
+      if (this.bubbles?.[e.i]) this.bubbles[e.i].hit = 1;
+      else this.shield[e.i].k = 1;
     }
     if (e.k === 'wall') {
       this.ring(e.x, 7, 9, '#ffffff', 0.4, 0, 0.12);
       this.shield[e.i].k = 1.6;
+    }
+    if (e.k === 'hit' && (e.ctr || e.pun)) this.men[e.i].caught = 0.4;
+    if (e.k === 'clank') {
+      this.star(e.x, 8, 10, '#ffffff');
+      this.ring(e.x, 8, 16, '#ffffff', 0.35, 0, 0.1);
+      this.ring(e.x, 8, 9, '#ffc21a', 0.3);
+      this.burst(e.x, 8, 44, '#fff0b0', 1.3);
+      this.shake = Math.max(this.shake, 0.45 * sh);
     }
     if (e.k === 'parry') {
       this.star(e.x, 8, 9, '#ffe14a');
@@ -1286,9 +1297,11 @@ export class FightView {
     );
     m.root.visible = e > 0.02 && !(R.gone & (1 << i));
     m.update(act, q, this.cam.position);
+    this.hue(m, R.on ? this.toneOf?.(q) : null, dt);
+    this.bubble(i, X, Y, z0, R.on ? q : null, dt);
     const S = this.shield[i],
       g = i ? -1 : 1;
-    S.k = Math.max((S.k || 0) - dt * 3.2, q.st === 'guard' ? 0.55 : 0);
+    S.k = Math.max((S.k || 0) - dt * 3.2, 0);
     S.o.visible = S.k > 0.02;
     if (S.o.visible) {
       S.o.position.set(X + R.u[0] * g * 0.6, Y + R.u[1] * g * 0.6, 6.6 + z0);
@@ -1298,6 +1311,55 @@ export class FightView {
       S.o.rotateX(Math.PI / 2);
       S.m.uniforms.k.value = S.k;
     }
+  }
+  // One colour for each thing a fighter can be: white, nothing touches them; green, a hit now is parried; blue, small hits do not stop them; red, caught in the middle of something
+  hue(m, tone, dt) {
+    const T = m.k.tone.value,
+      caught = (m.caught = Math.max(0, (m.caught || 0) - dt)),
+      c = caught > 0 ? TONE.caught : TONE[tone];
+    if (c) {
+      T.x = c[0];
+      T.y = c[1];
+      T.z = c[2];
+      T.w = caught > 0 ? Math.min(1, caught * 5) : 1;
+    } else T.w = Math.max(0, T.w - dt * 7);
+  }
+  // the shield: a bubble in its owner's colour, as big as what is left of it
+  bubble(i, x, y, z, q, dt) {
+    const B = ((this.bubbles ||= [])[i] ||= this.newBubble()),
+      on = q && (q.st === 'guard' || q.st === 'blocked');
+    B.k += ((on ? 1 : 0) - B.k) * (1 - Math.exp(-dt * (on ? 26 : 14)));
+    B.hit = Math.max(0, B.hit - dt * 5);
+    B.o.visible = B.k > 0.02;
+    if (!B.o.visible) return;
+    const g = clamp((q?.guard ?? 0) / 100, 0, 1),
+      r = (3.6 + 4.2 * g) * (0.75 + 0.25 * B.k) * (1 + 0.05 * B.hit);
+    B.o.position.set(x, y, z + 6.2);
+    B.o.scale.setScalar(r);
+    B.u.k.value = B.k;
+    B.u.g.value = g;
+    B.u.t.value = this.t;
+    B.u.hit.value = B.hit;
+    B.u.c.value.set(this.seat?.(i) ? '#ff4a36' : '#3d8dff');
+  }
+  newBubble() {
+    const u = { c: { value: new THREE.Color() }, k: { value: 0 }, g: { value: 1 }, t: { value: 0 }, hit: { value: 0 } },
+      o = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 40, 26),
+        new THREE.ShaderMaterial({
+          uniforms: u,
+          transparent: true,
+          depthWrite: false,
+          vertexShader:
+            'varying vec3 n,p,e; void main(){ n=normalize(normalMatrix*normal); p=position; vec4 w=modelViewMatrix*vec4(position,1.); e=normalize(-w.xyz); gl_Position=projectionMatrix*w; }',
+          fragmentShader: `varying vec3 n,p,e; uniform vec3 c; uniform float k,g,t,hit; void main(){ float f=1.-clamp(dot(normalize(n),normalize(e)),0.,1.), low=smoothstep(.45,.12,g);
+            float r=pow(f,2.2), s=smoothstep(.86,.97,sin(p.z*7.+p.x*2.-t*3.)), cr=smoothstep(.05,.0,abs(sin(p.x*9.+sin(p.z*7.)*1.7)*.5+sin(p.y*8.+p.z*5.)*.5))*low;
+            vec3 col=mix(c,vec3(1.,.85,.4),low*(.35+.35*sin(t*22.)))*(.55+1.5*r)+vec3(1.)*(s*.10+cr*.9+hit*.8+smoothstep(.93,.99,f)*.6); gl_FragColor=vec4(col,k*clamp(.20+.75*r+s*.06+cr*.7+hit*.4,0.,1.)); }`,
+        }),
+      );
+    o.renderOrder = 6;
+    this.scene.add(o);
+    return { o, u, k: 0, hit: 0 };
   }
   // ---- stasis: gold chains round each frozen top, and an arrow on the floor with what is stored in it ----
   // ice: { ang: where each top will go, f: how hard, 0 to 1, left: of the time }
@@ -1368,7 +1430,7 @@ export class FightView {
     return (this.spot ||= [0, 1].map((i) => {
       const m = new THREE.Mesh(
         new THREE.RingGeometry(3.1, 3.75, 40),
-        new THREE.MeshBasicMaterial({ color: i ? '#4aa8ff' : '#ff4a32', transparent: true, opacity: 0.9, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: i ? '#ff4a36' : '#3d8dff', transparent: true, opacity: 0.9, depthWrite: false }),
       );
       m.renderOrder = -1;
       this.scene.add(m);
@@ -1467,6 +1529,7 @@ export class FightView {
     const G = this.iced();
     const spot = this.spots();
     spot.forEach((m, i) => {
+      m.material.color.set(this.seat?.(i) ? '#ff4a36' : '#3d8dff');
       const r = this.men[i]?.root;
       m.visible = !!ice && !!r?.visible;
       if (m.visible) m.position.set(r.position.x, r.position.y, r.position.z - (this.men[i].fold || 0) * 3.4 + 0.25);

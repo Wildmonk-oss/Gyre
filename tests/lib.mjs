@@ -73,6 +73,15 @@ export async function open(b, base, { size = DESK, store = {}, hash = '', before
   page.on('console', (m) => {
     if (m.type() === 'error' && !/Failed to load resource|GL_|0\.peerjs\.com/.test(m.text())) page.errors.push(m.text().slice(0, 500));
   });
+  // a picture, model or sound that is not where the game looks for it
+  page.on(
+    'response',
+    (r) =>
+      r.status() === 404 &&
+      r.url().startsWith(base) &&
+      !/favicon/.test(r.url()) &&
+      page.errors.push('not there: ' + r.url().slice(base.length)),
+  );
   page.on('dialog', (d) => d.dismiss());
   // three.js from node_modules, so a test never waits for the internet
   const three = path.join(ROOT, 'node_modules', 'three');
@@ -125,6 +134,14 @@ export async function photo(page, name) {
   await page.screenshot({ path: path.join(OUT, name + '.png'), timeout: 90000 });
 }
 
+// every sculpted fighter has arrived
+export async function models(page) {
+  for (let i = 0; i < 300; i++) {
+    if ((await page.evaluate(async () => Object.keys((await import('./rogue/avatar.js')).SCULPT).length)) >= 14) return;
+    await wait(300);
+  }
+}
+
 // ---------- shortcuts ----------
 // a new run with the opening picks made: the first three spirits, the first two abilities
 export async function newRun(page) {
@@ -150,7 +167,7 @@ export const visit = (page, type) =>
     Object.assign(d.map[1][x], { type: t, paid: 0, done: false });
     __gb.acts.go(1, x);
   }, type);
-// hands that play: they pick, launch, freeze, close in and hit. Slow machines need it: a fight is minutes of real time without a graphics card
+// hands that play: they pick, launch, close in and hit. Slow machines need it: a fight is minutes of real time without a graphics card
 export const autoplay = (page) =>
   page.evaluate(() => {
     self.STATE = { freezes: 0, hits: 0 };
@@ -174,7 +191,6 @@ export const autoplay = (page) =>
       };
       if (!b.sta) {
         b.stick = null;
-        if (Math.random() < 0.15) tap('f', 60);
         if (Math.random() < 0.05) g.acts.ab(Math.floor(Math.random() * 2));
         return;
       }

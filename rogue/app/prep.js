@@ -46,7 +46,7 @@ import { ringside, seat } from './panel.js';
 import { faced } from './collection.js';
 import { art } from './climb.js';
 import { ST } from './people.js';
-import { battle, duo, mkWorker } from './battle.js';
+import { badge, battle, duo, mkWorker } from './battle.js';
 import { scoreHtml } from './fighthud.js';
 import { vs } from './versus.js';
 import { netRip } from './netfight.js';
@@ -321,7 +321,7 @@ export function prep() {
     M_.used[0],
     game.run.d.me,
     true,
-  )}${gm(b.gm)}</div><div class="where"><b>${PLACES[whereAt(game.foe)].name}</b><span><i>${ARENA_PRESETS[game.foe.arena].name}.</i> ${ARENA_PRESETS[game.foe.arena].note}</span>${shown_ ? '' : `<em>${M_.back === M_.r && M_.r > 1 ? 'Everyone is back. ' : ''}${game.foe.net ? `Neither of you sees who the other sends until the tunnel.` : M_.last === 0 ? 'You took the last round, so they see your pick first.' : 'You find out who they send in the tunnel.'}</em>`}</div><div class="bill" aria-hidden="true"><b style="--c:${pairOf(b.colors)[1]}">${esc(B.name)}</b><i>vs</i><b style="--c:${pairOf(game.foe.build.colors)[1]}">${esc(shown_ ? A.name : game.foe.rival.split(' ').at(-1))}</b><small>${game.foe.versus ? (([a, b]) => (a + b ? `Matches won ${a} : ${b}` : 'First match'))(game.foe.net ? game.net.won : vs.won) : game.foe.type === 'boss' ? 'Keeper’s match' : game.foe.type === 'fight' ? 'Crown Circuit' : 'Featured match'}. First to ${M_.to}</small></div><div class="side r"><h2>${esc(shown_ ? game.foe.build.name : game.foe.rival)}</h2><p>${shown_ ? esc(game.foe.rival) : ''}${game.foe.title ? (shown_ ? ', ' : '') + game.foe.title : ''}</p>${
+  )}${gm(b.gm)}</div><div class="where"><b>${PLACES[whereAt(game.foe)].name}</b><span><i>${ARENA_PRESETS[game.foe.arena].name}.</i> ${ARENA_PRESETS[game.foe.arena].note}</span>${shown_ ? '' : `<em>${M_.back === M_.r && M_.r > 1 ? 'Everyone is back. ' : ''}${game.foe.net ? `Neither of you sees who the other sends until the tunnel.` : M_.last === 0 ? 'You took the last round, so they see your pick first.' : 'You find out who they send in the tunnel.'}</em>`}</div><div class="bill" aria-hidden="true"><b style="--c:${pairOf(b.colors)[1]}">${badge(0)}${esc(B.name)}</b><i>vs</i><b style="--c:${pairOf(game.foe.build.colors)[1]}">${badge(1)}${esc(shown_ ? A.name : game.foe.rival.split(' ').at(-1))}</b><small>${game.foe.versus ? (([a, b]) => (a + b ? `Matches won ${a} : ${b}` : 'First match'))(game.foe.net ? game.net.won : vs.won) : game.foe.type === 'boss' ? 'Keeper’s match' : game.foe.type === 'fight' ? 'Crown Circuit' : 'Featured match'}. First to ${M_.to}</small></div><div class="side r"><h2>${esc(shown_ ? game.foe.build.name : game.foe.rival)}</h2><p>${shown_ ? esc(game.foe.rival) : ''}${game.foe.title ? (shown_ ? ', ' : '') + game.foe.title : ''}</p>${
     shown_
       ? trio(
           game.foe.team.map((t) => t.build),

@@ -1,4 +1,5 @@
 // After a round and after a match: the score, the reward, the next act, the end.
+import { graduate } from './lesson.js';
 import { pairOf } from '../gui.js';
 import { ACT_STORY, ENDING } from '../lore.js';
 import { stageOf } from '../run.js';
@@ -62,6 +63,7 @@ export function finish() {
   if (game.bt.fin) return;
   const M = game.bt.live;
   if (M && roundOver()) return;
+  if (M && game.foe.lesson) return graduate(M);
   if (M && game.foe.versus) return versusEnd(M);
   if (M) {
     delete game.foe.match;

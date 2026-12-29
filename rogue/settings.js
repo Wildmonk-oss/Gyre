@@ -172,7 +172,7 @@ export class Settings {
             'Controls',
             [
               ['auto', 'Auto'],
-              ['keys', 'Keyboard'],
+              ['keys', 'Keys'],
               ['ps', 'PS5'],
               ['pad', 'Xbox'],
             ],

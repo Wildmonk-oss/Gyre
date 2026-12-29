@@ -1,7 +1,6 @@
 // A match across two screens. The host runs the fight as if two people sat at its own screen; on the other screen nothing is worked out, only shown (bt.far).
 // Rounds are numbered by netKey, so nothing late can land in the wrong one.
 import { ARENA_PRESETS } from '../../physics.js';
-import { STASIS } from '../brawl.js';
 import { pairOf } from '../gui.js';
 import { Run, assemble, clamp, freshOf } from '../run.js';
 import { STANCES } from '../bake.js';
@@ -17,7 +16,7 @@ import { aim, film, stance } from './prep.js';
 import { battle, phys, seatFov, shotEnd } from './battle.js';
 import { used } from './spinhud.js';
 import { clearGoo, dome, energy } from './events.js';
-import { apart, flipOf, freeze, gapOf, liveEnd, liveRate, mayFreeze, thaw, wrap } from './stasis.js';
+import { flipOf, freeze, gapOf, liveEnd, liveRate, thaw, wrap } from './stasis.js';
 import { clearSlabs, liveSay } from './blows.js';
 import { H2, down, down2, input } from './input.js';
 import { mapOk } from './maps.js';
@@ -266,7 +265,7 @@ function netPlay(m) {
         game.bt.pl.t = s.t;
         game.bt.pl.sample();
       }
-      freeze(e.z);
+      freeze();
     }
   if (!s.z && game.bt.sta) thaw();
   Mirror.give(f, game.bt.brawl, s);
@@ -310,15 +309,11 @@ export function farFight(dt) {
     const s = game.bt.stick || [(down.has('R') ? 1 : 0) - (down.has('L') ? 1 : 0), (down.has('W') ? 1 : 0) - (down.has('X') ? 1 : 0)],
       v = s.map((x) => Math.round(x * 50) / 50),
       d = (down.has('g') ? 'g' : '') + (down.has('h') ? 'h' : '') + (down.has('l') ? 'l' : ''),
-      h = [...'lhsduft'].filter((k) => I[k]).join('') + (I.gp ? 'G' : ''),
+      h = [...'lhsdut'].filter((k) => I[k]).join('') + (I.gp ? 'G' : ''),
       k = v + d;
     if (h || k !== game.bt.said) {
       game.bt.said = k;
       game.net.link.send({ k: 'i', r: game.bt.r, s: v, d, h, ...(f.q && !f.q.i ? { q: f.q.f } : null) });
-    }
-    if (I.f && !game.bt.sta && !mayFreeze()) {
-      sfx.play('no');
-      if (game.bt.froze && apart() >= STASIS.reach) call('Too far apart', '', 500, true);
     }
   }
   if (pl.t >= 0.5) game.bt.began = 1;

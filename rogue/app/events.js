@@ -1,5 +1,6 @@
 // What the tops do to each other, as light, sound and words.
 import * as THREE from 'three';
+import { hear } from './lesson.js';
 import { BITS } from '../brawl.js';
 import { pairOf } from '../gui.js';
 import { clamp } from '../run.js';
@@ -42,7 +43,7 @@ const BURN = {
 };
 
 const GIMSAY = {
-  slam: () => 'Slam!',
+  slam: (e) => ({ magnet: 'Reeled in!', anchor: 'Bounced off!', ghost: 'Out of nowhere!' })[e.id] || 'Slam!',
   ab: (e) => ABILITIES[e.id].name + (e.syn ? ' +' : ''),
   dash: () => 'Rail dash',
   barrier: (e) => (e.on ? 'Centrifuge Wall out' : null),
@@ -265,8 +266,8 @@ function puddle(e) {
   for (let i = 0; i < P.count; i++) {
     const an = Math.atan2(P.getY(i), P.getX(i)),
       w = 1 + ((0.12 * Math.sin(an * 5) + 0.07 * Math.sin(an * 9 + 2)) * Math.hypot(P.getX(i), P.getY(i))) / R,
-      x = e.p[0] + (P.getX(i) / 100) * w,
-      y = e.p[1] + (P.getY(i) / 100) * w;
+      x = e.at[0] + (P.getX(i) / 100) * w,
+      y = e.at[1] + (P.getY(i) / 100) * w;
     game.bt.ar.floor(x, y, o);
     P.setXYZ(i, x * 100, y * 100, o[0] * 100 + 0.12);
   }
@@ -361,6 +362,7 @@ export function events(to) {
     else if (e.type === 'gim') {
       if (e.id === 'ghost') game.bt.thin = [e.a, e.t + e.dur];
       if (e.k === 'ab' && e.id === 'slime') puddle(e);
+      if (e.k === 'ab' && !e.a) hear(e);
       if (e.k === 'slam') {
         if (game.bt.f && !game.bt.far && e.a < 2)
           game.bt.f.slam(1 - e.a, 8, 34) && (game.bt.f.p[e.a].meter = Math.min(100, game.bt.f.p[e.a].meter + 20));

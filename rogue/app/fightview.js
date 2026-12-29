@@ -4,7 +4,7 @@ import { lipAt } from '../stadiums.js';
 import { clamp } from '../run.js';
 import { game, sfx, show_, stage } from './core.js';
 import { film } from './prep.js';
-import { FOV0, cam, camPlace } from './battle.js';
+import { FOV0, cam, camPlace, seatOf } from './battle.js';
 import { dome, energy, ring, shout, showSays } from './events.js';
 import { LIVE_PACE, flipOf, gapOf } from './stasis.js';
 import { slabStep } from './blows.js';
@@ -105,6 +105,8 @@ export function liveDraw(dt) {
   }
   const S = game.bt.sta,
     W = game.bt.brawl;
+  game.view.toneOf = (q) => f.tone(q);
+  game.view.seat = (i) => (game.foe.versus ? seatOf(i) : i);
   game.view.live(dt, f, B, game.bt.ar, {
     on: !!S,
     k: f.q ? { special: 0.3, brace: 0.3, lock: 0.5, chain: 1, burst: 0.08 }[f.q.role] : f.stop > 0 ? 0.08 : 1,

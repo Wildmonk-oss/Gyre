@@ -27,7 +27,7 @@ import { finish } from './result.js';
 import { netKey } from './online.js';
 import { farFight, farRate, netBout, netPulls, netSet, netSnap, passOn } from './netfight.js';
 
-export const LANE = ['#f0442c', '#2f8fff'];
+export const LANE = ['#2f8fff', '#f0442c'];
 let jid = 0;
 const LC = LANE.map((c) => new THREE.Color(c));
 export const cam = { az: -1.4, el: 0.7, dist: 62, tx: 0, ty: 0, tz: 1 };
@@ -38,6 +38,10 @@ export const phys = (m) => {
 };
 
 export const duo = () => !!game.foe?.versus && !game.foe.net; // duo: two players on this one screen
+// two people, on one screen or two: who is P1 and who is P2. Online the one who was called is P1, so both screens say the same
+export const people = () => !!game.foe?.versus;
+export const seatOf = (i) => (game.foe.net && !game.net?.host ? 1 - i : i);
+export const badge = (i, more = '') => (people() ? `<i class="pn p${seatOf(i) + 1}">P${seatOf(i) + 1}${more}</i>` : '');
 
 // The round has been called and scored. An ability pressed in its last moment may still come back from the worker with another ending: that one no longer counts, on either screen.
 function tooLate(m) {

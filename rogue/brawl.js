@@ -3,7 +3,9 @@ import { XBITS, fold } from './xparts.js';
 import { dodge } from './bullets.js';
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
-export const STASIS = { len: 330, reach: 0.1, auto: 2.4, again: 1.2, size: 178 }; // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
+// len: frames a fight lasts. auto: seconds of spinning before a clash starts the next one.
+// size: how big the fighters stand (see LIVE in view.js). huge, soon: a hit this hard (newtons) starts one early, once this many seconds have gone by
+export const STASIS = { len: 330, auto: 8, size: 178, huge: 600, soon: 2.5 };
 // ---- spin is the ammunition ----
 // Every swing is paid for out of the top's own spin, as a share of a full one. Land it and all of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
@@ -310,20 +312,18 @@ export class Brawl {
         x = A ? A[0] : P[i][0] - P[j][0],
         y = A ? A[1] : P[i][1] - P[j][1],
         l = Math.hypot(x, y) || 1;
-      this.add(
-        i,
-        x / l,
-        y / l,
+      const shove =
         v *
-          (b.knock || 1) *
-          this.edge[j] *
-          this.mul[j][1] *
-          this.grown(j) *
-          this.heft(j) *
-          (this.bit[i].held || 1) *
-          (this.f.p[i].G?.has('roller') ? 0.75 : 1) *
-          (this.f.p[j].G?.has('stage') && this.f.p[j].o.stage === 'low' && this.f.p[j].st === 'h' ? 1.2 : 1),
-      );
+        (b.knock || 1) *
+        this.edge[j] *
+        this.mul[j][1] *
+        this.grown(j) *
+        this.heft(j) *
+        (this.bit[i].held || 1) *
+        (this.f.p[i].G?.has('roller') ? 0.75 : 1) *
+        (this.f.p[j].G?.has('stage') && this.f.p[j].o.stage === 'low' && this.f.p[j].st === 'h' ? 1.2 : 1);
+      this.add(i, x / l, y / l, shove);
+      this.ease(j, shove);
       this.blows[i]++;
     }
     if (P) {
@@ -335,6 +335,15 @@ export class Brawl {
     const F = this.force[i];
     F[0] += x * v;
     F[1] += y * v;
+  }
+  // tug of war: a blow you land takes as much off the push waiting in your own top as it puts into theirs
+  ease(i, v) {
+    const F = this.force[i],
+      l = Math.hypot(F[0], F[1]);
+    if (!l) return;
+    const k = Math.max(0, 1 - v / l);
+    F[0] *= k;
+    F[1] *= k;
   }
   // one frame. on: time is stopped
   tick(on) {

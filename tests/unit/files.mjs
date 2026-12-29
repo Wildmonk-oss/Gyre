@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AVATARS } from '../../rogue/data.js';
+import { PLACES } from '../../rogue/places.js';
 import { finish, ok, ROOT } from '../lib.mjs';
 
 const here = (f) => fs.existsSync(path.join(ROOT, f));
@@ -13,6 +14,11 @@ for (const dir of ['.', 'rogue', 'rogue/app']) {
       const to = path.join(dir, m[1]);
       if (!here(to)) missing.push(`${dir}/${f} wants ${to}`);
     }
+    // names filled in while playing, like `../spots/${id}.webp`: at least the folder has to be the right one
+    for (const m of text.matchAll(/new URL\(\s*['"`](\.{1,2}\/[^'"`$]*\/)/g)) {
+      const to = path.join(dir, m[1]);
+      if (!here(to)) missing.push(`${dir}/${f} looks in ${to}`);
+    }
   }
 }
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -21,5 +27,10 @@ for (const id in AVATARS) {
   for (const f of [`rogue/faces/${id}.webp`, `rogue/cuts/${id}.webp`, `rogue/models/${AVATARS[id].look}.glb`])
     if (!here(f)) missing.push(`${id} wants ${f}`);
 }
+// a painting for every place, and for everybody you can meet
+for (const id of Object.keys(PLACES)) if (!here(`rogue/arenas/${id}.webp`)) missing.push(`the place ${id} wants a painting`);
+const met = fs.readFileSync(path.join(ROOT, 'rogue/stalls.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'rogue/app/people.js'), 'utf8');
+for (const m of met.matchAll(/(?:spot|readySpot)\('(\w+)'\)/g))
+  if (!here(`rogue/spots/${m[1]}.webp`)) missing.push(`spot('${m[1]}') wants a painting`);
 ok('everything asked for is there', !missing.length, missing);
 finish();

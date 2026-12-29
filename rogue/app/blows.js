@@ -9,7 +9,7 @@ import { KITS } from '../kits.js';
 import { $, call, game, sfx, stage } from './core.js';
 import { duo } from './battle.js';
 import { cheer, dome, shout } from './events.js';
-import { qteSaid } from './fighthud.js';
+import { qteSaid, denied } from './fighthud.js';
 
 // the weight of a blow: a crack on top, a body under it, a flash, a shove of the picture, and gold running into the metal
 function thump(e, f) {
@@ -335,6 +335,11 @@ function fightEvent(e, f) {
     sfx.play('tick');
     return;
   }
+  if (e.k === 'deny') return denied(e);
+  if (e.k === 'clank') {
+    sfx.play('clash');
+    call('Bounced off', '', 500, true);
+  }
   game.view.event(e, f);
   if (e.k === 'beat') sfx.play(e.n === 'miss' ? 'no' : e.n === 'tap' ? 'tick' : 'ui');
   if (e.k === 'qend') qteSaid(e);
@@ -384,7 +389,7 @@ function fightEvent(e, f) {
   }
   if (e.k === 'parry') call('Parry', '', 500, true);
   if (e.k === 'burst') call('Burst', '', 600, true);
-  if (e.k === 'crush') call('Guard broken', '', 700, true);
+  if (e.k === 'crush') call('Shield broken', '', 700, true);
   if (e.k === 'special' && f.p[e.i].spk === 'vorhelm') sfx.play('breath');
   if (e.k === 'special') shout('big', e.i, AVATARS[f.p[e.i].spk].special);
   if (e.k === 'skill') call(MOVE_LIST[e.id].name, '', 550, true);

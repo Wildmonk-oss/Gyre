@@ -14,7 +14,7 @@ import { prep } from './prep.js';
 const said = () => (game.run.d.seed || 0) + (game.run.d.at?.[0] || 0) * 3 + (game.run.d.at?.[1] || 0) + game.run.d.act;
 
 // where you are: a painting of the place behind whoever is in it (spots/). Asked again without a name, it stays where it was
-let spot_ = '';
+let spot_ = 'market'; // after a reload nobody has said where yet
 
 const spotUrl = (id) => new URL(`../spots/${id}.webp`, import.meta.url).href;
 

@@ -1,6 +1,6 @@
 // The game picks its own picture quality from how fast frames come. A quick machine that hitches while something loads must stay sharp, or get sharp again; a slow one must step down.
 // The clock is a pretend one: every frame says it took as long as this file says.
-import { browser, draw, finish, ok, open, serve, until, wait } from '../lib.mjs';
+import { browser, draw, finish, models, ok, open, serve, wait } from '../lib.mjs';
 
 const clock = () => {
   const real = requestAnimationFrame.bind(self);
@@ -12,7 +12,7 @@ const site = await serve();
 const b = await browser();
 const page = await open(b, site.url, { before: clock, store: { pace: 5 } });
 await draw(page, false);
-await until(page, () => performance.getEntriesByType('resource').filter((e) => /\.glb$/.test(e.name)).length >= 14, 60);
+await models(page);
 await wait(3000);
 const run = async (step, seconds) => {
   await page.evaluate((s) => {

@@ -5,10 +5,9 @@ import { styleSay } from '../styles.js';
 import { clamp } from '../run.js';
 import { KITS } from '../kits.js';
 import { $, call, esc, game, hud, sfx, stage } from './core.js';
-import { LANE, duo } from './battle.js';
+import { LANE, badge, duo, people, seatOf } from './battle.js';
 import { abHud, abTick, saveHud, set } from './spinhud.js';
 import { ring } from './events.js';
-import { mayFreeze } from './stasis.js';
 import { scr } from './fightview.js';
 import { PAD, lift, press } from './input.js';
 import { pads } from './pads.js';
@@ -27,19 +26,27 @@ export function liveHud() {
       return `<div class="sg${K.pips ? ' pips' : ''}" style="--n:${K.pips || 1}"><em>${K.name}</em><i><u></u></i></div>`;
     },
     card = (i) =>
-      `<div class="card live ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(game.bt.cfg.specs[i].name)}</b><div class="bar spin" data-l="Spin" style="--s:${i && game.foe.type === 'boss' ? 4 : 3}"><u></u><i class="safe"></i></div><div class="pins" aria-label="Lock pins"><i></i><i></i><i></i></div><div class="bar sm sup" data-l="Special" style="--c:#ffd12e"><u></u></div><small></small>${sg(i)}</div>`;
+      `<div class="card live ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${badge(i)}${esc(game.bt.cfg.specs[i].name)}</b><div class="bar spin" data-l="Spin" style="--s:${i && game.foe.type === 'boss' ? 4 : 3}"><u></u><i class="safe"></i></div><div class="pins" aria-label="Lock pins"><i></i><i></i><i></i></div><div class="bar sm sup" data-l="Special" style="--c:#ffd12e"><u></u></div><small></small>${sg(i)}</div>`;
   hud.innerHTML =
     card(0) +
     card(1) +
-    `<div id="match"></div>${duo() ? '<div class="who p1">P1</div><div class="who p2">P2</div>' : ''}<div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="abs" class="live"></div><div id="ice" hidden><i></i><b></b></div><div id="you">You</div><div id="keys" class="live"></div>` +
+    `<div id="match"></div>${[0, 1]
+      .map(
+        (i) =>
+          `<div class="over"><div class="deny" hidden></div><div class="stun" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle r="15" cx="20" cy="20"/><circle class="t" r="15" cx="20" cy="20" pathLength="100"/></svg><span><b></b><i></i></span><em aria-hidden="true">★</em><em aria-hidden="true">★</em><em aria-hidden="true">★</em></div>${people() ? `<div class="who p${seatOf(i) + 1}">P${seatOf(i) + 1}${game.foe.net && !i ? ' You' : ''}</div>` : ''}</div>`,
+      )
+      .join(
+        '',
+      )}<div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="abs" class="live"></div><div id="ice" hidden><i></i><b></b></div><div id="you">You</div><div id="next"><i></i><b></b></div><div id="keys" class="live"></div>` +
     PAD.replace('id="pad"', `id="pad" class="live${game.bt.f.p[0].M.sk ? '' : ' noskill'}"`).replace(
       '</div>',
-      '<div id="stick"><i></i></div><button data-k="f" class="freeze">Freeze</button></div>',
+      '<div id="stick"><i></i></div></div>',
     );
   keysHud();
   score_();
   abHud();
   document.body.classList.toggle('duo', duo());
+  document.body.classList.toggle('people', people());
   $('#pad')
     .querySelectorAll('button')
     .forEach((b) => {
@@ -114,21 +121,21 @@ export function keysHud() {
       K('Space', 'Dash', 'd') +
       K('J', 'Light', 'l') +
       K('K', 'Heavy', 'h') +
-      K('L', 'Guard') +
+      K('L', 'Shield') +
       K('O', 'Grab') +
       (game.bt.f.p[0].M.sk ? K('U', 'Skill', 'u') : '') +
       K('I', 'Special')
-    : K('Space', 'Freeze time', 'f');
+    : '';
   const q2 = (k, t) => K(k, t, '', 'pad', 1);
   if (two && pads.count)
     e.insertAdjacentHTML(
       'beforeend',
-      `<div class="for2">${game.bt.sta ? q2('W A S D', 'Move') + q2('Space', 'Dash') + q2('J', 'Light') + q2('K', 'Heavy') + q2('L', 'Guard') + q2('O', 'Grab') + q2('U', 'Skill') + q2('I', 'Special') : q2('F', 'Freeze time')}</div>`,
+      `<div class="for2">${game.bt.sta ? q2('W A S D', 'Move') + q2('Space', 'Dash') + q2('J', 'Light') + q2('K', 'Heavy') + q2('L', 'Shield') + q2('O', 'Grab') + q2('U', 'Skill') + q2('I', 'Special') : ''}</div>`,
     );
   if (two && !pads.count)
     e.insertAdjacentHTML(
       'beforeend',
-      `<div class="for2">${game.bt.sta ? K('Arrows', 'Move') + K('0', 'Dash') + K('1', 'Light') + K('2', 'Heavy') + K('3', 'Guard') + K('3 + 1', 'Grab') + K('.', 'Skill') + K('5', 'Special') : K('Enter', 'Freeze time')}</div>`,
+      `<div class="for2">${game.bt.sta ? K('Arrows', 'Move') + K('0', 'Dash') + K('1', 'Light') + K('2', 'Heavy') + K('3', 'Shield') + K('3 + 1', 'Grab') + K('.', 'Skill') + K('5', 'Special') : ''}</div>`,
     );
 }
 
@@ -152,8 +159,18 @@ export function hudLive() {
         e.style.opacity = w ? 0.4 : '';
       }
   }
-  const ok = mayFreeze();
-  for (const e of document.querySelectorAll('#keys .f,#pad .freeze')) e.classList.toggle('ready', ok);
+  // when the next fight comes: the tops start it themselves, by hitting each other
+  {
+    const e = $('#next'),
+      k = !game.bt.froze ? 1 : clamp(game.bt.since / STASIS.auto, 0, 1);
+    e.hidden = !!game.bt.sta || !!game.bt.endT || !!game.bt.brink || !game.bt.began;
+    e.firstElementChild.style.transform = `scaleX(${k})`;
+    if (e.k !== k >= 1) {
+      e.k = k >= 1;
+      e.classList.toggle('on', e.k);
+      e.lastElementChild.textContent = e.k ? 'Next clash starts a fight' : 'Next fight';
+    }
+  }
   const pl = game.bt.pl,
     s = pl.stat(pl.t),
     f = game.bt.f;
@@ -238,19 +255,54 @@ export function lipHud(dt) {
   });
 }
 
+// over each fighter's head: who they are, how long they are stopped for, and why a press did nothing
+const STOPPED = { crush: 'Shield broken', ko: 'Down', stun: 'Stunned' };
+let boxes = [];
+
+export function denied(e) {
+  if (e.i && !duo()) return;
+  const q = boxes[e.i]?.querySelector('.deny');
+  if (!q) return;
+  q.textContent = e.why;
+  q.hidden = false;
+  q.style.animation = 'none';
+  void q.offsetWidth;
+  q.style.animation = '';
+  clearTimeout(q.t);
+  q.t = setTimeout(() => (q.hidden = true), 1000);
+  if (e.i === 0 || duo()) sfx.play('no');
+}
+
 export function overHud() {
-  if (duo())
-    document.querySelectorAll('#hud .who').forEach((q, i) => {
-      const S = game.bt.sta,
-        P = game.bt.pl.bodies[i],
-        w = S ? game.bt.W[i] : P.s,
-        [a, b] = scr([w[0], w[1], S ? game.bt.Hz[i] + 12.5 / STASIS.size : P.s[2] + 0.035]);
-      q.style.transform = `translate(${a}px,${b}px) translate(-50%,-100%)`;
-      q.hidden = !!game.bt.endT || !!game.bt.brink;
-    });
+  const S = game.bt.sta;
+  if (!boxes[0]?.isConnected) boxes = [...document.querySelectorAll('#hud .over')];
+  boxes.forEach((e, i) => {
+    const P = game.bt.pl.bodies[i],
+      w = S ? game.bt.W[i] : P.s,
+      [a, b] = scr([w[0], w[1], S ? game.bt.Hz[i] + 13.5 / STASIS.size : P.s[2] + 0.035]);
+    e.style.transform = `translate(${a}px,${Math.max(b, 150)}px) translate(-50%,-100%)`;
+    e.hidden = !!game.bt.endT || !!game.bt.brink;
+    if (!S) e.firstElementChild.hidden = true;
+    const f = game.bt.f,
+      q = f.p[i],
+      s = e.children[1],
+      left = S && STOPPED[q.st] ? f.stuck(q) : 0;
+    if (left > 0 && s.from !== q.st + q.cause) {
+      s.from = q.st + q.cause;
+      s.all = 0;
+    }
+    s.all = Math.max(s.all || 0, left);
+    const on = left > 0 && s.all >= 20;
+    if (s.hidden === on) s.hidden = !on;
+    if (!left) s.from = '';
+    if (!on) return;
+    s.querySelector('.t').style.strokeDashoffset = 100 - (100 * left) / s.all;
+    const t = STOPPED[q.st];
+    if (s.t !== t) s.querySelector('b').textContent = s.t = t;
+    s.querySelector('i').textContent = (Math.ceil(left / 6) / 10).toFixed(1);
+  });
   const y = $('#you'),
     P = game.bt.pl.bodies[0],
-    S = game.bt.sta,
     e = $('#ice');
   if (!y) return;
   const w = S ? game.bt.W[0] : P.s,

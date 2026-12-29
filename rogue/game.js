@@ -31,6 +31,7 @@ import './app/result.js';
 import { lift, press } from './app/input.js';
 import './app/versus.js';
 import './app/maps.js';
+import { lessonTick } from './app/lesson.js';
 import './app/online.js';
 import { knock, netEnd, netTick } from './app/netfight.js';
 import { padStep } from './app/pads.js';
@@ -161,6 +162,7 @@ function tick(now) {
     !!(game.bt?.f && game.mode === 'battle' && !game.bt.endT && game.bt.brawl.left(0) < (music.hot ? 0.4 : 0.34)),
   );
   try {
+    lessonTick(dt);
     if (game.mode === 'battle') battleTick(dt * pace);
     else if (game.mode === 'load') shotFrame(dt);
     else if (!pactTick(dt) && !boardTick(dt)) {
