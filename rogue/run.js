@@ -8,7 +8,7 @@ import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
 import { STYLES } from './kits.js';
 import { ABILITIES } from './abilities.js';
 import { LAUNCHERS, PATH } from './launch.js';
-import { THEMES, RAIL_ARENAS, BOSS_ARENAS } from './stadiums.js';
+import { THEMES, RAIL_ARENAS, BOSS_ARENAS, REGION_ARENAS, SEAM } from './stadiums.js';
 export const ROWS = 7, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---- every part shows on the fighter: this list is what gear.js models ----
@@ -47,7 +47,7 @@ export function makeMap(act, r) {
   for (let y = 0; y < ROWS - 1; y++) { const A = rows[y], Z = rows[y + 1]; let lo = 0; A.forEach((n, i) => { const c = Math.min(Z.length - 1, Math.max(lo, Math.round((i / Math.max(1, A.length - 1)) * (Z.length - 1)))); n.next.push(c); if (r() < .55 && c + 1 < Z.length) n.next.push(c + 1); lo = Math.max(...n.next); if (r() < .5) lo = Math.max(c, lo - 0); }); Z.forEach((_, j) => { if (!A.some(n => n.next.includes(j))) A.reduce((p, n) => Math.abs(n.u - Z[j].u) < Math.abs(p.u - Z[j].u) ? n : p).next.push(j); }); }
   // two mini bosses in the second battle row, so there is always a way round them
   { const free = y => rows[y].filter(n => n.type !== 'elite'), L = free(2).length > 1 ? free(2) : [...free(2), ...free(4)], ids = Object.keys(MINIS); for (let k = 0; k < 2 && L.length; k++) { const n = L.splice(Math.floor(r() * L.length), 1)[0]; n.type = 'mini'; n.mini = ids.splice(Math.floor(r() * ids.length), 1)[0]; } }
-  for (const row of rows) for (const n of row) if (['fight', 'elite', 'mini'].includes(n.type)) n.arena = RAIL_ARENAS[act][Math.floor(r() * RAIL_ARENAS[act].length)]; rows[ROWS - 1][0].arena = BOSS_ARENAS[act]; return rows;
+  for (const row of rows) for (const n of row) if (['fight', 'elite', 'mini'].includes(n.type)) { const L = REGION_ARENAS[act][n.y < SEAM ? 0 : 1]; n.arena = L[Math.floor(r() * L.length)]; } rows[ROWS - 1][0].arena = BOSS_ARENAS[act]; return rows;
 }
 // each style's common launcher, handed out two to a starter so every run can try all three
 const FIRST = { redline: 'crank', tailwind: 'clicker', ironrow: 'ripcord', backwash: 'clicker', nightshift: 'ripcord', lamplight: 'crank', jadecrown: 'ripcord', deepwater: 'clicker', wildfire: 'crank', blossom: 'clicker', hornbreaker: 'ripcord' };

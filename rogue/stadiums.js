@@ -24,6 +24,8 @@ const P = ARENA_PRESETS; Object.assign(P, {
   xorder: { ...P.xgates, name: 'Gate Run', note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.', gim: 'order', seq: [1, 0, 1, 0, 1, 1, 1, 0, 0] },
 });
 export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder', 'xpop'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge', 'xpop'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
+// Two regions to an act, and each keeps its own kinds of ring (worldmap.js paints them, places.js builds them)
+export const REGION_ARENAS = [[['xtight', 'xline', 'xring', 'xgates'], ['xpop', 'xturn', 'xinf', 'xsumo']], [['xcharge', 'xline', 'xdrop', 'xdouble'], ['xpiston', 'xpress', 'xgates', 'xpop']], [['xorder', 'xsumo', 'xring', 'xdouble'], ['xportal', 'xcharge', 'xpress', 'xdrop', 'xinf']]], SEAM = 4;
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
 // The Over pockets are always open, level with the floor. Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
 // seq: a rhythm of its own, in half beats, 1 for open.

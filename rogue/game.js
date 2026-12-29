@@ -8,7 +8,7 @@ import { statsOf } from '../random.js';
 import { FightView } from './view.js';
 import { Brawl, STASIS, linedUp, exitFrom, BITS, TYPES, beatIt, BEATS } from './brawl.js';
 import { pack } from './host.js';
-import { finishOf, FINISH, lipAt, LIPS } from './stadiums.js';
+import { finishOf, FINISH, lipAt, LIPS, SEAM } from './stadiums.js';
 import { Board, PARTS, partOf } from './blueprint.js';
 import { styleOf, styleSay } from './styles.js';
 import { Music } from './music.js';
@@ -23,6 +23,7 @@ import { STANCES } from './bake.js';
 import { TIPS, AVATARS, GIMMICKS, STARTERS, BOSSES, ACTS, EVENTS, METALS, MATS, BLADES, TRAITS, ASSISTS } from './data.js';
 import { graph } from './graph.js';
 import { npc, MET } from './people.js';
+import { worldMap } from './worldmap.js';
 import { icon, face, info, says, card as cardOf, setArt } from './icons.js';
 import { STATS, NUMS, bitText, moveText } from './plain.js';
 import { Sfx } from './sfx.js';
@@ -51,7 +52,7 @@ const music = new Music(sound, musicOn()); let callT = 0, hush = 0; const call =
 const pal = () => ACTS[run ? Math.min(run.d.act, 2) : 0].pal, tint = p => { document.documentElement.style.setProperty('--sky', p.sky); };
 let arenaKey = ''; let show_ = null; const arena = (id, theme, place = 'lot') => { const k = id + theme + place; const ar = makeArena(ARENA_PRESETS[id]); if (k !== arenaKey) { arenaKey = k; const p = THEMES[theme]?.pal || pal(); stage.setArena(ar, p); decorate(stage, ar, theme); setPlace(stage, place, ar.R * 100); stage.lidG?.children.forEach(o => { if (o.layers.mask === 4) o.layers.set(4); }); /* the near half of the glass waits for the fighters */ show_ = new ArenaShow(stage, ar, p); tint(p); } return ar; };
 // the place a fight is set in, kept with the rival so a reload brings you back to it
-const whereAt = f => f.place ||= placeOf(f, run.d.act, (run.d.seed || 0) + (run.d.at?.[0] || 0) * 5 + (run.d.at?.[1] || 0) * 3 + run.d.act);
+const whereAt = f => f.place ||= placeOf(f, run.d.act, (run.d.seed || 0) + (run.d.at?.[0] || 0) * 5 + (run.d.at?.[1] || 0) * 3 + run.d.act, run.d.at ? (run.d.at[0] < SEAM ? 0 : 1) : null);
 const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let shown = ''; const show = (L, o = {}, reel = 0) => { if (!reel) endReel(); const k = L.map(q => q.avatar + JSON.stringify(q.spec.blade) + q.spec.colors + q.spec.tip + q.spec.core + (q.spec.look?.up || '')).join('|') + (run?.d.act || 0); if (k !== shown) { shown = k; view.load(L, pal()); } portrait = o; };
 const TURN = .0105, wide = () => innerWidth > innerHeight, mine = () => ({ spec: run.spec, avatar: run.d.build.avatar }), beside = () => show([mine()], { solo: 1 });
@@ -250,10 +251,10 @@ const pend = (k, o = {}) => { run.d.pend = k ? { k, ...o } : null; save(); };
 // ---------- map ----------
 const ICON = { mini: '<path d="M-12 6L-14-11-5-4 0-13 5-4 14-11 12 6z" fill="#17181c"/><path d="M-12 9H12V13H-12z" fill="#17181c"/>', fight: '<path d="M-13-3H13L8 4H3L0 12-3 4H-8z" fill="#17181c"/><path d="M-6-3L-4-10H4L6-3z" fill="#17181c"/>', elite: '<path d="M-13-3H13L8 4H3L0 12-3 4H-8z" fill="#17181c"/><path d="M-8-3L-11-14-4-9 0-15 4-9 11-14 8-3z" fill="#17181c"/>', shop: '<path d="M-11-3H11V11H-11z" fill="#17181c"/><path d="M-14-11H14L11-3H-11z" fill="#17181c"/><path d="M-4 11V2H4V11z" fill="#fff"/>', rest: '<path d="M-12 9L3-6a7 7 0 019-8l-5 5 3 4 5-3a7 7 0 01-9 7L-8 13z" fill="#17181c"/>', event: '<path d="M-6-6a6.5 6.5 0 1110 5q-4 2-4 6" fill="none" stroke="#17181c" stroke-width="4.5" stroke-linecap="round"/><circle cy="12" r="3" fill="#17181c"/>', legend: '<path d="M-5 15C-15 9-15-1-8-6L-15-15-5-11 0-16 5-11 15-15 8-6C15-1 15 9 5 15L0 10z" fill="#ffc93c" stroke="#0b2430" stroke-width="2.5" stroke-linejoin="round"/><path d="M-8 0l6 3-5 2zM8 0L2 3l5 2z" fill="#0b2430"/>', boss: '<path d="M-16 11L-19-12-8-3 0-17 8-3 19-12 16 11z" fill="#17181c"/>' }, TYPE = { fight: 'Battle', elite: 'Tough rival', shop: 'Parts shop', rest: 'Workbench', event: 'Something odd', legend: 'Zephyrax', boss: 'Boss', mini: 'Mini boss' }, FILL = { mini: '#ff9a1f', fight: '#d9d2ff', elite: '#ff8a6b', shop: '#ffc857', rest: '#5fe8c0', event: '#7fc4ff', legend: '#0f8f5a', boss: '#ff3fb4' };
 function map() {
-  mode = 'menu'; hud.innerHTML = ''; pend(null); arenaKey = ''; tint(pal()); beside(); const d = run.d, A = ACTS[d.act], up = !wide() || innerHeight <= 520, W = up ? 460 : 540, H = up ? 470 : 620, P = (y, u) => [30 + u * (W - 60), H - 46 - y / (ROWS - 1) * (H - (up ? 84 : 100))], open = run.open().map(q => q.join()); let e = '', n = '';
-  d.map.forEach((row, y) => row.forEach((q, x) => { const [px, py] = P(y, q.u); for (const k of q.next) { const [a, b] = P(y + 1, d.map[y + 1][k].u), at = d.at && d.at[0] === y && d.at[1] === x; e += `<path d="M${px} ${py}C${px} ${py - 40} ${a} ${b + 40} ${a} ${b}" fill="none" stroke="${at ? '#3ff5ff' : '#6a55a8'}" stroke-width="${at ? 5 : 3.5}" ${at ? '' : 'stroke-dasharray="2 9" stroke-linecap="round"'}/>`; } const can = open.includes([y, x].join()), here = d.at && d.at[0] === y && d.at[1] === x, r = q.type === 'boss' ? 31 : q.type === 'legend' ? 27 : 22, past = d.at && y <= d.at[0] && !here; n += `<g class="n${can ? ' can' : ''}" ${can ? `data-a="go:${y}:${x}" tabindex="0" role="button" aria-label="${TYPE[q.type]}"` : ''} transform="translate(${px} ${py})" opacity="${past && !q.done ? .28 : past ? .55 : 1}">${can ? '<circle r="33" fill="none" pointer-events="all"/>' : ''}<circle class="r" r="${r}" fill="${here ? '#2a1658' : FILL[q.type]}" stroke="${can || here ? '#3ff5ff' : '#8b76c9'}" stroke-width="${can ? 5 : 3}"/>${here ? '<circle r="8" fill="#ffd12e"/>' : `<g transform="scale(${q.type === 'boss' ? 1.05 : q.type === 'legend' ? 1.2 : .82})">${ICON[q.type]}</g>`}${can ? `<text y="${r + 19}" text-anchor="middle">${q.type === 'boss' ? esc(run.boss.rival) : TYPE[q.type]}</text>` : ''}</g>`; }));
-  ui.innerHTML = bar(`<button data-a="bench">Workshop</button>`) + `<div class="panel way"><div class="row" style="justify-content:space-between"><div><h2>${A.name}</h2><p class="sub">Act ${d.act + 1} of 3. ${esc(run.boss.rival)} waits at the end. ${d.at ? 'Pick where to go next.' : 'Pick a way in.'}</p></div><button class="quiet" data-a="title">Menu</button></div><svg id="map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${e}${n}</svg></div>`; const m = $('#map'); m.onkeydown = v => { if (v.key === 'Enter' || v.key === ' ') { const g = v.target.closest('.can'); if (g) { v.preventDefault(); acts.go(...g.dataset.a.split(':').slice(1)); } } };
+  mode = 'menu'; hud.innerHTML = ''; pend(null); arenaKey = ''; tint(pal()); beside(); const d = run.d;
+  ui.innerHTML = bar(`<button data-a="bench">Workshop</button>`) + worldMap(run, wide(), esc(run.boss.rival), `<div class="wayfoot"><b>Act ${d.act + 1} of 3</b><span>${esc(run.boss.rival)} waits at the end. ${d.at ? 'Pick where to go next.' : 'Pick a way in.'}</span><button class="quiet" data-a="title">Menu</button></div>`); const m = $('#map'); m.onkeydown = v => { if (v.key === 'Enter' || v.key === ' ') { const g = v.target.closest('.can'); if (g) { v.preventDefault(); acts.go(...g.dataset.a.split(':').slice(1)); } } };
 }
+{ let t = 0, w = innerWidth, h = innerHeight; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (Math.abs(innerWidth - w) + Math.abs(innerHeight - h) > 40 && $('.world')) map(); w = innerWidth; h = innerHeight; }, 180); }); }
 acts.map = map; acts.go = (y, x) => { const n = run.enter(+y, +x); if (['fight', 'elite', 'legend', 'boss', 'mini'].includes(n.type)) { run.d.foe = run.foe(n); pend('prep'); prep(); const who = run.d.foe; if (n.type === 'mini' || n.type === 'boss' || n.type === 'legend' || who.build.avatar === 'zephyrax') { sfx.play(who.build.avatar === 'vorhelm' ? 'breath' : 'roar'); readyFace(who.build.avatar); } } else if (n.type === 'shop') { run.d.stock = run.stock(); pend('shop'); shop(); } else if (n.type === 'rest') { pend('rest'); rest(); } else { const id = run.event(); pend('event', { id }); event(id); } }; const done = () => { const { at, map: m } = run.d; if (at) m[at[0]][at[1]].done = true; }; acts.leave = () => { done(); map(); };
 
 // ---------- workshop ----------
@@ -619,7 +620,7 @@ function lipHud(dt) {
 }
 function overHud() {
   const y = $('#you'), P = bt.pl.bodies[0], S = bt.sta, e = $('#ice'); if (!y) return; const w = S ? bt.W[0] : P.s, [a, b] = scr([w[0], w[1], S ? bt.Hz[0] + 12.5 / STASIS.size : P.s[2] + .035]); y.style.transform = `translate(${a}px,${b}px) translate(-50%,-100%)`; y.hidden = !!bt.endT || !!S || !!bt.brink;
-  e.hidden = !S; if (S) { const k = clamp(1 - S.t / S.len, 0, 1); e.querySelector('i').style.transform = `scaleX(${k})`; e.classList.toggle('lo', k < .3); const F = bt.brawl.launch(1, S.ko === 1), to = F > .3 ? linedUp(bt.ar, stage.fades?.map(F => F.v), bt.pl.bodies[1].s, bt.brawl.way(1)) : null, t = to === 'gate' ? 'Lip is up!' : to === 'xtreme' ? 'Xtreme zone!' : to ? stage.fades ? 'At a gap!' : 'At a pocket!' : ''; e.classList.toggle('aimed', !!to); if (e.t !== t) { e.t = t; e.querySelector('b').textContent = t; } }
+  e.hidden = !S; if (S) { const k = clamp(1 - S.t / S.len, 0, 1); e.querySelector('i').style.transform = `scaleX(${k})`; e.classList.toggle('lo', k < .3); const F = bt.brawl.launch(1, S.ko === 1), to = F > .3 ? linedUp(bt.ar, stage.fades?.map(F => F.v), bt.pl.bodies[1].s, bt.brawl.way(1)) : null, t = to === 'gate' ? 'Door is shut!' : to === 'xtreme' ? 'Xtreme zone!' : to ? stage.fades ? 'At a gap!' : 'At a pocket!' : ''; e.classList.toggle('aimed', !!to); if (e.t !== t) { e.t = t; e.querySelector('b').textContent = t; } }
 }
 // one fixed seat, with the whole ring in frame and its wide exit toward you. Only a hard blow shakes it
 function liveCam(dt) {
