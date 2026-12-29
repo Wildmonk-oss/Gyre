@@ -54,30 +54,32 @@ export const BIT_TYPE = { flat: 'attack', rubber: 'attack', dash: 'attack', need
 const START_BITS = own => ['flat', 'needle', 'ball'].filter(t => BIT_TYPE[t] !== BIT_TYPE[own]).slice(0, 2).map(id => ({ k: 'tip', id }));
 // what a rival reaches for after losing to you: the type that beats yours
 export const answerTo = (tip, act, r) => { const want = { attack: 'defense', stamina: 'attack', defense: 'stamina', balance: ['attack', 'defense', 'stamina'][Math.floor(r * 3)] }[BIT_TYPE[tip]], L = Object.keys(BIT_TYPE).filter(t => BIT_TYPE[t] === want && TIPR[t].rarity <= act + 1); return L[Math.floor(r * 97) % L.length] || null; };
-export const DRAFT = [{ title: 'Pick your blade', kinds: ['blade'] }, { title: 'Pick a gimmick', kinds: ['gimmick'] }, { title: 'Pick a metal', kinds: ['metal'] }, { title: 'Pick what it stands on', kinds: ['tip', 'core', 'tip'] }, { title: 'Pick an edge to start with', kinds: ['move', 'item', 'charm', 'launcher'] }];
+// Every run starts from a plain top: common metal, no gimmick, no abilities, one bit. You pick which plain top, and then one thing sight unseen.
+export const BASIC = {
+  attack: { name: 'Attack', line: 'Fast and rough. Hits hard, tires early.', blade: 'talon', tip: 'flat', core: 'tri' },
+  defense: { name: 'Defence', line: 'Hard to move. Waits for you to miss.', blade: 'rampart', tip: 'needle', core: 'quad' },
+  stamina: { name: 'Stamina', line: 'Outlasts everyone. Rewards patience.', blade: 'halo', tip: 'ball', core: 'penta' },
+  balance: { name: 'Balance', line: 'No weakness, no specialty. Mix your attacks.', blade: 'lotus', tip: 'taper', core: 'quad' },
+};
+export const DRAFT = ['top', 'sealed'];
 export class Run {
   static start(id, seed) {
     const S = STARTERS.find(s => s.id === id), r = rng(seed); return new Run({ v: 1, seed, n: 1, act: 0, at: null, lives: 3, scrap: 30, worn: null, wins: 0, losses: 0, clashes: 0, best: 0, time: 0,
       build: { name: S.name, avatar: S.avatar, blade: S.blade, metal: S.metal, core: S.core, tip: S.tip, gm: [S.gimmick], slots: 1, charms: [], techs: [], colors: S.colors, trim: S.trim, emblem: STARTERS.indexOf(S), serial: seed % 99991 + 1, flip: 'upper', hpMod: 0, moves: { ...DEFAULT_MOVES }, items: ['jump', 'tilt'] }, items: ['jump', 'tilt'], moves: [], launchers: [...new Set([FIRST[S.id], 'ripcord', 'crank', 'clicker'])], launcher: FIRST[S.id], bag: START_BITS(S.tip), map: makeMap(0, r), bosses: [], stage: 'map' });
   }
-  // ---- the opening draft: five picks of three, each rolled with its own rarity. The starter's own part is always the one you can keep. ----
-  draftRoll() {
-    const d = this.d, b = d.build, q = d.draft, R = DRAFT[q.i], r = this.rnd(), out = [], T = { blade: BLADES, gimmick: GIMMICKS, metal: MATS, tip: TIPR, core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])), item: ABILITIES, move: MOVE_LIST, charm: CHARMS, launcher: LAUNCHERS };
-    const owned = (k, id) => k === 'item' ? d.items.includes(id) : k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : k === 'charm' ? b.charms.includes(id) : k === 'gimmick' ? b.gm.includes(id) : b[k] === id;
-    for (let n = 0; n < 200 && out.length < 3; n++) {
-      const k = R.kinds[(out.length + (n >> 5)) % R.kinds.length], x = r() * 100, want = x < 9 ? 3 : x < 38 ? 2 : 1, all = Object.keys(T[k]).filter(i => !T[k][i].s?.only && !owned(k, i) && !out.some(o => o.k === k && o.id === i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; if (!L.length) continue;
-      const id = pick(r, L); if (['blade', 'metal', 'tip', 'core'].includes(k) && !assemble({ ...b, [k]: id }).ok) continue; out.push({ k, id, rarity: T[k][id].rarity });
-    }
-    q.offer = out;
+  // a stripped-down top for this fighter, and the opening picks
+  static begin(id, seed, top = 'attack') {
+    const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = []; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
   }
-  // take card j, or keep what the starter came with (j < 0)
-  // no bit twice, and always one of each type to choose between
-  kit() { const d = this.d, seen = new Set([d.build.tip]); d.bag = d.bag.filter(q => q.k !== 'tip' || (!seen.has(q.id) && seen.add(q.id))); for (const t of ['flat', 'needle', 'ball']) if (![...seen].some(q => BIT_TYPE[q] === BIT_TYPE[t])) { d.bag.push({ k: 'tip', id: t }); seen.add(t); } }
+  draftRoll() {
+    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, launcher: LAUNCHERS }, out = []; if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
+    const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'launcher' ? d.launchers.includes(id) : false;
+    for (const k of kinds.slice(0, 3)) { const x = r() * 100, want = x < 10 ? 3 : x < 40 ? 2 : 1, all = Object.keys(T[k]).filter(i => !owned(k, i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; const id = pick(r, L); out.push({ k, id, rarity: T[k][id].rarity }); } q.offer = out;
+  }
+  // take number j
   draftPick(j) {
-    const d = this.d, b = d.build, q = d.draft, c = q.offer[j];
-    if (c) { const { k, id } = c;
-      if (k === 'gimmick') b.gm = [id]; else if (k === 'item') { d.items.push(id); b.items = [b.items[0], id]; } else if (k === 'move') { d.moves.push(id); b.moves[MOVE_LIST[id].slot] = id; } else if (k === 'launcher') { d.launchers.push(id); d.launcher = id; } else if (k === 'charm') this.take(c); else b[k] = id;
-    }
+    const d = this.d, b = d.build, q = d.draft, c = q.offer[j]; if (!c) return true;
+    if (c.k === 'top') { const B = BASIC[c.id]; Object.assign(b, { blade: B.blade, core: B.core, tip: B.tip }); d.basic = c.id; } else { this.take(c); if (c.k === 'launcher') d.launcher = c.id; if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
     if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics
@@ -106,7 +108,7 @@ export class Run {
       o = node.mini === 'mimic' ? { ...L, avatar: b.avatar, blade: b.blade, metal: b.metal, core: b.core, tip: b.tip, gm: [...b.gm], colors: [b.colors[1], b.colors[0], b.colors[2]], trim: b.trim, charms: [], techs: [...b.techs] } : { ...L, charms: [], techs: [] }; }
     else for (let k = 0; k < 60; k++) {
       const cap = act + 1 + (el ? 1 : 0), lvl = (T, f) => Object.keys(T).filter(i => f(T[i]) <= cap && !T[i].s?.only), S = pick(r, STARTERS), G = lvl(GIMMICKS, v => v.rarity);
-      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? pick(r, ['zinc', 'blued', 'redbrass', 'brass', 'copper']) : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act || el || r() < .35 ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
+      o = { avatar: pick(r, Object.keys(AVATARS).filter(a => !AVATARS[a].boss && a !== this.d.build.avatar)), blade: pick(r, fresh('blade', lvl(BLADES, v => v.rarity))), metal: r() < .35 && !el ? pick(r, ['zinc', 'blued', 'redbrass', 'brass', 'copper']) : pick(r, lvl(MATS, v => v.rarity)), core: pick(r, fresh('core', lvl(CORER, v => v))), tip: pick(r, fresh('tip', lvl(TIPR, v => v.rarity))), gm: act || el || (node.y > 2 && r() < .35) ? [pick(r, G)] : [], charms: [], techs: el ? [pick(r, Object.keys(TECHS))] : [], colors: S.colors, trim: [pick(r, ['wings', 'crown', 'scales', 'flames', 'shell', 'gear', 'blossom', 'claws']), 2 + Math.floor(r() * 5), 2.6 + r() * 2, pick(r, ['satin', 'satin', 'glossy', 'matte'])] };
       const P = [['#7a3ff2', '#15111f', '#6ff0d0'], ['#f4b400', '#1c1c20', '#e6392f'], ['#1f9d55', '#f7f7ef', '#ffd23f'], ['#e84393', '#2b1230', '#ffe3f1'], ['#ff7f50', '#23395b', '#fff1d6'], ['#0d3b66', '#faf0ca', '#f95738'], ['#8ac926', '#1c2321', '#fdfcdc'], ['#00b4d8', '#03121f', '#caf0f8'], ['#b5651d', '#f8edd8', '#1d4e4a']]; o.colors = AVATARS[o.avatar].colors || pick(r, P);
       o.name = pick(r, 'Cinder Salt Hollow Crooked Static Velvet Midnight Copper Bitter Sunken Lucky Rusted Feral Polar Wicked Tidal Dusty Molten'.split(' ')) + ' ' + pick(r, 'Anvil Jackal Comet Lantern Thistle Magpie Kiln Piston Gimlet Tusk Badger Cyclone Mantis Hornet Rook Heron Vandal'.split(' ')); o.rival = pick(r, RIVALS); if (assemble(o).ok) break;
     }
@@ -115,7 +117,7 @@ export class Run {
     const ai = clamp(A.ai + .14 * q + (el ? .14 : 0) + (wyrm ? .06 : 0) + (boss ? .16 : 0), 0, 1), hp = .72 + .135 * act + .08 * q + (el ? .12 : 0) + (wyrm ? .05 : 0) + (boss ? .22 : 0), pow = .72 + .125 * act + .06 * q + (el ? .08 : 0) + (boss ? .1 : 0);
     { const cap = act + 1 + (el || boss ? 1 : 0), M = slot => Object.keys(MOVE_LIST).filter(k => MOVE_LIST[k].slot === slot && MOVE_LIST[k].rarity <= cap);
       o.moves = { ...DEFAULT_MOVES }; if (r() < .2 + .3 * act) o.moves.light = pick(r, M('light')); if (r() < .25 + .3 * act) o.moves.heavy = pick(r, M('heavy')); if (boss || el || act > 0) o.moves.skill = pick(r, M('skill')); if (boss && act === 2) o.moves = { light: 'drum', heavy: 'cleave', skill: 'blink', special: null }; if (M0 && node.mini === 'mimic') o.moves = { ...this.d.build.moves }; }
-    { const cap = act + 1 + (el || boss ? 1 : 0), L = Object.keys(ABILITIES).filter(k => ABILITIES[k].rarity <= cap); o.items = []; const n = boss ? 2 : el || act ? 1 + (r() < .4 ? 1 : 0) : r() < .4 ? 1 : 0; while (o.items.length < n) { const k = pick(r, L); if (!o.items.includes(k)) o.items.push(k); } }
+    { const cap = act + 1 + (el || boss ? 1 : 0), L = Object.keys(ABILITIES).filter(k => ABILITIES[k].rarity <= cap); o.items = []; const n = boss ? 2 : el || act ? 1 + (r() < .4 ? 1 : 0) : node.y > 2 && r() < .4 ? 1 : 0; while (o.items.length < n) { const k = pick(r, L); if (!o.items.includes(k)) o.items.push(k); } }
     return { build: o, ai, hp: hp * (M0?.hp || 1), pow: pow * (M0?.pow || 1), ...(M0 ? { trick: M0.trick, drop: M0.drop } : {}), rpm: A.rpm + (el ? .02 : 0) + (wyrm ? .05 : 0) + (boss ? .03 : 0), type, arena: node.arena || pick(r, RAIL_ARENAS[act]), theme: THEMES[o.avatar] ? o.avatar : 'cinderhorn', rival: o.rival, title: o.title, twist: M0 ? node.mini : o.twist || (type === 'elite' ? pick(r, STYLES) : null) };
   }
   battle(foe, pull) {
