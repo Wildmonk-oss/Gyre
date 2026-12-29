@@ -1,5 +1,5 @@
 // How each avatar throws its moves. Per move: the wind-up, the strike, and what the whole body does on the way:
-//   turn (full turns), hop (height), dip (forward pitch at the strike), tail (the scorpion's sting comes down), lash (the long bodies whip through)
+//   turn (full turns), hop (height), dip (forward pitch at the strike), tail (the scorpion's sting comes down), lash (the long bodies whip through; over 1 it gets there sooner and stays), bite (the jaws gape on the way in and shut on contact)
 // Pose: lean, twist, chest x, chest z, right hand xyz, left hand xyz, head pitch. x is forward, z is up.
 const P = (lean, twist, cx, cz, r, l, head = 0) => [lean, twist, cx, cz, ...r, ...l, head];
 export const ANIM = {
@@ -12,9 +12,9 @@ export const ANIM = {
   palisade: { // sword over, shield rim across, and the whole shield driven forward
     l1: [P(-.15, -.7, -.2, 6.3, [-1.2, -2.4, 10.6], [3.2, 1.2, 7]), P(.4, .7, 1, 6, [6.4, -.6, 4.6], [1.8, 2, 6.8])], l2: [P(.1, .7, .2, 6.1, [2, -1.8, 6], [-.6, 3, 7]), P(.3, -.8, 1.2, 6.1, [.6, -2.4, 5.8], [6, -.8, 7.6])],
     l3: [P(.1, .9, .1, 6, [2, -1.8, 5.6], [-1, 3.2, 7.4]), P(.25, -.9, 1.5, 6.2, [-.4, -2.6, 5.6], [6.2, -1.6, 8])], h: [P(-.2, .8, -1, 5.7, [.6, -2.6, 5], [.4, 2, 6.8], .1), P(.6, -.35, 2.6, 5.8, [-1, -2.6, 5.6], [6.4, .2, 6.8], -.2)] },
-  tidecoil: { // open palms that pour through, then the long body comes round
-    l1: [P(.05, -.6, 0, 6.2, [-.6, -3, 5], [2.6, 1.8, 8]), P(.3, .5, 1.2, 6.4, [7, -1.4, 8.8], [.6, 2.4, 5])], l2: [P(.05, .6, 0, 6.2, [2.6, -1.8, 8], [-.6, 3, 5]), P(.3, -.5, 1.2, 6.4, [.6, -2.4, 5], [7, 1.4, 8.8])],
-    l3: [P(-.2, 0, -.6, 6.8, [.6, -3.4, 9.4], [.6, 3.4, 9.4]), P(.5, 0, 1.6, 5.8, [6.8, -.8, 6.2], [6.8, .8, 6.2], -.3)], h: [P(.3, -1.1, -.8, 5.6, [-2.2, -3, 6], [-1.4, 3.4, 6]), P(.3, .6, 1.6, 6.2, [6.6, -2.6, 6.4], [4.6, 3.4, 7]), { turn: 1, lash: 1 }] },
+  tidecoil: { // no arms. Light is the fangs: down from above, in from the side, then reared right back and thrown the full length of the neck. Heavy is the tail: it runs out straight and the whole body spins it round
+    l1: [P(-.45, -.25, -1.6, 7.2, [2, -2, 6], [2, 2, 6], .30), P(.85, .10, 4.6, 5.5, [2, -2, 6], [2, 2, 6], -.45), { bite: 1 }], l2: [P(-.15, .95, -1.0, 5.6, [2, -2, 6], [2, 2, 6], .05), P(.55, -.45, 4.6, 6.2, [2, -2, 6], [2, 2, 6], -.20), { bite: 1 }],
+    l3: [P(-.65, 0, -2.3, 6.6, [2, -2, 6], [2, 2, 6], .45), P(.95, 0, 5.6, 5.8, [2, -2, 6], [2, 2, 6], -.60), { bite: 1, hop: .9 }], h: [P(-.05, -1.0, -.8, 5.6, [2, -2, 6], [2, 2, 6], .10), P(.30, .90, .4, 6.0, [2, -2, 6], [2, 2, 6], -.15), { turn: 1, lash: 1.5, hop: .9 }] },
   stingshade: { // claws snap shut from the sides, the tail comes over the top
     l1: [P(.25, -.4, 0, 5.4, [2.4, -4.2, 6], [2.4, 1.6, 6]), P(.5, .4, 1.2, 5.3, [6.2, .4, 6.2], [1.2, 2, 6])], l2: [P(.25, .4, 0, 5.4, [2.4, -1.6, 6], [2.4, 4.2, 6]), P(.5, -.4, 1.2, 5.3, [1.2, -2, 6], [6.2, -.4, 6.2])],
     l3: [P(.7, 0, 0, 4.6, [3, -3, 3.6], [3, 3, 3.6], -.5), P(.95, 0, .8, 4.3, [3.4, -3.6, 2.6], [3.4, 3.6, 2.6], -.7), { tail: 1 }], h: [P(.55, .5, -1, 4.8, [1, -3, 3.4], [2, 2.6, 4], -.4), P(1.05, -.2, 1.2, 4.4, [2.4, -4, 2.4], [2.4, 4, 2.4], -.8), { tail: 1, hop: 1 }] },
@@ -49,5 +49,5 @@ export const ANIM = {
 // where the body is in a move: the pose to head for, how fast, and u, 0 to 1 through the strike
 export function animOf(f, mv) {
   const A = ANIM[f.o.avatar]?.[f.show ? 'l' + (f.show % 3 + 1) : mv.pose]; if (!A || (mv.pose !== 'l1' && mv.pose !== 'l2' && mv.pose !== 'l3' && mv.pose !== 'h')) return null;
-  const hit = mv.s + mv.a, hang = hit + mv.r * .4, n = f.f; return { pose: n <= mv.s ? A[0] : n <= hang ? A[1] : null, k: n <= mv.s ? 160 / (mv.s + 2) + 8 : 44, x: A[2], u: Math.min(1, Math.max(0, (n - mv.s * .45) / (mv.s * .55 + mv.a + mv.r * .35))), live: n > mv.s - 2 && n <= hit + 3 };
+  const hit = mv.s + mv.a, hang = hit + mv.r * .4, n = f.f, go = mv.s - (A[2]?.bite ? 2 : 0);      /* a neck has further to go than a fist, so it leaves sooner */ return { pose: n <= go ? A[0] : n <= hang ? A[1] : null, k: n <= go ? 160 / (mv.s + 2) + 8 : 44, x: A[2], u: Math.min(1, Math.max(0, (n - mv.s * .45) / (mv.s * .55 + mv.a + mv.r * .35))), live: n > mv.s - 2 && n <= hit + 3, jaw: n > mv.s * .25 && n <= mv.s + 3 ? 1.15 : 0 };
 }
