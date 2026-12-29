@@ -40,7 +40,6 @@ export class Gimmicks {
   }
   early() { return this.live ? this.sim.t < LIPS.first : this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first; }
   // seconds since the last clash, less the extra arena time: a clash is not on the cards while this is low
-  since() { return this.sim.t - Math.max(0, this.lastClash) - (this.lastClash < 0 ? SPIN.first : SPIN.next); }
   say(b, k, extra) { this.sim.events.push({ type: 'gim', k, t: this.sim.t, a: b.id, p: [b.s[X], b.s[X + 1], b.s[X + 2]], ...extra }); }
   chunkEnd() { this.ei = 0; }
   // knocked out, but not beaten: is there spin and an ability left to come back with?
@@ -65,7 +64,7 @@ export class Gimmicks {
   use(i, id) {
     if (this.brink) return this.rescue(i);
     const s = this.sim, b = s.bodies[i], o = s.bodies[i ? 0 : 1], a = this.ab[i]?.find(q => q.id === id);
-    if (!a || s.t < a.at || s.over || this.held || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
+    if (!a || s.t < a.at || s.over || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
     a.at = s.t + coolOf(id, this.cfg.specs[i].tip); this.ready[i] = s.t + .7; const tip = kin(this.cfg.specs[i].tip), syn = !!synergy(id, tip), dx = o.s[X] - b.s[X], dy = o.s[X + 1] - b.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, F = { id, i, syn, t0: s.t, until: s.t };
     if (id === 'jump') { const t = 0.13, v = Math.min(1.3, l / t * 0.85); b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; b.s[V + 2] = 0.62; F.until = s.t + 1; }
     if (id === 'tilt') { const v = syn && tip === 'flat' ? 1.75 : 1.2; b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; upright(b, -0.6); F.until = s.t + 1.2; }
@@ -114,7 +113,7 @@ export class Gimmicks {
   // the rival uses its own, more eagerly the better it is
   rival(s) {
     if (this.cfg.versus || this.brink || s.t < this.think) return; this.think = s.t + 0.5; const L = this.ab[1].filter(a => s.t >= a.at); if (!L.length) return; const [a, b] = s.bodies, d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]), k = Math.abs(b.spin) / b.spin0;
-    const want = L.find(q => q.id === 'boost' ? k < 0.6 : q.id === 'anchor' || q.id === 'antigrav' ? b.s[A + 2] < 0.95 || k < 0.45 : q.id === 'ghost' ? d < .11 && Math.hypot(a.s[V], a.s[V + 1]) > .8 : q.id === 'jump' || q.id === 'tilt' ? d > 0.05 && d < (this.since() > 2.5 ? .4 : .14) : d < 0.12);
+    const want = L.find(q => q.id === 'boost' ? k < 0.6 : q.id === 'anchor' || q.id === 'antigrav' ? b.s[A + 2] < 0.95 || k < 0.45 : q.id === 'ghost' ? d < .11 && Math.hypot(a.s[V], a.s[V + 1]) > .8 : q.id === 'jump' || q.id === 'tilt' ? d > 0.05 && d < (s.t - (this.met || 0) > 2.5 ? .4 : .14) : d < 0.12);
     if (want && this.use(1, want.id)) this.think = s.t + 6 - 3 * (this.cfg.ai || 0);
   }
   after(s) {
@@ -135,7 +134,6 @@ export class Gimmicks {
   }
   slow(s, dt) {
     if (s.t > 24) s.airK = 1 + (s.t - 24) * 0.4;            // overtime: the air thickens so nobody waits it out
-    if (!this.live) { const on = this.clashes < this.max && !s.over && this.since() < 0.7; for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = this.g[i], now = Math.abs(b.spin); if (on && q.was > now && now > 1 && b.active && b.alive && !q.split) scaleSpin(b, 1 + SPIN.keep * (q.was - now) / now); q.was = on ? Math.abs(b.spin) : 0; } }
     if (this.live) for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = this.g[i], now = Math.abs(b.spin); if (q.was > now && now > 1 && b.active && b.alive && !q.split && !s.over) scaleSpin(b, 1 + ((this.cfg.keep ?? .5) + (q.has.has('stage') && this.cfg.specs[i].mods?.lift > 0 ? .14 : 0)) * (q.was - now) / now); q.was = Math.abs(b.spin); }
     for (let i = 0; i < s.tops; i++) {
       const b = s.bodies[i], q = this.g[i]; if (b.ghost) continue; const k = b.spin0 ? Math.abs(b.spin) / b.spin0 : 0;
@@ -203,36 +201,6 @@ export class Gimmicks {
       if (q.has.has('twist') && !q.twisted && q.hits >= 3) { q.twisted = true; b.def.tipRings = b.def.tipRings.map((r, k) => k ? r : { ...r, rd: 0.0025, rf: 0.0006, mu: 0.27, E: 2e7, free: false }); b.def.gear = Math.max(b.def.gear, 0.0058); this.say(b, 'twist'); }
       if (q.has.has('split') && e.peak > 620 && Math.abs(b.spin) < 0.4 * b.spin0) s.burst(b);
     }
-    this.clash(s, e);
-  }
-  // Big hits call the avatars out. The bar starts high after each clash and sinks, so a quiet battle still gets its fights.
-  clash(s, e) {
-    if (this.live || this.clashes >= this.max || this.held || s.over || this.since() < 0.7 || e.a >= s.tops || e.b >= s.tops || e.part) return; const a = s.bodies[e.a], b = s.bodies[e.b]; if (!a.alive || !b.alive || this.g[0].split || this.g[1].split) return; for (const q of [a, b]) if (Math.abs(q.spin) < 0.12 * q.spin0 || q.s[A + 2] < 0.8) return;
-    const since = this.since(); if (this.lastClash >= 0 && since < 1.6) return; const bar = Math.max(60, (this.clashes ? 330 : 270) - 62 * since); if (e.peak < bar) return;
-    this.clashes++; this.lastClash = s.t; this.held = { t: s.t, edge: [0, 1].map(i => this.fx.findLast(F => F.i === i && (F.id === 'tilt' || F.id === 'jump') && s.t - F.t0 < 1.5)?.id || null), peak: e.peak, p: e.p, n: this.clashes, spin: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) / q.spin0), rpm: s.bodies.slice(0, 2).map(q => Math.abs(q.spin) * 9.5493), gim: this.g.map(q => ({ out: !!q.out, twisted: !!q.twisted, charge: q.charge })) };
-  }
-  // What the avatars did to each other, handed back to the metal. took = damage each side took, as a share of a full spirit bar.
-  resolve(r) {
-    const s = this.sim, [a, b] = s.bodies, dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, out = [];
-    [a, b].forEach((q, i) => {
-      const t = clamp(r.took[i], 0, 1), g = clamp(r.took[1 - i], 0, 1), was = Math.abs(q.spin), sg = i ? 1 : -1; scaleSpin(q, clamp(1 - 0.32 * t - (r.broke === i ? 0.17 : 0) + 0.16 * g * (r.steal?.[i] ?? 1), 0.3, 1.2));
-      const cap = q.spin0 * 1.05; if (Math.abs(q.spin) > cap) scaleSpin(q, cap / Math.abs(q.spin));
-      const kv = 0.15 + 1.5 * Math.max(0, t - 0.4 * g) + (r.broke === i ? 0.9 : 0); q.s[V] = q.s[V] * 0.4 + sg * dx / l * kv; q.s[V + 1] = q.s[V + 1] * 0.4 + sg * dy / l * kv;
-      if (r.broke === i && q.clicks < 2) { q.clicks++; q.lockPhi = q.clicks / 3; s.events.push({ type: 'click', t: s.t, a: q.id, n: q.clicks }); } else if (g > 0.25 && t < 0.05 && q.clicks) { q.clicks--; q.lockPhi = q.clicks / 3; }
-      calm(q, 0.5); out.push((Math.abs(q.spin) - was) * 9.5493);
-    });
-    // a clash won clearly leaves the loser reeling: less spin, a visible wobble, and a shove toward the rail
-    { const m = r.took[0] - r.took[1], i = r.broke >= 0 ? r.broke : m > 0 ? 0 : 1, gap = Math.abs(m); if (r.broke >= 0 || gap >= 0.05) { const q = [a, b][i], w = [a, b][1 - i], was = Math.abs(q.spin), big = r.broke >= 0 || gap >= 0.16; scaleSpin(q, 1 - clamp(gap * 0.45, 0.03, 0.12));
-      if (big) { const La = q.s[L] * q.s[A] + q.s[L + 1] * q.s[A + 1] + q.s[L + 2] * q.s[A + 2]; q.s[L] += La * 0.16 * -q.s[A + 2] * dy / l * (i ? 1 : -1); q.s[L + 1] += La * 0.16 * q.s[A + 2] * dx / l * (i ? 1 : -1); omega(q); const x = q.s[X] - w.s[X], y = q.s[X + 1] - w.s[X + 1], d = Math.hypot(x, y) + 1e-6; q.s[V] += x / d * 0.5; q.s[V + 1] += y / d * 0.5; }
-      out[i] += (Math.abs(q.spin) - was) * 9.5493; } }
-    // the winner's pick: drain their spin, launch them at the rail, or take some back
-    const P = r.pay; if (P) { const w = [a, b][P.i], q = [a, b][1 - P.i], spin = (t, k) => scaleSpin(t, Math.min(k, t.spin0 * 1.05 / (Math.abs(t.spin) || 1))), was = [Math.abs(a.spin), Math.abs(b.spin)];
-      if (P.kind === 'drain') { scaleSpin(q, 0.86); spin(w, 1.07); } else if (P.kind === 'recover') { spin(w, 1.18); calm(w, 0.9); upright(w, 0.6); if (w.clicks) { w.clicks--; w.lockPhi = w.clicks / 3; } }
-      else { let x = q.s[X], y = q.s[X + 1], d = Math.hypot(x, y); if (d < 0.01) { x = q.s[X] - w.s[X]; y = q.s[X + 1] - w.s[X + 1]; d = Math.hypot(x, y) + 1e-6; } q.s[V] = x / d * 1.9; q.s[V + 1] = y / d * 1.9; q.s[V + 2] = 0.3; }
-      [a, b].forEach((t, i) => out[i] += (Math.abs(t.spin) - was[i]) * 9.5493); }
-    // the Sleeper comes out of its first clash wide awake
-    if (this.cfg.twist === 'sleeper' && this.clashes === 1 && b.alive) { const w = Math.abs(b.spin); if (w > 1) scaleSpin(b, Math.min(1.2, Math.max(1.12, b.spin0 * 1.02 / w))); upright(b, 0.8); calm(b, 0.8); }
-    for (const q of this.g) q.was = 0; this.held = null; this.contact = s.n; this.lastClash = s.t; this.pre = [null, null]; return out;
   }
   finish() { for (let i = 0; i < this.sim.tops; i++) { const q = this.g[i], b = this.sim.bodies[i]; if (q.out && q.add && b.c) this.barrier(b, q, false); } }
 }

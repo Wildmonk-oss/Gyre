@@ -1,20 +1,20 @@
 # Gyromancer
 
-**A roguelike spinning-top battler with a ten second fighting game inside it.**
+**A roguelike spinning-top battler. Real physics decides where the tops go, until time stops and what lives inside them gets out and fights.**
 
 **Play:** https://wildmonk-oss.github.io/Gyre/
 
 [![Gyromancer title screen: two avatars rising out of their tops](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
 
-Pick a top, rip the cord and watch it fight in real physics. Hit something hard enough and what lives inside gets up to fight, and that part is you.
+Build a team of three, rip the cord and watch your top fight in real metal and real physics. When the tops meet, time stops, the spirits come out, and that part is you.
 
-![Two avatars mid-clash above their tops](docs/screens/clash.jpg)
+![Two spirits brawling over their frozen tops](docs/screens/clash.jpg)
 
-| Pick your top | Choose your way up |
+| Who are they sending? | Then the tunnel |
 | :---: | :---: |
-| ![Top select screen with stats, avatar and gimmick](docs/screens/pick.jpg) | ![Branching act map](docs/screens/map.jpg) |
-
-![A battle in the stadium](docs/screens/battle.jpg)
+| ![Launch screen: three fighters a side leaning out of their panels](docs/screens/launch.jpg) | ![A top racing up front with its fighter behind it](docs/screens/tunnel.jpg) |
+| **The rail throws you** | **Everything, to leaf through** |
+| ![A stadium whose toothed rail bends in at a corner](docs/screens/battle.jpg) | ![The collection, open on Cinderhorn](docs/screens/collection.jpg) |
 
 A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose physics engine, renderer and sound do the heavy lifting. The original README is in [GYRE.md](GYRE.md), and the original game is at [sandbox.html](https://wildmonk-oss.github.io/Gyre/sandbox.html).
 
@@ -30,34 +30,30 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 
 ## How it plays
 
-1. Pick one of eleven tops, including a dragon, a river frog, a fire salamander, a flower mantis and a rhino beetle. Each has its own avatar and moving gimmick. Drag the fighter (or use the arrow keys) to turn it all the way round.
-2. Climb a branching map: battles, tough rivals, shops, odd encounters, a workbench, a boss drawn at random from five. Three acts, three lives.
-3. Launch with a minigame: timing, mash or rhythm, depending on your launcher (common, rare or prize).
-4. While the tops spin, fire your two abilities: spring jump, rim tilt, slime drop, anchor, anti-gravity, magnet pulse, nitro winder. Each tip boosts one.
-5. A big impact freezes the battle and the avatars fight for ten seconds. That part is you.
-   Every avatar has its own string, heavy, animations and signature: Cinderhorn stokes a fire by walking you down, Orchid chains on the beat, Kabuto digs in and charges, Longwei throws a pearl that comes back.
-   Quick time events stop the clock: power up your special, brace against theirs, win a blade lock, punish a stunned rival.
-   From the second clash of a battle on, the ring changes the rules. Tough rivals have a fighting style, and every boss has a trick of its own.
-6. The result goes back into the physics as lost spin, knockback and lock clicks.
-7. Win parts (41 metals, 37 blades, 8 tips, 6 cores, 8 gimmicks, 14 charms, 10 techniques), fighting moves, launchers and abilities on the way.
+1. Five spirits answer and you bind three of them. Each brings a plain top of the kind that suits it: attack, defence, stamina or balance. The blade it was made for is somewhere on the way.
+2. Pick how you launch (timing, mash or rhythm), keep two abilities out of the capsule machine, and open one sealed part.
+3. Climb the map: battles, tough rivals, mini bosses, shops, encounters, a workbench, and a boss drawn at random from five. Three acts, three lives, and every fight a little harder than the last.
+4. A match is three on three and hidden: you find out who they sent in the tunnel. First to 4 points, 7 against a boss. Outlast them for 1, burst them for 2, over the edge for 2, out through the Xtreme zone for 3.
+5. While the tops spin nothing steers them but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
+6. When they clash, or when you call it, time stops and the spirits brawl. Every blow is stored in the rival's frozen top and pushes its arrow the way you hit, so get behind them and knock them toward an exit. Spin is your health and your ammo.
+7. Win blades, metals, assist blades, ratchets, bits, gimmicks, charms, techniques, moves, abilities and launchers on the way. The Collection on the title screen shows them all.
 
-Stadiums with pockets have a toothed rail that carries fast tops round and throws them across where it kicks in, and art drawn from the rival you are facing.
-
-| Spin phase | |
+| While they spin | |
 | --- | --- |
 | 1 2 | Fire ability |
+| F | Freeze time, when the tops are close |
 
-| Clash | Move |
+| While time is stopped | |
 | --- | --- |
-| A D or arrows | Move |
+| W A S D | Move |
 | J | Light string. Beats heavy |
-| K | Heavy. Cracks guards |
-| S | Guard. Tap just before a hit to parry |
+| K | Heavy. Cracks guards. Hold to wind up |
+| L | Guard. Tap just before a hit to parry |
 | Space | Dash, cannot be hit |
-| I | Skill, once you have found one |
-| L | Special, when the yellow bar is full |
+| U | Skill |
+| I | Special, when the bar is full |
 
-On a touch screen, tap the on-screen buttons.
+Controllers work everywhere, and two can play on one screen. On a touch screen, tap the on-screen buttons.
 
 ## Files
 
@@ -69,13 +65,16 @@ On a touch screen, tap the on-screen buttons.
 | `wings.js` | the 3 to 5 jagged blades round the edge of a top, with their inlays, ribs and fins. Looks only. `WING` in `rogue/data.js` says which blade gets which |
 | `cover.js` | the gem-cut plastic cover on top of a blade: one design per character (`COVERS` in `rogue/data.js`), fitted to any blade's outline |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
-| `rogue/gimmicks.js` | gimmicks inside the physics, what triggers a clash, what a clash does to the tops |
-| `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches and a pause for clashes |
+| `rogue/gimmicks.js` | gimmicks inside the physics, abilities, the rail, and what a brawl does to the tops |
+| `rogue/bake.js`, `rogue/worker.js` | the battle simulator, with launches |
 | `rogue/moves.js`, `rogue/abilities.js`, `rogue/launch.js` | fighting moves, spin abilities, launchers. `rogue/launchui.js` is the minigames |
 | `rogue/stadiums.js`, `rogue/art.js` | rail stadiums and their art |
 | `rogue/fight.js` | fighting rules, frame data and the rival's brain |
-| `rogue/kits.js`, `rogue/signature.js` | what makes each avatar play differently: strings, heavies, signature rules, rival styles, boss tricks, clash rules |
-| `rogue/qte.js` | quick time events |
+| `rogue/kits.js`, `rogue/signature.js` | what makes each avatar play differently: strings, heavies, signature rules, rival styles, boss tricks |
+| `rogue/brawl.js`, `rogue/bullets.js`, `rogue/shells.js` | the stopped-time fight: force, bits, footwork; the orbs, and how they look |
+| `rogue/book.js` | the Collection |
+| `rogue/people.js`, `rogue/cast.js` | who you meet, what they say, and how their paintings move |
+| `rogue/qte.js` | the timed Burst Strike |
 | `rogue/anim.js`, `rogue/fx.js` | each avatar's attack animations, and its element: fire, water, petals, lightning |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
 | `rogue/models/`, `tools/blender/` | the sculpted avatars, and the Blender scripts that make them ([how to](tools/blender/README.md)) |
@@ -89,9 +88,6 @@ Small hooks were added to `baker.js`, `parts.js` and `physics.js`. The Gyre chec
 ```
 npm run check                 # Gyre's 16 physics checks
 node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
-node tools/clash.mjs          # avatar balance over thousands of fights
-node tools/kits.mjs           # every kit, style, rule and quick time event, all combinations
-node tools/run.mjs 3 .75 1    # bots play whole runs
 ```
 
 ## What is not realistic

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeTopMesh, disposeTree } from '../render.js';
 import { Kit, lathe, ball, plate, horn } from './avatar.js';
 import { assemble } from './run.js';
-import { METALS, STARTERS } from './data.js';
+import { METALS } from './data.js';
 const V3 = THREE.Vector3, C = c => new THREE.Color(c), TAU = Math.PI * 2, INK = '#0b0614', smooth = u => u * u * (3 - 2 * u);
 const metalOf = id => '#' + C(METALS[id].color).lerp(C('#ffffff'), .16).getHexString();
 const OVI = 'uniform float w; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*w,1.); }';

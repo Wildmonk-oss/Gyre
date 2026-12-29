@@ -1,6 +1,6 @@
 // The spirits, in their own words. play: how I fight. who: who I get on with. want: what to build under me. yes, no, meh: what I think of a part you hold up.
 // fav: the number it cares about. gm: gimmicks it asks for by name. win, lose: after a match. last: when there is one life left.
-import { GIMMICKS, TIPS, OWN } from './data.js';
+import { GIMMICKS, OWN } from './data.js';
 import { BIT_TYPE } from './run.js';
 import { VOICE } from './lore.js';
 export const TALK = {

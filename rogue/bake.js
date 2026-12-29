@@ -14,10 +14,8 @@ export class RogueBaker extends Baker {
   }
   chunk(d) {
     this.hook.chunkEnd(); if (this.sim.over && this.sim.t > this.sim.over.t + 2.4 && !this.done) { this.done = true; this.why = 'rest'; this.hook.finish(); }
-    if (!this.done && this.sim.t >= 45 && !this.sim.over) this.judge(); const h = this.hook; const self = this, was = h.held; if (!was) this.hold = null;
-    const orig = h.clash; h.clash = (s, e) => { orig.call(h, s, e); if (h.held) self.hold = h.held; }; const c = super.chunk(d); h.clash = orig; return c;
+    if (!this.done && this.sim.t >= 45 && !this.sim.over) this.judge(); return super.chunk(d);
   }
   // nobody sits through a stalemate: after 34 seconds the faster top takes it
   judge() { const s = this.sim, [a, b] = s.bodies, w = Math.abs(a.spin) / a.spin0 >= Math.abs(b.spin) / b.spin0 ? 0 : 1; s.over = { winner: w, how: 'Time', t: s.t }; }
-  resolve(r) { this.hook.chunkEnd(); const d = this.hook.resolve(r); this.hold = null; return d; }
 }

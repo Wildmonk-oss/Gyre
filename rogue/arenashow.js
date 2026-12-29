@@ -1,7 +1,6 @@
 // What the arena's one big thing looks like. Everything here only reads the clock in arenafx.js; it decides nothing.
 import * as THREE from 'three';
 import { SHOW, chargeAt, pressAt, pressSoon, PRESS_TO, turnAt, turnSoon, portalAt, pistonAt, padsOf, PAD_R, popAt } from './arenafx.js';
-import { lipAt } from './stadiums.js';
 const T = v => ({ value: v }), TAU = Math.PI * 2, NO = 'float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }';
 const mat = (uniforms, fs, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 u; varying vec3 q; void main(){ u=uv; q=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; varying vec2 u; varying vec3 q; ${NO} ${fs}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o }), ADD = { blending: THREE.AdditiveBlending };
 // a sheet lying on the dish between two radii, u round, v out

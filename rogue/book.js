@@ -1,6 +1,6 @@
 // The collection: every part, fighter, person and place in the game on pages you can flip through. It reads the same lists and draws with the same models the game
 // uses, so whatever is added or changed turns up here by itself.
-import { AVATARS, BLADES, GIMMICKS, MATS, CHARMS, TECHS, TIPR, CORER, ASSISTS, STARTERS, BOSSES, RAR, OWN } from './data.js';
+import { AVATARS, BLADES, GIMMICKS, MATS, CHARMS, TECHS, TIPR, CORER, ASSISTS, STARTERS, BOSSES, OWN } from './data.js';
 import { ABILITIES } from './abilities.js';
 import { MOVE_LIST } from './moves.js';
 import { LAUNCHERS } from './launch.js';
@@ -9,6 +9,7 @@ import { PEOPLE, LINES, npc } from './people.js';
 import { arenaShape } from './stadiums.js';
 import { ARENA_PRESETS } from '../physics.js';
 import { PLACES } from './places.js';
+import { LEGENDS, SAYS } from './lore.js';
 const byRar = f => (a, z) => f(a) - f(z), K = o => Object.keys(o), url = p => new URL(p, import.meta.url).href;
 // whole tops: each fighter's with the blade that was made for it, then what the bosses bring to the last map
 const TOPS = Object.fromEntries([...STARTERS.map(s => [s.avatar, { ...s, blade: OWN[s.avatar], gm: [], metal: 'steel', who: AVATARS[s.avatar].name }]), ...BOSSES.map(b => [b.id, { ...b, ...b.acts[2], gm: [], who: b.rival }])]);
@@ -32,7 +33,8 @@ const put = id => { if (at.tab === 'parts') at.id[at.kind] = id; else if (at.tab
 export const go = (what, v) => { if (what === 'tab') at.tab = v; else if (what === 'kind') at.kind = v; else if (what === 'id') put(v); else if (what === 'pose') at.pose = v; else if (what === 'line') at.line = +v; else if (what === 'step') { const L = list(), i = L.indexOf(cur()); put(L[(i + +v + L.length) % L.length]); } };
 const person = id => BOSSES.find(b => b.id === id), nameOf = id => person(id)?.rival || AVATARS[id]?.name || id;
 // board: draws the pictures of parts. style: what a fighter's way of fighting is called and how it goes. home(id): the name of its ground
-export function page(board, { style, home }) {
+// shut(id): a keeper you have not faced yet
+export function page(board, { style, home, shut }) {
   const id = cur(), L = list(), i = L.indexOf(id), b = (what, v, on, inner, more = '') => `<button data-a="book:${what}:${v}" aria-pressed="${on}" ${more}>${inner}</button>`;
   const tabs = [['parts', 'Top parts'], ['who', 'Avatars'], ['npc', 'People'], ['place', 'Arenas']].map(([k, n]) => b('tab', k, at.tab === k, n)).join('');
   let grid = '', show = '', text = '', name = '', sub = '', foot = '', kinds = '';
@@ -44,10 +46,10 @@ export function page(board, { style, home }) {
     else { const q = info({ k: at.kind, id }); name = q.name; sub = `${q.rar} ${q.kind.toLowerCase()}`; text = `<p>${says(q)}</p>`; const o = at.kind === 'blade' && K(OWN).find(a => OWN[a] === id); if (o) text += `<button class="link" data-a="book:part:who.${o}">${icon('avatar', o)}<span>Made for ${AVATARS[o].name}</span></button>`; }
     show = MODEL.includes(at.kind) ? '<div class="one" id="one"></div>' : `<div class="one flat">${icon(at.kind, id)}</div>`;
   } else if (at.tab === 'who') {
-    const B = person(id), a = B ? B.avatar : id, A = AVATARS[a], t = TOPS[id]; name = nameOf(id); sub = B ? `Boss, ${B.title}` : `${A.role}, ${home(a)}`; const S = style(a);
-    grid = L.map(k => { const q = person(k)?.avatar || k; return b('id', k, k === id, `${STARTERS.some(s => s.avatar === q) ? icon('avatar', q) : `<i class="dot" style="--c:${(TOPS[k].colors || [])[0]};--d:${(TOPS[k].colors || [])[2]}">${nameOf(k).replace(/^(The|Lord) /, '')[0]}</i>`}<small>${nameOf(k)}</small>`); }).join('');
-    show = '<div class="one stand" id="who"></div>'; foot = `<div class="poses">${POSES.map(([k, n]) => b('pose', k, k === at.pose, n)).join('')}</div>`;
-    text = `<p><strong>${S.name}.</strong> ${S.plan} ${A.note}</p><p><strong>${A.special}.</strong> ${A.sp}</p><div class="sw">${(t.colors || []).map(c => `<i style="background:${c}"></i>`).join('')}</div><button class="link" data-a="book:part:top.${id}">${icon('blade', t.blade)}<span>${t.name}, with the ${BLADES[t.blade].name} blade</span></button>`;
+    const B = person(id), a = B ? B.avatar : id, A = AVATARS[a], t = TOPS[id], X = shut(id); name = X ? 'A keeper' : nameOf(id); sub = X ? 'One of the Five' : B ? `${B.title[0].toUpperCase() + B.title.slice(1)}. One of the Five` : `${A.role}, ${home(a)}`; const S = style(a);
+    const cell = k => { const q = person(k)?.avatar || k; if (shut(k)) return b('id', k, k === id, '<i class="dot" style="--c:#1a1230;--d:#2a1f47">?</i><small>Unknown</small>'); return b('id', k, k === id, `${STARTERS.some(s => s.avatar === q) ? icon('avatar', q) : `<i class="dot" style="--c:${(TOPS[k].colors || [])[0]};--d:${(TOPS[k].colors || [])[2]}">${nameOf(k).replace(/^(The|Lord) /, '')[0]}</i>`}<small>${nameOf(k)}</small>`); }, five = WHO.length - BOSSES.length; grid = `<h4>Bound spirits</h4>${WHO.slice(0, five).map(cell).join('')}<h4>The Five</h4>${WHO.slice(five).map(cell).join('')}`;
+    show = '<div class="one stand" id="who"></div>'; if (!X) foot = `<div class="poses">${POSES.map(([k, n]) => b('pose', k, k === at.pose, n)).join('')}</div>`;
+    text = X ? '<p>Face this one at the end of an act and the page fills in.</p>' : `${LEGENDS[id].slice(1).map(t => `<p>${t}</p>`).join('')}${B ? `<p class="quote">“${SAYS[id]}”</p>` : ''}<p><strong>${S.name}.</strong> ${S.plan} ${A.note}</p><p><strong>${A.special}.</strong> ${A.sp}</p><div class="sw">${(t.colors || []).map(c => `<i style="background:${c}"></i>`).join('')}</div><button class="link" data-a="book:part:top.${id}">${icon('blade', t.blade)}<span>${t.name}, with the ${BLADES[t.blade].name} blade</span></button>`; text += '<button class="link plain" data-a="prologue">Watch the prologue</button>';
   } else if (at.tab === 'npc') {
     const P = PEOPLE[id]; name = P.name; sub = P.job; grid = L.map(k => b('id', k, k === id, `<img class="bust" alt="" src="${url(`./people/${k}_a.webp`)}"><small>${PEOPLE[k].name}</small>`)).join(''); show = `<div class="one pers">${npc(id, at.line, true)}</div>`;
     foot = `<div class="poses">${['a', 'b', 'c'].map((p, n) => `<a href="${url(`./people/${id}_${p}.webp`)}" target="_blank" rel="noopener"><img alt="${P.name}, pose ${n + 1}" src="${url(`./people/${id}_${p}.webp`)}"></a>`).join('')}</div>`;

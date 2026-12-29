@@ -1,7 +1,7 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
 import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS, ASSISTS, OWN } from './data.js';
-import { kit, bladeNums, TRICK_OF, XBITS } from './xparts.js';
-import { readout, clone } from '../parts.js';
+import { kit, bladeNums, XBITS } from './xparts.js';
+import { clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng, ARENA_PRESETS as ARENAS_ } from '../physics.js';
 import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
@@ -59,7 +59,7 @@ export const BIT_TYPE = { flat: 'attack', rubber: 'attack', dash: 'attack', need
 const START_BITS = own => ['flat', 'needle', 'ball'].filter(t => BIT_TYPE[t] !== BIT_TYPE[own]).slice(0, 2).map(id => ({ k: 'tip', id }));
 // what a rival reaches for after losing to you: the type that beats yours
 export const answerTo = (tip, act, r) => { const want = { attack: 'defense', stamina: 'attack', defense: 'stamina', balance: ['attack', 'defense', 'stamina'][Math.floor(r * 3)] }[BIT_TYPE[tip]], L = Object.keys(BIT_TYPE).filter(t => BIT_TYPE[t] === want && TIPR[t].rarity <= act + 1); return L[Math.floor(r * 97) % L.length] || null; };
-// Every run starts from a plain top: common metal, no gimmick, no abilities, one bit. You pick which plain top, and then one thing sight unseen.
+// Every fighter starts with a plain top of the kind that suits the way it fights (FIRST_TOP): common metal, no gimmick, no abilities, one bit.
 export const BASIC = {
   attack: { name: 'Attack', line: 'Fast and rough. Hits hard, tires early.', blade: 'talon', tip: 'flat', core: 'tri' },
   defense: { name: 'Defence', line: 'Hard to move. Waits for you to miss.', blade: 'rampart', tip: 'needle', core: 'quad' },
@@ -74,7 +74,7 @@ export const OWN_GAIN = { pow: 1.12, hp: 12, spin: 1.05 }, isOwn = b => !!b && !
 // some bosses' tops are simply better than others'. This evens them out, measured with test/stasis.mjs
 const LEVEL = { marrow: .72, vorhelm: .76, zephyrax: .9, hollow: .96, vesper: .98 };
 const AVATAR_RARITY = 2;
-export const DRAFT = ['avatar', 'top', 'path', 'item', 'sealed'];
+export const DRAFT = ['avatar', 'path', 'item', 'sealed'];
 // ---- the team: three avatars, each with a top of its own. d.build and d.worn are always the one in your hand; the others wait in d.team ----
 export const TEAM = 3, CALLED = 5, KEEP = 2;
 // what each brings to a first match, before you have changed anything
@@ -88,6 +88,8 @@ export function mendSave(d) {
     if (!d || typeof d !== 'object' || !d.build || !AVATARS[d.build.avatar] || !Array.isArray(d.map) || !(d.act >= 0) || !(d.seed > 0)) return null;
     const HAS = { blade: BLADES, metal: METALS, core: CORES, tip: TIPS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS }, ok = (k, id) => !!HAS[k]?.[id], real = q => q && ok(q.k, q.id), only = (k, L) => (Array.isArray(L) ? L : []).filter(id => ok(k, id));
     const fix = b => { const P = BASIC[FIRST_TOP[b.avatar]] || BASIC.attack; for (const [k, v] of [['blade', P.blade], ['core', P.core], ['tip', P.tip], ['metal', 'zinc']]) if (!ok(k, b[k])) b[k] = v; if (b.assist && !ok('assist', b.assist)) b.assist = null; b.gm = only('gimmick', b.gm); b.charms = only('charm', b.charms); b.techs = only('tech', b.techs); b.items = only('item', b.items); b.moves = { ...DEFAULT_MOVES, ...(b.moves || {}) }; for (const k in b.moves) if (b.moves[k] && !ok('move', b.moves[k])) b.moves[k] = DEFAULT_MOVES[k] ?? null; b.slots ||= 1; const S = STARTERS.find(q => q.avatar === b.avatar); b.colors ||= S?.colors || STARTERS[0].colors; b.name ||= S?.name || AVATARS[b.avatar].name; if (!assemble(b).ok) Object.assign(b, { blade: P.blade, core: P.core, tip: P.tip, metal: 'zinc', assist: null, gm: [] }); };
+    // the opening used to ask for a kind of top as well. A run saved in the middle of it goes on from the same question, or the one after that
+    if (d.draft) { const k = d.draft.offer?.[0]?.k, n = d.draft.offer?.length; if (k === 'top' || k === 'path') { d.draft.i = 1; d.draft.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); } else d.draft.i = k === 'avatar' ? 0 : k === 'item' && n === 5 ? 2 : 3; }
     fix(d.build); if (d.team) { d.team = Array.isArray(d.team) ? d.team.filter(t => t?.build && AVATARS[t.build.avatar]) : []; if (d.team.length !== TEAM || !d.team[d.me]) { delete d.team; delete d.me; } else d.team.forEach(t => fix(t.build)); }
     d.bag = (d.bag || []).filter(real); if (d.items) d.items = only('item', d.items); if (d.moves) d.moves = only('move', d.moves); if (d.launchers) { d.launchers = only('launcher', d.launchers); if (!d.launchers.length) delete d.launchers; } if (d.launcher && !ok('launcher', d.launcher)) delete d.launcher; if (d.avatars) d.avatars = only('avatar', d.avatars); if (d.bosses) d.bosses = d.bosses.map(id => BOSSES.some(b => b.id === id) ? id : null);
     if (d.map.length !== ROWS || !d.map.every(r => Array.isArray(r) && r.length && r.every(n => n && Array.isArray(n.next)))) { d.map = makeMap(Math.min(2, d.act), rng(d.seed + d.act * 997)); d.at = null; d.pend = null; }
@@ -107,7 +109,7 @@ export class Run {
     const run = Run.start(id, seed), d = run.d, B = BASIC[top]; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc', gm: [], items: [], charms: [], techs: [], trim: ['shell', 3, 2.4, 'matte'] }); d.items = ['tilt', 'antigrav']; d.build.items = [...d.items]; d.bag = []; d.launchers = [d.launcher]; d.basic = top; return run;
   }
   draftRoll() {
-    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, CALLED); q.offer = L.map(id => ({ k: 'avatar', id })); return; } if (DRAFT[q.i] === 'item') { const L = Object.keys(ABILITIES).map(id => [r() ** (1 / [0, 1, .75, .5][ABILITIES[id].rarity]), id]).sort((a, z) => z[0] - a[0]).slice(0, 5); q.offer = L.map(([, id]) => ({ k: 'item', id, rarity: ABILITIES[id].rarity })); q.got = null; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; } if (DRAFT[q.i] === 'top') { q.offer = Object.keys(BASIC).map(id => ({ k: 'top', id })); return; }
+    const d = this.d, b = d.build, q = d.draft, r = this.rnd(), T = { gimmick: GIMMICKS, item: ABILITIES, move: MOVE_LIST, charm: CHARMS, tech: TECHS, tip: TIPR }, out = []; if (DRAFT[q.i] === 'avatar') { const L = STARTERS.map(s => s.avatar).filter(a => !(q.skip || []).includes(a)).sort(() => r() - .5).slice(0, CALLED); q.offer = L.map(id => ({ k: 'avatar', id })); return; } if (DRAFT[q.i] === 'item') { const L = Object.keys(ABILITIES).map(id => [r() ** (1 / [0, 1, .75, .5][ABILITIES[id].rarity]), id]).sort((a, z) => z[0] - a[0]).slice(0, 5); q.offer = L.map(([, id]) => ({ k: 'item', id, rarity: ABILITIES[id].rarity })); q.got = null; return; } if (DRAFT[q.i] === 'path') { q.offer = Object.keys(PATH).map(id => ({ k: 'path', id })); return; }
     const kinds = Object.keys(T).sort(() => r() - .5), owned = (k, id) => k === 'move' ? MOVE_LIST[id].rarity === 0 || MOVE_LIST[id].sp === b.avatar : k === 'item' ? d.items.includes(id) : false;
     for (const k of kinds.slice(0, 3)) { const x = r() * 100, want = x < 10 ? 3 : x < 40 ? 2 : 1, all = Object.keys(T[k]).filter(i => !owned(k, i)); let L = all.filter(i => T[k][i].rarity === want); if (!L.length) L = all; const id = pick(r, L); out.push({ k, id, rarity: T[k][id].rarity }); } q.offer = out;
   }
@@ -118,7 +120,6 @@ export class Run {
   sync() { const d = this.d, t = d.team[d.me]; t.build = d.build; t.worn = d.worn; }
   // take another of your three in hand
   lead(i) { const d = this.d; if (!d.team[i] || i === d.me) return false; this.sync(); d.me = i; d.build = d.team[i].build; d.worn = d.team[i].worn; return true; }
-  basic(k) { const d = this.d, B = BASIC[k]; if (!B) return; Object.assign(d.build, { blade: B.blade, core: B.core, tip: B.tip }); d.team[d.me].basic = k; }
   heal() { this.d.worn = null; for (const t of this.d.team) t.worn = null; }
   // the rival's choice for this round. Whoever lost the last one sees the other's top first
   foePick(foe, sees) {
@@ -128,10 +129,10 @@ export class Run {
   static send(foe, j) { const t = foe.team[j]; foe.on = j; foe.build = t.build; foe.twist = t.twist || null; foe.trick = t.trick || null; foe.hp = foe.hp0 * (j ? .94 : 1); return foe; }
   // take number j
   draftPick(j) {
-    const d = this.d, b = d.build, q = d.draft; if (DRAFT[q.i] === 'avatar') { if (!this.bind(j)) return true; q.i++; this.draftRoll(); return true; } if (DRAFT[q.i] === 'top') { q.i++; this.sync(); d.me = 0; d.build = d.team[0].build; this.draftRoll(); return true; }
+    const d = this.d, b = d.build, q = d.draft; if (DRAFT[q.i] === 'avatar') { if (!this.bind(j)) return true; q.i++; this.draftRoll(); return true; }
     if (DRAFT[q.i] === 'item' && Array.isArray(j)) { const L = j.map(i => q.offer[i]?.id).filter(Boolean).slice(0, KEEP); if (L.length < KEEP) return true; d.items = [...L]; this.sync(); for (const t of d.team) t.build.items = [...L]; q.i++; this.draftRoll(); return true; }
     const c = q.offer[j]; if (!c) return true;
-    if (c.k === 'top') { const B = BASIC[c.id]; Object.assign(b, { blade: B.blade, core: B.core, tip: B.tip }); d.basic = c.id; } else if (c.k === 'avatar') this.call(c.id); else if (c.k === 'path') { d.path = c.id; d.launcher = PATH[c.id][2][0]; d.launchers = [d.launcher]; } else { this.take(c); if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
+    if (c.k === 'path') { d.path = c.id; d.launcher = PATH[c.id][2][0]; d.launchers = [d.launcher]; } else { this.take(c); if (c.k === 'move') b.moves[MOVE_LIST[c.id].slot] = c.id; }
     if (++q.i >= DRAFT.length) { delete d.draft; return false; } this.draftRoll(); return true;
   }
   // saves from before launchers and moves existed get the basics

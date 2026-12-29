@@ -22,7 +22,7 @@ export const RULES_OF = {
   },
   ranged: {
     begin(f, q, n) { const o = f.p[1 - q.i]; q.shoot = n[0] === 'l' && !!f.P && Math.abs(o.x - q.x) > FAR; },
-    swing(f, q, o, n, M) { if (q.shoot && n[0] === 'l') { if (f.P) shoot(f, q, n === 'l1' ? 0 : M.next ? 1 : 2, SHOT.dmg * .75); else f.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 6.6, vx: q.dir * SHOT.v, vy: 0, life: SHOT.life, dmg: SHOT.dmg * (M.next ? 1 : 1.6), big: M.next ? 0 : 1, kind: 'dart' }); f.emit('shoot', { i: q.i, x: q.x }); } },
+    swing(f, q, o, n, M) { if (q.shoot && n[0] === 'l') { if (f.P) shoot(f, q, n === 'l1' ? 0 : M.next ? 1 : 2, SHOT.dmg * .75); f.emit('shoot', { i: q.i, x: q.x }); } },
     dmg: (f, q, o, n) => kind(n) ? .94 : 1, land(f, q, o, n) { if (n === 'shot') f.brawl.win(q.i, COST.l * .5); },
   },
   assassin: {

@@ -47,15 +47,6 @@ export const TWISTS = {
   express: { boss: 1, name: 'Express line', tip: 'When the whistle goes, the train is coming. Parry it or dash through it.' },
 };
 export const STYLES = ['iron', 'grudge', 'counter', 'feint', 'siphon'];
-// from the second clash of a battle on, the ring changes the rules for both sides
-export const RULES = {
-  charged: { name: 'Overcharge', note: 'Both start with a full special', meter: 100 },
-  brittle: { name: 'Glass guard', note: 'Guards crack twice as fast', gd: 2 },
-  hands: { name: 'Heavy weather', note: 'Heavies hit 35% harder and launch', heavy: 1.35 },
-  blur: { name: 'Double time', note: 'Everyone moves 25% faster', spd: 1.25 },
-  blood: { name: 'Blood up', note: 'All damage up by a quarter', dmg: 1.25 },
-  rails: { name: 'Live rails', note: 'Being knocked into the edge shocks you', rails: 1 },
-};
 // what to do about it, told to whoever is about to fight one
 export const VERSUS = {
   cinderhorn: 'Do not let it walk you down. Once its horns burn, guard or dash, never trade.',

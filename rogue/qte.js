@@ -16,7 +16,4 @@ export function stepQte(q, I) {
   else { const b = q.beats[q.at], d = q.f - b; let s = null; if (P.includes(q.key) && d > -24) s = Math.abs(d) <= q.win ? 1 : Math.abs(d) <= q.win * 2 ? .6 : 0; else if (d > q.win * 2) s = 0; if (s != null) { q.marks.push(s); q.at++; out = s === 1 ? 'perfect' : s ? 'good' : 'miss'; } if (q.at >= q.beats.length) end(q.marks.reduce((a, b) => a + b, 0) / q.beats.length); }
   return out;
 }
-// a machine's hands on one, for the test bots: skill 0 to 1
-export function botQte(q, skill, rnd) {
-  const I = {}, put = k => { I[k === 'g' ? 'gp' : k] = 1; }; if (q.kind === 'mash') { if (rnd() < .06 + .14 * skill) put(q.key); } else if (q.kind === 'alt') { if (rnd() < .06 + .14 * skill) put(q.last === 'l' ? 'h' : 'l'); } else if (q.kind === 'seq') { if (rnd() < .03 + .08 * skill) put(rnd() < .6 + .4 * skill ? q.keys[q.at] : QK[Math.floor(rnd() * 4)]); } else if (q.kind === 'hold') I.hh = q.fill < (q.aim ??= .8 + (rnd() - .5) * (1.1 - skill)) ? 1 : 0; else { if (q.off?.[0] !== q.at) q.off = [q.at, (rnd() - .5) * 26 * (1.1 - skill)]; if (q.f >= q.beats[q.at] + q.off[1]) put(q.key); } return I;
-}
+
