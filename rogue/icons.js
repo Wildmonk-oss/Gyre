@@ -1,4 +1,5 @@
 // Small pictures for parts. Blades are drawn from the very outline the physics collides.
+import { tiny } from './graph.js';
 import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, metalText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
@@ -35,7 +36,7 @@ export function info(q, build = null) {
   if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
   if (k === 'launcher') a = launcherText(R); if (k === 'gimmick') { a = R.sim; b = R.clash; } if (k === 'blade') a = bladeText(id); if (k === 'core') a = coreText(id); if (k === 'assist') a = assistText(id);
   if (k === 'metal') { a = metalText(id); b = TRAITS[R.t]; if (!a && !b) a = 'No special effect.'; }
-  return { name, kind: KIND[k], rar: RAR[rarity], rarity, a, b, d: change(k, id, build), n: (numsOf(k, id) || []).map((v, i) => `<i>${NUMS[i]} <b>${v}</b></i>`).join('') };
+  return { name, kind: KIND[k], rar: RAR[rarity], rarity, a, b, d: change(k, id, build), n: tiny(k, id) + (k === 'tip' ? (numsOf(k, id) || []).slice(3).map((v, i) => `<i>${NUMS[3 + i]} <b>${v}</b></i>`).join('') : '') || (numsOf(k, id) || []).map((v, i) => `<i>${NUMS[i]} <b>${v}</b></i>`).join('') };
 }
 // the same words wherever a part is described
 export const says = i => `${i.n ? `<u class="nums">${i.n}</u>` : ''}${i.d ? `<u class="ds">${i.d}</u>` : ''}${i.a}${i.b ? `${i.a ? '<br>' : ''}<strong>Your fighter:</strong> ${i.b}` : ''}`;
