@@ -7,7 +7,7 @@ export const FAR = 12, SHOT = { dmg: 4.3, kb: .24, v: .74, life: 60 };
 export const STYLE = {
   brawler: { name: 'Brawler', plan: 'Get in and stay in.', how: 'Every hit in a row does 4% more damage, up to 24%. Hits you land give back more of the spin they cost.', beat: 'Block the string, then punish. Do not trade.' },
   guardian: { name: 'Guardian', plan: 'Block, bank it, hit back once.', how: 'Blocking costs nothing, wins back 1.5% spin and stores the blow, up to 3. You can walk while you guard, and your guard takes half damage. Your next heavy lets it all go: 25% more damage and launch for each one stored.', beat: 'Hitting its guard only feeds it. Grab it, or wait for the heavy and dash.' },
-  ranged: { name: 'Ranged', plan: 'Stay away and shoot.', how: 'From a distance your light attack fires a spread of shots, and the third press a whole ring of them. A shot that lands pushes the arrow the way it was flying. Up close you hit 6% softer.', beat: 'Shots fly straight: slip between them. Near misses charge your special, and a dash goes right through.' },
+  ranged: { name: 'Ranged', plan: 'Stay away and fill the ring with orbs.', how: 'From a distance your light attack lets go slow orbs that drift across the ring, one, two, then three. One that lands pushes the arrow the way it was flying. Up close you hit 6% softer.', beat: 'Orbs never follow you: walk between them. Near misses charge your special, and a dash goes right through.' },
   assassin: { name: 'Assassin', plan: 'Dash in, cut, get out.', how: 'Your dash goes further. A hit within half a second of a dash is free and does 40% more damage. You take 5% more.', beat: 'Guard when it dashes. It has nothing if the first cut is blocked.' },
   grappler: { name: 'Grappler', plan: 'Walk through guards.', how: 'Your heavy cannot be blocked and throws 20% harder. Your lights do 15% less damage.', beat: 'Do not sit in your guard. Keep moving and jab it out of the wind-up.' },
 };
@@ -22,7 +22,7 @@ export const RULES_OF = {
   },
   ranged: {
     begin(f, q, n) { const o = f.p[1 - q.i]; q.shoot = n[0] === 'l' && !!f.P && Math.abs(o.x - q.x) > FAR; },
-    swing(f, q, o, n, M) { if (q.shoot && n[0] === 'l') { if (f.P) shoot(f, q, n === 'l1' ? 0 : M.next ? 1 : 2, SHOT.dmg); else f.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 6.6, vx: q.dir * SHOT.v, vy: 0, life: SHOT.life, dmg: SHOT.dmg * (M.next ? 1 : 1.6), big: M.next ? 0 : 1, kind: 'dart' }); f.emit('shoot', { i: q.i, x: q.x }); } },
+    swing(f, q, o, n, M) { if (q.shoot && n[0] === 'l') { if (f.P) shoot(f, q, n === 'l1' ? 0 : M.next ? 1 : 2, SHOT.dmg * .75); else f.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 6.6, vx: q.dir * SHOT.v, vy: 0, life: SHOT.life, dmg: SHOT.dmg * (M.next ? 1 : 1.6), big: M.next ? 0 : 1, kind: 'dart' }); f.emit('shoot', { i: q.i, x: q.x }); } },
     dmg: (f, q, o, n) => kind(n) ? .94 : 1, land(f, q, o, n) { if (n === 'shot') f.brawl.win(q.i, COST.l * .5); },
   },
   assassin: {

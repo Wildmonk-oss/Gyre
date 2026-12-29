@@ -214,7 +214,7 @@ export class FightView {
   }
   // the shots in the air, each side in a colour of its own: the brightest one they wear, leaning cold for you and hot for them
   shellsUp(dt, f, o = {}) { const S = this.shells ||= new Shells(this.scene), key = this.L.map(q => q.spec.colors).join(); if (this.hueKey !== key) { this.hueKey = key; this.hues = this.L.map((q, i) => { const h = {}, best = q.spec.colors.map(C).sort((a, z) => { const v = c => { c.getHSL(h); return h.s * (1 - Math.abs(h.l - .55) * 1.6); }; return v(z) - v(a); })[0]; best.getHSL(h); best.setHSL(h.h, Math.max(.8, h.s), clamp(h.l, .5, .62)); return best.lerp(C(i ? '#ff2f7a' : '#27c8ff'), .38); }); }
-    S.update(o.on ? dt * (o.k ?? 1) : dt, f && o.on ? f : null, this.size / LIVE, this.mp?.z ?? 0, i => this.hues[i] || this.hues[0], o.who); }
+    S.update(o.on ? dt * (o.k ?? 1) : dt, f && o.on ? f : null, this.size / LIVE, this.mp?.z ?? 0, i => this.hues[i] || this.hues[0]); }
   rideOn(m, i, q, act, dt, R) {
     const Z = this.size, X = R.W[i][0] * Z, Y = R.W[i][1] * Z, z0 = R.H[i] * Z, e = R.show, pop = R.on ? 1 + 2.7 * (e - 1) ** 3 + 1.7 * (e - 1) ** 2 : e * e, hop = m.hang = (m.hang || 0) + ((q.hang ? 1 : 0) - (m.hang || 0)) * (1 - Math.exp(-act * 11));      // springs out a little too big, then settles
     m.root.scale.set(pop, pop, pop * (1 + .5 * (1 - e)));

@@ -1,6 +1,6 @@
 // The rule behind each avatar's gauge. q is the owner, o the rival, f the Fight. q.sig is the gauge, 0 to 100 (or a count, where the kit has pips).
 //   tick: every frame.  dmg: multiplies a hit about to land.  land: after it has.  swing: a move goes active.  block: q has blocked (or parried) one of o's.  took: q has been hurt
-import { put, drop, ring } from './bullets.js';
+import { put } from './bullets.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 const light = n => n[0] === 'l';
 const poke = (f, q, o, dmg, x = {}) => f.hurt(q, o, dmg * q.o.pow) || f.emit('hit', { i: o.i, x: o.x, d: dmg, big: 1, sp: 1, combo: q.combo, m: 'x', ...x });
@@ -40,7 +40,7 @@ export const SIG = {
     tick(f, q, o) { q.sig = Math.max(0, q.sig - 3.8); if (!q.echo) return; for (const e of q.echo) if (--e.t === 0) { f.emit('sig', { i: q.i, sig: 'echo', x: e.x + e.dir * 3, dir: e.dir }); if ((o.x - e.x) * e.dir > 0 && Math.abs(o.x - e.x) <= e.M.reach) f.hit(q, o, { ...e.M, dmg: e.M.dmg * (q.hp < q.o.max * .5 ? .45 : .27), big: 0, kb: .1, hs: 12, gd: e.M.gd * .4, m: 0, echo: 1 }, 'echo'); } q.echo = q.echo.filter(e => e.t > 0); } },
   vorhelm: {
     tick(f, q, o) { const far = Math.abs(o.x - q.x) > 9.5; if (q.pull > 0) { q.pull--; if (Math.abs(o.x - q.x) > 7.4 && !(o.inv > 0)) o.x += Math.sign(q.x - o.x) * .7; return; } q.sig = cl(q.sig + (far ? .9 : -.15), 0, 100); if (far) o.meter = Math.max(0, o.meter - .1); if (q.sig >= 100 && !q.busy && !['ko', 'hurt'].includes(o.st)) { q.sig = 0; q.pull = 30; f.emit('sig', { i: q.i, sig: 'drag', x: o.x }); } } },
-  zephyrax: { tick(f, q, o) { q.sig = Math.min(100, q.sig + (q.hp < q.o.max * .5 ? 1.1 : .8)); if (q.sig >= 100 && q.st !== 'sp' && o.st !== 'hurt') { q.sig = 0; if (f.P) drop(f, q.i, [...f.P[o.i]], 48, 6, 3.4, { el: 'storm' }); else f.shots.push({ i: q.i, x: o.x, y: 0, vx: 0, vy: 0, life: 48, dmg: 6, kind: 'mark', el: 'storm' }); f.emit('sig', { i: q.i, sig: 'mark', x: o.x }); } } },
+  zephyrax: { tick(f, q, o) { q.sig = Math.min(100, q.sig + (q.hp < q.o.max * .5 ? 1.1 : .8)); if (q.sig >= 100 && q.st !== 'sp' && o.st !== 'hurt') { q.sig = 0; if (f.P) put(f, q.i, ...f.P[q.i], f.bearing(q.i), .3, 6, 'pearl'); else f.shots.push({ i: q.i, x: o.x, y: 0, vx: 0, vy: 0, life: 48, dmg: 6, kind: 'mark', el: 'storm' }); f.emit('sig', { i: q.i, sig: 'mark', x: o.x }); } } },
 };
 // what a rival's style, or a boss's trick, adds on top
 export const TWIST = {
@@ -49,6 +49,6 @@ export const TWIST = {
   counter: { block(f, q) { q.cocked = 90; f.emit('sig', { i: q.i, sig: 'cocked', x: q.x }); }, tick(f, q) { if (q.cocked > 0) q.cocked--; }, dmg: (f, q) => q.cocked > 0 ? 1.5 : 1, land(f, q) { q.cocked = 0; } },
   feint: { begin(f, q, n) { q.late = n === 'h' ? Math.floor(f.rnd() * 16) : 0; }, hold(f, q, I, M) { if (q.st === 'h' && q.late > 0 && q.f === M.s - 2) { q.late--; return true; } } },
   siphon: { land(f, q, o, n) { const k = Math.min(o.meter, n === 'h' ? 14 : 6); o.meter -= k; q.meter = Math.min(100, q.meter + k); if (k > 1) f.emit('sig', { i: q.i, sig: 'siphon', x: o.x }); } },
-  graves: { tick(f, q, o) { q.gv = (q.gv ?? 80) - (q.hp < q.o.max * .5 ? 1.5 : 1); if (q.gv <= 0 && q.st !== 'sp') { q.gv = 170; const s = Math.sign(o.x - q.x) || 1; if (f.P) { const a = f.bearing(q.i), C = f.P[o.i]; for (let n = -2; n < 3; n++) { drop(f, q.i, [C[0] + Math.cos(a) * n * 6, C[1] + Math.sin(a) * n * 6], 46 + (n + 2) * 7, 5.5, 3, { el: 'fire' }); if (n) drop(f, q.i, [C[0] - Math.sin(a) * n * 6, C[1] + Math.cos(a) * n * 6], 60 + Math.abs(n) * 7, 5.5, 3, { el: 'fire' }); } } else for (let n = 0; n < 3; n++) f.shots.push({ i: q.i, x: cl(o.x + s * (n - 1) * 5, -15, 15), y: 0, vx: 0, vy: 0, life: 46 + n * 15, dmg: 5, kind: 'mark', el: 'fire' }); f.emit('sig', { i: q.i, sig: 'graves', x: o.x }); } } },
+  graves: { tick(f, q, o) { q.gv = (q.gv ?? 80) - (q.hp < q.o.max * .5 ? 1.5 : 1); if (q.gv <= 0 && q.st !== 'sp') { q.gv = 170; const s = Math.sign(o.x - q.x) || 1; if (f.P) { for (let n = -1; n < 2; n++) put(f, q.i, ...f.P[q.i], f.bearing(q.i) + n * .7, .28, 5, 'pearl'); } else for (let n = 0; n < 3; n++) f.shots.push({ i: q.i, x: cl(o.x + s * (n - 1) * 5, -15, 15), y: 0, vx: 0, vy: 0, life: 46 + n * 15, dmg: 5, kind: 'mark', el: 'fire' }); f.emit('sig', { i: q.i, sig: 'graves', x: o.x }); } } },
   express: { tick(f, q, o) { q.tr = (q.tr ?? 100) - 1; if (q.tr <= 0 && !q.busy && Math.abs(o.x - q.x) > 8.5) { q.tr = 210; q.dir = o.x >= q.x ? 1 : -1; f.go(q, 'tw'); f.emit('sig', { i: q.i, sig: 'whistle', x: q.x }); } } },
 };

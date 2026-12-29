@@ -5,7 +5,7 @@ import { KITS, RULES } from './kits.js';
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
 import { FAR, styleThink } from './styles.js';
-import { fan, ring, drop, put, fly } from './bullets.js';
+import { fan, ring, fly } from './bullets.js';
 // how much of a blow comes off the spin in the live fight
 export const TOLL = .7;
 export const FPS = 60, HALF = 15, GAP = 6, ROOM = 7.4;   // ROOM: how close two fighters stand in the live fight
@@ -119,7 +119,7 @@ export class Fight {
   skill(q) { q.buf = null; q.cd = q.M.sk.cd; this.go(q, 'sk'); this.emit('skill', { i: q.i, id: q.M.sk.id }); }
   skStep(q, o) {
     const S = q.M.sk, f = q.f, id = S.id, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), H = (x = {}) => this.hit(q, o, { dmg: S.dmg, hs: 26, bs: 14, kb: .4, gd: 26, m: 8, big: 1, sp: 1, ...x }, 'sk');
-    if (id === 'bolt' && f === S.s + 1) if (this.P) fan(this, q.i, 5, 1.3, .7, S.dmg, 'feather'); else this.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 7, vx: q.dir * .5, vy: 0, life: 70, dmg: S.dmg, kind: 'feather' });
+    if (id === 'bolt' && f === S.s + 1) if (this.P) fan(this, q.i, 2, .5, .5, S.dmg * .8, 'feather'); else this.shots.push({ i: q.i, x: q.x + q.dir * 2.6, y: 7, vx: q.dir * .5, vy: 0, life: 70, dmg: S.dmg, kind: 'feather' });
     if (id === 'shock' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (d < S.reach) H(); }
     if (id === 'grab' && on && !q.done && d < S.reach) { q.done = true; H({ unblock: 1, hs: 40, kb: .7, big: 2 }); }
     if (id === 'rush' && on) { q.inv = 2; if (d > S.reach - 1) q.x += q.dir * .55; if (!q.done && d <= S.reach) { q.done = true; H(); } }
@@ -137,16 +137,15 @@ export class Fight {
   spStep(q, o) {
     const S = q.sp, f = q.f, on = f > S.s && f <= S.s + S.a, d = Math.abs(o.x - q.x), k = q.spk, H = (dmg, x = {}) => this.hit(q, o, { dmg, hs: 26, bs: 16, kb: .5, gd: 34, m: 0, big: 2, sp: 1, ...x }, 'sp');
     if (k === 'cinderhorn' && on) { q.x += q.dir * .6; if (f % 3 === 0) this.emit('trail', { i: q.i, x: q.x }); if (d < 7 && !q.done) { q.done = true; this.emit('sig', { i: q.i, sig: 'blaze', x: o.x }); o.burn = Math.max(o.burn, 60); H(24, { kb: 1.05, hs: 36 }); } }
-    if (k === 'galewing' && this.P) { if (on && (f - S.s) % 4 === 1 && q.n < 5) { q.aim ??= 0; if (!q.n) q.aim = this.bearing(q.i); fan(this, q.i, 7, 1.7, .56, 6.4, 'feather', { a: q.aim + (q.n % 2 ? .14 : 0) }); q.n++; } } else if (k === 'galewing' && on && (f - S.s) % 4 === 1 && q.n < 5) this.shots.push({ i: q.i, x: q.x + q.dir * 2.4, y: 7.4 + (q.n - 2) * .9, vx: q.dir * .62, vy: (2 - q.n) * .012, life: 60, dmg: 5.4, n: q.n++, kind: 'feather' });
+    if (k === 'galewing' && this.P) { if (on && (f - S.s) % 7 === 1 && q.n < 3) { if (!q.n) q.aim = this.bearing(q.i); fan(this, q.i, q.n % 2 ? 2 : 3, q.n % 2 ? .7 : 1.4, .42, 6, 'feather', { a: q.aim }); q.n++; } } else if (k === 'galewing' && on && (f - S.s) % 4 === 1 && q.n < 5) this.shots.push({ i: q.i, x: q.x + q.dir * 2.4, y: 7.4 + (q.n - 2) * .9, vx: q.dir * .62, vy: (2 - q.n) * .012, life: 60, dmg: 5.4, n: q.n++, kind: 'feather' });
     if (k === 'palisade' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (d < 13) H(20, { unblock: 1, hs: 34, kb: .75 }); q.guard = 100; }
     if (k === 'tidecoil' && on) { if (d < 16.5) { o.x -= Math.sign(o.x - q.x) * .3 * (o.st === 'dash' ? 0 : 1); if ((f - S.s) % 7 === 0 && d < 11) { const w = q.hp; H(4.6, { hs: 12, kb: 0, gd: 9 }); q.hp = Math.min(q.o.max, w + 2.6); } } }
     if (k === 'stingshade' && on && !q.done && d < 15.5) { q.done = true; if (H(16, { hs: 30 })) o.poison = 180; }
-    if (k === 'duskmoth' && this.P) { if (f === S.s + 1 || f === S.s + 13) { const a = f === S.s + 1 ? 0 : .26; ring(this, q.i, 12, .2, 5, 'dust', { a, more: { life: 230, w: a ? .006 : -.006 } }); } } else if (k === 'duskmoth' && f === S.s + 1) { this.shots.push({ i: q.i, x: q.x + q.dir * 4, y: 6, vx: q.dir * .14, vy: 0, life: 150, dmg: 3.6, kind: 'dust', every: 24, c: 0 }); }
-    if (k === 'hollowking' && this.P) { if (on && (f - S.s) % 9 === 1 && q.n < 6) { // rows of blades come down across the ring, each with one gap in it, and the gap walks
-        if (!q.n) { q.aim = this.bearing(q.i); q.gapAt = 1 + Math.floor(this.rnd() * 4); } const a = q.aim, c = [Math.cos(a), Math.sin(a)], M = this.P[q.i], R = 4.5 + q.n * 6; for (let k = 0; k < 6; k++) if (k !== q.gapAt) { const y = (k - 2.5) * 6.2; drop(this, q.i, [M[0] + c[0] * R - c[1] * y, M[1] + c[1] * R + c[0] * y], 40, 8, 2.9, { el: 'gold' }); } q.gapAt = clamp(q.gapAt + (this.rnd() < .5 ? -1 : 1), 0, 5); q.n++; } }
+    if (k === 'duskmoth' && this.P) { if (f === S.s + 1) ring(this, q.i, 7, .2, 5, 'dust', { a: this.bearing(q.i) + .45, more: { life: 200, w: .006 } }); } else if (k === 'duskmoth' && f === S.s + 1) { this.shots.push({ i: q.i, x: q.x + q.dir * 4, y: 6, vx: q.dir * .14, vy: 0, life: 150, dmg: 3.6, kind: 'dust', every: 24, c: 0 }); }
+    if (k === 'hollowking' && this.P) { if (on && (f - S.s) % 18 === 1 && q.n < 3) { fan(this, q.i, 3, 1.6, .36, 8, 'pearl', { turn: (q.n - 1) * .35 }); q.n++; } }
     else if (k === 'hollowking' && on && (f - S.s) % 11 === 1 && q.n < 6) { this.shots.push({ i: q.i, x: clamp(q.x + q.dir * (3.8 + q.n * 3.3), -HALF, HALF), y: 24, vx: 0, vy: -1.15, life: 21, dmg: 8, n: q.n++, kind: 'blade' }); }
-    if (k === 'longwei' && this.P) { if (on && (f - S.s) % 14 === 1 && q.n < 3) { fan(this, q.i, 1, 0, .42, 9, 'pearl', { turn: (q.n - 1) * .35 }); q.n++; } if (on && (f - S.s) % 5 === 2) ring(this, q.i, 4, .34, 5, 'seed', { a: (f - S.s) * .075 }); } else if (k === 'longwei' && on && (f - S.s) % 14 === 1 && q.n < 3) { this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 7.6 + (q.n - 1) * .8, vx: q.dir * .46, vy: 0, life: 70, dmg: 8, n: q.n++, kind: 'pearl' }); }
-    if (k === 'riverjaw' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (this.P) { const n = 15, gap = 3 + Math.floor(this.rnd() * 9), a = this.bearing(q.i); for (let k = 0; k < n; k++) if (k !== gap && k !== gap + 1) fan(this, q.i, 1, 0, .4, 18, 'wave', { a: a + (k / (n - 1) - .5) * 2.5 }); } else this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 0, vx: q.dir * .36, vy: 0, life: 90, dmg: 18, kind: 'wave' }); }
+    if (k === 'longwei' && this.P) { if (on && (f - S.s) % 14 === 1 && q.n < 3) { fan(this, q.i, 1, 0, .38, 8, 'pearl', { turn: (q.n - 1) * .55, more: { w: (1 - q.n) * .01 } }); q.n++; } } else if (k === 'longwei' && on && (f - S.s) % 14 === 1 && q.n < 3) { this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 7.6 + (q.n - 1) * .8, vx: q.dir * .46, vy: 0, life: 70, dmg: 8, n: q.n++, kind: 'pearl' }); }
+    if (k === 'riverjaw' && f === S.s + 1) { this.emit('quake', { i: q.i, x: q.x }); if (this.P) fan(this, q.i, 5, 2, .32, 15, 'wave'); else this.shots.push({ i: q.i, x: q.x + q.dir * 3, y: 0, vx: q.dir * .36, vy: 0, life: 90, dmg: 18, kind: 'wave' }); }
     if (k === 'emberskink' && on) { if (f % 3 === 0) this.emit('flame', { i: q.i, x: q.x }); if ((f - S.s) % 6 === 1 && d < 12.5) { if (H(3.4, { hs: 14, kb: .12, gd: 8 }) && f > S.s + 18) o.burn = 140; } }
     if (k === 'orchid' && on) { q.inv = 2; if (d > 7) q.x += q.dir * .8; if (f % 4 === 0) this.emit('petal', { i: q.i, x: q.x }); if ((f - S.s) % 7 === 1 && d <= 8.6 && q.n < 4) { q.n++; H(5.6, { hs: 18, kb: .08, gd: 11 }); } }
     if (k === 'kabuto' && on && !q.done) { q.x += q.dir * .55; if (d < 7.4) { q.done = true; H(19, { unblock: 1, hs: 50, kb: 1.15 }); } }
@@ -158,7 +157,7 @@ export class Fight {
     if (k === 'zephyrax') {
       if (f > 8 && f <= S.s + 10) q.inv = 2; if (f === S.s) { q.x0 = q.x; q.tx = o.x; } if (f > S.s && f <= S.s + 10) q.x = q.x0 + (clamp(q.tx - q.dir * GAP, -HALF, HALF) - q.x0) * ((f - S.s) / 10);
       if (f === S.s + 10) { q.inv = 0; this.emit('quake', { i: q.i, x: q.tx }); if (Math.abs(o.x - q.tx) < 4.5) H(17, { hs: 34, kb: .8, gd: 48 }); }
-      if (this.P) { if (f > S.s + 12 && (f - S.s) % 6 === 0 && q.n < 4) { q.n++; const C = this.P[o.i], M = this.P[q.i], a = this.rnd() * 6.283; if (q.n % 2) { drop(this, q.i, [...C], 38, 6.5, 3.2, { el: 'storm' }); for (let k = 0; k < 5; k++) drop(this, q.i, [C[0] + Math.cos(a + k * 1.2566) * 9.5, C[1] + Math.sin(a + k * 1.2566) * 9.5], 46, 6.5, 2.8, { el: 'storm' }); } else ring(this, q.i, 14, .36, 5, 'feather', { a }); } } else if (f > S.s + 12 && (f - S.s) % 7 === 0 && q.n < 3) { q.n++; this.shots.push({ i: q.i, x: o.x, y: 27, vx: 0, vy: -1.15, life: 22, dmg: 5.5, n: q.n, kind: 'storm' }); }
+      if (this.P) { if (f === S.s + 13) ring(this, q.i, 6, .3, 5.5, 'feather', { a: this.bearing(q.i) }); } else if (f > S.s + 12 && (f - S.s) % 7 === 0 && q.n < 3) { q.n++; this.shots.push({ i: q.i, x: o.x, y: 27, vx: 0, vy: -1.15, life: 22, dmg: 5.5, n: q.n, kind: 'storm' }); }
     }
     if (f >= S.s + S.a + S.r) this.go(q, 'idle');
   }
