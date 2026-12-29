@@ -10,11 +10,13 @@ import { keysHud } from './fighthud.js';
 import { H2, able2, lift, lift2, press, press2 } from './input.js';
 import { versusPick } from './versus.js';
 import { setup } from './options.js';
+import { turnBy } from './panel.js';
 
 export const pads = new Pads();
 pads.count = 0;
 let padAt = 0;
 const padTurn = {};
+let turning = false;
 pads.watch(document.body);
 
 for (const n of ['keydown', 'pointerdown'])
@@ -137,7 +139,12 @@ export function padStep(now) {
   L.forEach((p, k) => {
     const H = p.hit,
       n = duo() && game.mode !== 'menu' ? (L.length > 1 ? Math.min(1, k) : 1) : 0;
-    if (H.has('START')) {
+    if (H.has('BACK')) {
+      setup.act('mute');
+      return;
+    }
+    // the touchpad is one big pause button
+    if (H.has('START') || (H.has('PAD') && pads.kinds[k] === 'sony')) {
       setup.show(!setup.shown);
       return;
     }
@@ -186,8 +193,10 @@ export function padStep(now) {
           up('u');
         }
         if (H.has('RT')) {
-          dn('s');
-          up('s');
+          const q = game.bt.f.p[n],
+            c = q.M.sk && q.meter < 100 ? 'u' : 's';
+          dn(c);
+          up(c);
         }
       } else {
         for (const q of ['h', 'g', 'l']) hold(n, q, false, dn, up);
@@ -215,6 +224,10 @@ export function padStep(now) {
         padTurn[p.i] = now;
         swing(t * 0.06);
       }
+    }
+    if (n === 0 && game.mode === 'menu' && (turning || p.rx)) {
+      turning = !!p.rx && !setup.shown;
+      turnBy(turning ? p.rx : 0);
     }
     if (Math.abs(p.ry) > 0.1) padScroll(p.ry * 17);
     if (game.mode === 'prep' && !setup.shown && !$('.dialog') && (H.has('LB') || H.has('RB'))) {

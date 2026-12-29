@@ -74,7 +74,24 @@ That checks the physics, plays sixty whole runs without a screen, opens every sc
 | U | Skill |
 | I | Special, when the bar is full. Until then, your skill |
 
-On an Xbox style controller: A freezes and dashes, X is light, Y heavy, B grab, LT guard, RB skill, RT special, and LB and RB fire your abilities while the tops spin. The buttons show on screen; Settings can hide them.
+Controllers work as soon as you press a button on them:
+
+| PlayStation | Xbox | In a fight | In menus |
+| --- | --- | --- | --- |
+| Left stick | Left stick | Move | Move |
+| ✕ | A | Freeze time, dash | Choose |
+| □ | X | Light | Choose |
+| △ | Y | Heavy, hold to wind up | Launch |
+| ○ | B | Grab | Back |
+| L2 | LT | Guard | Move where you let go |
+| R2 | RT | Special, or your skill until it is full | Move where you let go |
+| L1 | LB | First ability; guard while time is stopped | Change top, or page |
+| R1 | RB | Second ability; skill while time is stopped | Change top, or page |
+| Right stick | Right stick | | Scroll, turn your fighter |
+| Options or touchpad | Menu | Pause and settings | Settings |
+| Create | View | Mute | Mute |
+
+The buttons show on screen; Settings can hide them. If Steam or another tool makes your PlayStation controller show Xbox buttons, choose PS5 under Settings, Controls.
 
 Two can play on one screen with two controllers, a controller and the keyboard, or one keyboard. On a touch screen, use the on-screen stick and buttons.
 

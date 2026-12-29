@@ -230,6 +230,10 @@ addEventListener('keyup', (e) => {
   if (turnKey(e)) spin.hold = 0;
 });
 addEventListener('blur', () => (spin.hold = 0));
+// the right stick turns the fighter too, as fast as it is pushed
+export const turnBy = (x) => {
+  spin.hold = canSpin() ? x : 0;
+};
 
 export const turned = (dt) => {
   if (!canSpin()) {
