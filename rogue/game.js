@@ -643,7 +643,7 @@ function overHud() {
 // one fixed seat, with the whole ring in frame and its wide exit toward you. Only a hard blow shakes it
 function liveCam(dt) {
   const ar = bt.ar, R = ar.R * 100 * (ar.cfg.shape === 'oval' ? 1.12 : 1), asp = stage.W / stage.H, tall = asp < 1, low = !tall && innerHeight <= 520; view.zoom = null; view.punch = 0;
-  cam.az = -Math.PI / 2; cam.el = tall ? .92 : .6; cam.tx = 0; cam.ty = tall ? 1 : -.5; cam.tz = tall ? -2 : 4.6; cam.dist = Math.max((2 * R * Math.sin(cam.el) + 9 * Math.cos(cam.el)) / .573 * (low ? 1.12 : 1.2), 2 * R * (tall ? 1.0 : 1.1) / (.573 * asp)); stage.shake = Math.min(1, Math.max(stage.shake, view.shake)); view.shake *= Math.exp(-dt * 8); camPlace(ar);
+  cam.az = -Math.PI / 2; cam.el = tall ? .92 : .6; cam.tx = 0; cam.ty = tall ? 1 : -.5; cam.tz = tall ? -2 : 4.6; cam.dist = Math.max((2 * R * Math.sin(cam.el) + 9 * Math.cos(cam.el)) / .573 * (low ? 1.12 : 1.2), 2 * R * (tall ? 1.0 : 1.1) / (.573 * asp)); if (tall && innerHeight < 780 && !document.body.classList.contains('touch')) cam.ty += 38 / innerHeight * cam.dist * .573 / Math.sin(cam.el); /* a short upright window: clear of the score */ stage.shake = Math.min(1, Math.max(stage.shake, view.shake)); view.shake *= Math.exp(-dt * 8); camPlace(ar);
 }
 function liveDraw(dt) {
   const f = bt.f, pl = bt.pl, B = pl.bodies; if (B.length < 2) return; let gone = 0; for (let i = 0; i < 2; i++) if (B[i].s[2] < -.035 || !isFinite(B[i].s[0])) gone |= 1 << i; if (pl.over && pl.t > pl.over.t && pl.over.how !== 'Spin out' && pl.over.how !== 'Time' && pl.over.winner >= 0 && bt.endT > .5) gone |= 1 << (1 - pl.over.winner);
