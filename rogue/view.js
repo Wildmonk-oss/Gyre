@@ -10,6 +10,7 @@ import { Host } from './host.js';
 import { dress } from './gear.js';
 import { Fx, EL } from './fx.js';
 import { KITS } from './kits.js';
+import { Shells } from './shells.js';
 const V3 = THREE.Vector3, C = c => new THREE.Color(c), TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const UV = 'varying vec2 u; varying vec3 p; void main(){ u=uv; p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const add = (u, f, o = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: UV, fragmentShader: 'varying vec2 u; varying vec3 p; ' + f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...o });
@@ -209,8 +210,11 @@ export class FightView {
     // The frame itself stays put. mp turns a place on the rules' one line into a place on the floor, for everything the effects draw
     const [a, b] = o.W, Z = this.size, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1e-6, th = 0, K = Z / 100, L = this.lv ||= { O: new V3(), z: 0, th: 0 }; L.O.set(0, 0, 0); this.mp = this.fx.map = o.on ? { x: (a[0] + b[0]) / 2 * Z, y: (a[1] + b[1]) / 2 * Z, z: (o.H[0] + o.H[1]) / 2 * Z, u: dx / l, v: dy / l } : null;
     const c = this.cam, w = this.stage.cam; w.updateMatrixWorld(); c.position.copy(w.position).sub(L.O).multiplyScalar(K).applyAxisAngle(ZUP, -th); c.quaternion.copy(w.quaternion).premultiply(QZ.setFromAxisAngle(ZUP, -th)); c.fov = w.fov; c.aspect = this.stage.W / this.stage.H; c.near = 1; c.far = 600; c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.frame(dt, f, { k: o.k ?? 1, ride: { B, u: [dx / l, dy / l], W: o.W, H: o.H, show: o.show, z: L.z, gone: o.gone, on: o.on, stop: f.stop } }); this.frost(dt, B, L, o.ice); this.stage.over = src => this.overlay(src);
+    this.frame(dt, f, { k: o.k ?? 1, ride: { B, u: [dx / l, dy / l], W: o.W, H: o.H, show: o.show, z: L.z, gone: o.gone, on: o.on, stop: f.stop } }); this.shellsUp(dt, f, o); this.frost(dt, B, L, o.ice); this.stage.over = src => this.overlay(src);
   }
+  // the shots in the air, each side in a colour of its own: the brightest one they wear, leaning cold for you and hot for them
+  shellsUp(dt, f, o = {}) { const S = this.shells ||= new Shells(this.scene), key = this.L.map(q => q.spec.colors).join(); if (this.hueKey !== key) { this.hueKey = key; this.hues = this.L.map((q, i) => { const h = {}, best = q.spec.colors.map(C).sort((a, z) => { const v = c => { c.getHSL(h); return h.s * (1 - Math.abs(h.l - .55) * 1.6); }; return v(z) - v(a); })[0]; best.getHSL(h); best.setHSL(h.h, Math.max(.8, h.s), clamp(h.l, .5, .62)); return best.lerp(C(i ? '#ff2f7a' : '#27c8ff'), .38); }); }
+    S.update(o.on ? dt * (o.k ?? 1) : dt, f && o.on ? f : null, this.size / LIVE, this.mp?.z ?? 0, i => this.hues[i] || this.hues[0], o.who); }
   rideOn(m, i, q, act, dt, R) {
     const Z = this.size, X = R.W[i][0] * Z, Y = R.W[i][1] * Z, z0 = R.H[i] * Z, e = R.show, pop = R.on ? 1 + 2.7 * (e - 1) ** 3 + 1.7 * (e - 1) ** 2 : e * e, hop = m.hang = (m.hang || 0) + ((q.hang ? 1 : 0) - (m.hang || 0)) * (1 - Math.exp(-act * 11));      // springs out a little too big, then settles
     m.root.scale.set(pop, pop, pop * (1 + .5 * (1 - e)));
@@ -227,7 +231,7 @@ export class FightView {
   streak(i, n, col) { const L = this.lv, b = this.liveB?.[i]?.s; if (!L || !b || REDUCE) return; const c = Math.cos(-L.th), s = Math.sin(-L.th), X = b[0] - L.O.x / 100, Y = b[1] - L.O.y / 100, x = (X * c - Y * s) * this.size, y = (X * s + Y * c) * this.size, z = (b[2] - L.z) * this.size, x0 = this.men[i].root.position.x, y0 = this.men[i].root.position.y, zb = this.men[i].root.position.z; for (let k = 0; k < n; k++) { const d = this.sd[this.si = (this.si + 1) % this.N], a = 4.4 + Math.random() * 2.4; d.x = x0 + (Math.random() - .5) * 3; d.y = y0 + (Math.random() - .5) * 3; d.z = zb + 5 + Math.random() * 4; d.vx = (x - d.x) * a; d.vy = (y - d.y) * a; d.vz = (z - d.z) * a + 9; d.l = d.m = .3 + Math.random() * .12; d.s = 1.5; this.sp.setColorAt(this.si, C(col).multiplyScalar(2.4)); } this.sp.instanceColor.needsUpdate = true; }
   // Everything stopped time brings with it, built and drawn once behind the loading screen. Left to the first freeze, the page stands still while the card makes it.
   async chill(stop = () => false) {
-    if (this.chilled) return; const st = this.stage, G = this.iced(), L = [...G.flatMap(q => [q.g, q.arrow]), ...this.spots()]; for (const o of L) o.visible = true; this.scene.environment = st.scene.environment;
+    if (this.chilled) return; this.shells ||= new Shells(this.scene); const st = this.stage, G = this.iced(), L = [...G.flatMap(q => [q.g, q.arrow]), ...this.spots()]; for (const o of L) o.visible = true; this.scene.environment = st.scene.environment;
     const left = st.issue(L, this.scene, this.cam); while (left() && !stop()) await new Promise(q => setTimeout(q, 15)); for (const o of L) o.visible = false; if (stop()) return;
     // the card finishes a shader only when it is really drawn, so rings, stars, arcs and particles all go through once, whether or not they are out yet
     const was = [], t = st.r.getRenderTarget(); this.scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); try { this.overlay(st.B[5]); } finally { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } st.r.setRenderTarget(t); } this.chilled = true; await st.settled();
