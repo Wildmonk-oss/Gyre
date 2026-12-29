@@ -48,10 +48,10 @@ export class Brawl {
   // ---- the lock ----
   // Three pins hold a top together. Losing a slot of spin slips one, a perfect guard clicks one home. On the last pin a heavy that lands offers the Burst Strike: time it and the top comes apart.
   pins = [0, 0]; slip = [0, 0]; broke = -1; tried = [0, 0];
-  pin(i, n) { if (n > 0 ? this.slip[i] > 0 || this.pins[i] >= 2 : this.slip[i] < 0) return; this.slip[i] += n; this.pins[i] = Math.max(0, this.pins[i] + n); this.f.emit('pin', { i, n, left: 3 - this.pins[i] }); }
+  pin(i, n) { if (n > 0 ? this.slip[i] > 0 || this.pins[i] >= 2 : this.slip[i] < 0) return; if (n > 0 && this.f.p[i].G?.has('fused') && (this.odd ||= [0, 0], this.odd[i] ^= 1)) return; this.slip[i] += n; this.pins[i] = Math.max(0, this.pins[i] + n); this.f.emit('pin', { i, n, left: 3 - this.pins[i] }); }
   crack(q, o) { const f = this.f, i = q.i; if (!f.P) return; if (this.broke >= 0 || this.tried[i] || this.pins[o.i] < 2 || o.st === 'ko') return; this.tried[i] = 1; if (i === f.human) return f.ask('burst', { kind: 'time', key: 'h', beats: [46], win: 4.5, say: 'Burst Strike' }); f.emit('bside', { i }); if (f.rnd() < .2 + .42 * f.lvl) this.strike(i); }
   // a launch this hard rattles a pin loose by itself
-  jar(i, v) { if (v > 1.35 && this.slip[i] < 1) this.slip[i]++; }
+  jar(i, v) { if (v > 1.35 && !this.f.p[i].G?.has('fused') && this.slip[i] < 1) this.slip[i]++; }
   strike(i) { this.broke = 1 - i; this.f.emit('strike', { i }); }
   // spin: how much each top has, 0 to 1, told by the game. While time runs the fighter's health simply follows it; in a freeze the fight changes it, and bill() is the difference
   sync(i, s = this.spin[i]) { const q = this.f.p[i]; q.hp = Math.max(.02, Math.min(1, s)) * q.o.max; q.took = q.o.max - q.hp; }
@@ -66,7 +66,7 @@ export class Brawl {
   swing(i, k) { if (this.rang) this.rang[i] = 0; if (!k) return; const b = this.bit[i], dry = this.pay(i, k); let D = dry ? .5 : 1, K = D; if (b.wait) { D += b.wait * this.wait[i]; K += .2 * this.wait[i]; } if (b.mix && this.last[i] && this.last[i] !== k) { D *= b.mix; K *= 1.1; } if (this.free[i]) { if (this.truck) { D *= 1.7; K *= 1.8; } } if (this.rip[i]) { D *= b.riposte; K *= 1.4; } this.mul[i] = [D, K]; this.wait[i] = 0; this.last[i] = k; this.idle = this.idle || [0, 0]; this.idle[i] = 0; }
   dmg(i, n) { const b = this.bit[i]; return (b.dmg || 1) * (b.drain || 1) * this.edge[i] * (kind(n) ? this.mul[i][0] * this.grown(i) : 1) * this.mood(i); }
   // what the parts add: some hit harder while the top is fast or once it is slow, some on the first blow, some on every one after; and some soak up the first they take
-  mood(i) { const b = this.bit[i], o = this.bit[1 - i], x = this.left(i), n = this.blows[1 - i]; return (b.early && x > .6 ? 1 + b.early : 1) * (b.late && x < .5 ? 1 + b.late : 1) * (b.first && !n ? 1 + b.first : 1) * (b.chain && n ? 1 + b.chain * Math.min(5, n) : 1) * (o.soak && !n ? 1 - o.soak : 1); }
+  mood(i) { const b = this.bit[i], o = this.bit[1 - i], x = this.left(i), n = this.blows[1 - i]; return (b.early && x > .6 ? 1 + b.early : 1) * (b.late && x < .5 ? 1 + b.late : 1) * (b.first && !n ? 1 + b.first : 1) * (b.chain && n ? 1 + b.chain * Math.min(5, n) : 1) * (o.soak && !n ? 1 - o.soak : 1) * (this.f.p[1 - i].G?.has('ratch') && n % 3 === 2 ? .5 : 1); }
   // lights are for opening them up; it is the finisher and the heavy that move metal
   heft(i) { const q = this.f.p[i], k = kind(q.st); return k === 'h' ? 1.5 : k === 'l' ? q.M[q.st]?.next ? .26 : .46 : 1; }
   grown(i) { const q = this.f.p[i]; return q.st === 'h' && q.o.avatar !== 'kabuto' ? 1 + (q.chg || 0) / 34 : 1; }

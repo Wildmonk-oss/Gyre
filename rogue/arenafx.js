@@ -4,7 +4,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = 
 const X = 0, V = 3;
 export const SHOW = {
   charge: { name: 'Charged rail', warn: 'Rail charged', used: 'Overcharge' }, press: { name: 'Closing walls', warn: 'Walls closing' }, turn: { name: 'Turning floor', warn: 'Floor turning' },
-  portal: { name: 'Portals', warn: 'Portals open', used: 'Warp' }, piston: { name: 'Pistons', warn: '', used: 'Piston' }, order: { name: 'Door rhythm', warn: '' },
+  portal: { name: 'Portals', warn: 'Portals open', used: 'Warp' }, piston: { name: 'Pistons', warn: '', used: 'Piston' }, pop: { name: 'Pop-up rail', warn: 'Rail up', used: 'Rail up' }, order: { name: 'Door rhythm', warn: '' },
 };
 export const CHARGE = 7; export const chargeAt = (t, last) => clamp((t - Math.max(1, last)) / CHARGE, 0, 1);
 // the wall of plates: how far in it stands, as a share of the ring; and how close the next move is
@@ -23,6 +23,9 @@ const PI = { first: 3, every: 2.6, warn: 1.15, n: 5, r: .026 };
 export const padsOf = R => Array.from({ length: PI.n }, (_, i) => { const a = Math.PI / 2 + i * TAU / PI.n; return [Math.cos(a) * R * .54, Math.sin(a) * R * .54]; });
 export const pistonAt = t => { const u = t - PI.first, n = Math.floor(u / PI.every), q = u - n * PI.every, pair = m => [(m * 2 % PI.n + PI.n) % PI.n, ((m * 2 + 2) % PI.n + PI.n) % PI.n]; return { n, up: n >= 0 && q < .5 ? Math.sin(Math.min(1, q / .5) * Math.PI) : 0, at: pair(n), next: pair(n + 1), soon: PI.every - q < PI.warn && u > -PI.warn ? 1 - (PI.every - q) / PI.warn : 0, fire: n >= 0 && q < .05 }; }; export const PAD_R = PI.r;
 
+// the button in the floor, off to one side, and how long the rail stays
+export const POP = { r: .012, len: 7, rest: 1.6 }; export const popAt = R => [R * .42, -R * .1];
+
 // what it does to the tops. h: the battle's gimmicks (its state is saved and rewound with the battle), dt seconds
 export function arenaStep(h, s, dt) {
   const kind = s.arena.cfg.gim; if (!kind || s.over) return; const t = s.t, G = h.af ||= { last: 0, warp: [-9, -9], n: -1 }, R = s.arena.R;
@@ -33,5 +36,7 @@ export function arenaStep(h, s, dt) {
     if (kind === 'portal') { const P = portalAt(t, R); if (P.on && t - G.warp[i] > 1.1 && b.s[X + 2] < .05) for (let j = 0; j < 2; j++) if (Math.hypot(x - P.p[j][0], y - P.p[j][1]) < P.r) { const Q = P.p[1 - j], ax = o.s[X] - Q[0], ay = o.s[X + 1] - Q[1], m = Math.hypot(ax, ay) + 1e-6, v = Math.max(1.15, Math.hypot(b.s[V], b.s[V + 1]) * 1.2), z = [0, 0, 0]; s.arena.floor(x, y, z); const h0 = b.s[X + 2] - z[0]; s.arena.floor(Q[0], Q[1], z); const from = [x, y, b.s[X + 2]]; if (m < b.def.Rm + o.def.Rm + .006) break; b.s[X] = Q[0]; b.s[X + 1] = Q[1]; b.s[X + 2] = z[0] + h0 + .002; b.s[V] = ax / m * v; b.s[V + 1] = ay / m * v; G.warp[i] = t; h.pre[i] = null; h.say(b, 'arena', { g: kind, from }); break; } }
     if (kind === 'piston') { const P = pistonAt(t); if (P.fire && (G.hit ||= [-1, -1])[i] !== P.n) for (const j of P.at) { const c = padsOf(R)[j]; if (Math.hypot(x - c[0], y - c[1]) < PI.r + .006 && b.s[X + 2] < .05) { G.hit[i] = P.n; const v = Math.min(1.1, l / .17); b.s[V] = dx / l * v; b.s[V + 1] = dy / l * v; b.s[V + 2] = .82; h.fx.push({ id: 'jump', i, syn: false, t0: t, until: t + 1 }); h.say(b, 'arena', { g: kind, pad: j }); break; } } }
   }
+  // the pop-up rail: down until a top runs over the button, then up for a while
+  if (kind === 'pop') { s.railOff = !(G.up > t); if (s.railOff && t > 1 && t > (G.up || 0) + POP.rest) for (let i = 0; i < 2; i++) { const b = s.bodies[i], p = popAt(R); if (b.active && b.alive && b.s[X + 2] < .05 && Math.hypot(b.s[X] - p[0], b.s[X + 1] - p[1]) < POP.r + b.def.Rm * .55) { G.up = t + POP.len; s.railOff = false; s.events.push({ type: 'gim', k: 'arena', g: 'pop', t, a: i, p: [p[0], p[1], .01], until: G.up }); break; } } }
   if (kind === 'turn') s.spinFloor = turnAt(t);
 }

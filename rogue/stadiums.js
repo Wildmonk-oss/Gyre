@@ -20,9 +20,10 @@ const P = ARENA_PRESETS; Object.assign(P, {
   xturn: { ...P.xring, name: 'Turntable', note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.', gim: 'turn' },
   xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and facing your rival.', gim: 'portal' },
   xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to fire whoever is on it at the other top.', mouth: .75, gim: 'piston' },
+  xpop: { ...P.xline, name: 'Trap Line', note: 'There is no rail until somebody runs over the button. Then it springs up for seven seconds, and everything gets faster.', mouth: .8, dashGap: 1.5, gim: 'pop' },
   xorder: { ...P.xgates, name: 'Gate Run', note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.', gim: 'order', seq: [1, 0, 1, 0, 1, 1, 1, 0, 0] },
 });
-export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
+export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder', 'xpop'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge', 'xpop'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
 // The Over pockets are always open, level with the floor. Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
 // seq: a rhythm of its own, in half beats, 1 for open.

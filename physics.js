@@ -307,7 +307,7 @@ export class Sim {
       else if (vt > 0.8 && Fn > 0.6) { b.scr = (b.scr || 0) + Fn * vt * this.dt; b.sx = px; b.sy = py; b.sz = pz; b.svx = vx; b.svy = vy; }
     }
     b.grounded = load;
-    if (ar.rail && d.gear) this.rail(b);
+    if (ar.rail && d.gear && !this.railOff) this.rail(b);
   }
   // A moulded floor is not perfectly true: a few hundredths of a millimetre of sink and warp over a couple of centimetres. Estimated size.
   ripple(x, y, f) { const k = this.flK; for (let i = 0; i < 9; i += 3) { const kx = RP[i], ky = RP[i + 1], a = RP[i + 2] * k, p = kx * x + ky * y + i; f[0] += a * dm.sin(p); const c = a * dm.cos(p); f[1] += c * kx; f[2] += c * ky; } }
