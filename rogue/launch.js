@@ -13,4 +13,6 @@ export const LAUNCHERS = {
   tempo: L('rhythm', 'Tempo string', 2, { beats: 6, bpm: 132, win: .095, hi: 1.11, aim: .7, spirit: 30, swing: 1 }),
   maestro: L('rhythm', 'Maestro rig', 3, { beats: 8, bpm: 150, win: .085, hi: 1.16, aim: .6, spirit: 50, swing: 2 }),
 };
+// A run follows one path from its first pick: the same skill, three levels of launcher.
+export const PATH = { timing: ['Timing', 'One clean press at the right moment.', ['ripcord', 'sniper', 'railgun']], mash: ['Mash', 'Fast hands. Hammer it before the clock runs out.', ['crank', 'turbo', 'dynamo']], rhythm: ['Rhythm', 'Tap along to the beat.', ['clicker', 'tempo', 'maestro']] };
 export const launchPower = (id, score) => { const l = LAUNCHERS[id] || LAUNCHERS.ripcord; return l.lo + (l.hi - l.lo) * Math.max(0, Math.min(1, score)); };

@@ -1,6 +1,6 @@
 // Gyrebound's moving parts, run inside the physics. Each gimmick changes the actual top (its outline, tip, momentum or pieces);
 // nothing here decides a battle by itself. The same class spots the hits that are big enough to call the avatars out.
-import { pitOpen, DROP } from './stadiums.js';
+import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';
 import { N } from '../parts.js';
 import { ABILITIES, synergy } from './abilities.js';
@@ -24,7 +24,7 @@ const SPIN = { first: 4.8, next: 1.4, keep: 0.7 };
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim; this.cfg = cfg; this.ei = 0; this.lastHit = -99; this.lastClash = -1; this.clashes = 0; this.live = !!cfg.live; this.met = 0; this.free = 0; this.kick = [-9, -9]; this.max = cfg.maxClashes ?? 6; this.held = null; this.contact = -99;
-    sim.gate = this.live && sim.arena.gap && sim.arena.wall ? 1 : 0; this.bumped = -9;
+    if (this.live && sim.arena.gap && sim.arena.wall) sim.lip = k => lipAt(k, sim.t); this.bumped = -9;
     if (sim.arena.cfg.fade) { sim.panels = new Float32Array(sim.arena.cfg.fade).fill(1); this.pt = 0; } this.fx = []; this.ab = cfg.specs.map((_, i) => (cfg.abilities?.[i] || []).map(id => ({ id, left: ABILITIES[id].uses }))); this.ready = [0, 0]; this.think = 2.5;
     this.g = cfg.specs.map(s => ({ has: new Set(s.gm || []), charge: 0, hits: 0 })); this.pre = cfg.specs.map(() => null);
     const old = sim.burst.bind(sim); sim.burst = (b, how = 'Burst') => { const q = this.g[b.id]; if (how === 'Burst' && this.early()) { b.clicks = 2; b.lockPhi = 2 / 3; b.slip = 0; return; } if (how === 'Burst' && q?.has.has('split') && !q.split) this.split(b, old); else old(b, how); };
@@ -32,7 +32,7 @@ export class Gimmicks {
     const smash = sim.shatter.bind(sim); sim.shatter = (b, ...a) => { if (this.live && this.early()) return; smash(b, ...a); };      // nor does the first knock break glass
     const kill = sim.kill.bind(sim); sim.kill = (b, how) => { if (how === 'Spin out' && this.early() && b.active) { b.downT = 0; upright(b, 0.9); calm(b, 0.3); const k = Math.abs(b.spin) / b.spin0; if (k < 0.45) { if (Math.abs(b.spin) < 1) return kill(b, how); scaleSpin(b, 0.45 / k); } b.s[V + 2] = 0.25; return; } kill(b, how); };
   }
-  early() { return this.live ? this.sim.t < 6 : this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first; }
+  early() { return this.live ? this.sim.t < LIPS.first : this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first; }
   // seconds since the last clash, less the extra arena time: a clash is not on the cards while this is low
   since() { return this.sim.t - Math.max(0, this.lastClash) - (this.lastClash < 0 ? SPIN.first : SPIN.next); }
   say(b, k, extra) { this.sim.events.push({ type: 'gim', k, t: this.sim.t, a: b.id, p: [b.s[X], b.s[X + 1], b.s[X + 2]], ...extra }); }
@@ -56,7 +56,7 @@ export class Gimmicks {
   shove(m) {
     const s = this.sim, b = s.bodies[m.i], o = s.bodies[m.i ? 0 : 1]; if (s.over || !b.alive || !b.active) return false; const dx = b.s[X] - o.s[X], dy = b.s[X + 1] - o.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, nx = m.dir ? m.dir[0] : dx / l, ny = m.dir ? m.dir[1] : dy / l;
     // what stasis stored: the top forgets how it was moving and goes the way it was sent
-    if (m.abs && m.v) { this.sent = { i: m.i, t: s.t, v: m.v }; const held = this.fx.some(F => F.id === 'anchor' && F.i === m.i && s.t < F.until) ? .3 : 1, v = m.v * held * clamp(Math.sqrt(0.05 / b.def.m), .82, 1.2); b.s[V] = b.s[V] * .15 + nx * v; b.s[V + 1] = b.s[V + 1] * .15 + ny * v; if (v > 1.1) b.s[V + 2] += Math.min(.46, .16 * v); if (v > 1.6) { const La = b.s[L] * b.s[A] + b.s[L + 1] * b.s[A + 1] + b.s[L + 2] * b.s[A + 2], w = .03 * v; b.s[L] += La * w * -ny; b.s[L + 1] += La * w * nx; omega(b); } this.free = Math.max(this.free, s.t + .25 + .14 * v); this.met = Math.max(this.met, s.t + .25); }
+    if (m.abs && m.v) { const held = this.fx.some(F => F.id === 'anchor' && F.i === m.i && s.t < F.until) ? .3 : 1, v = m.v * held * clamp(Math.sqrt(0.05 / b.def.m), .82, 1.2); b.s[V] = b.s[V] * .15 + nx * v; b.s[V + 1] = b.s[V + 1] * .15 + ny * v; if (v > 1.1) b.s[V + 2] += Math.min(.46, .16 * v); if (v > 1.6) { const La = b.s[L] * b.s[A] + b.s[L + 1] * b.s[A + 1] + b.s[L + 2] * b.s[A + 2], w = .03 * v; b.s[L] += La * w * -ny; b.s[L + 1] += La * w * nx; omega(b); } this.free = Math.max(this.free, s.t + .25 + .14 * v); this.met = Math.max(this.met, s.t + .25); }
     else if (m.v) { const big = m.big || 0, G = this.cfg.punch ?? 1, held = this.fx.some(F => F.id === 'anchor' && F.i === m.i && s.t < F.until) ? .25 : 1, k = Math.sqrt(0.04 / b.def.m), v = clamp(m.v * [1.8, 2.9, 3.9, 4.6][big] * G * clamp(k, .8, 1.25) * held, -3.4, 3.4), was = b.s[V] * nx + b.s[V + 1] * ny, add = v > 0 ? Math.max(0, v - Math.max(0, was)) : v; b.s[V] += nx * add; b.s[V + 1] += ny * add; if (big > 1 && held === 1 && v > 0) { b.s[V + 2] += Math.min(.42, .19 * v); const La = b.s[L] * b.s[A] + b.s[L + 1] * b.s[A + 1] + b.s[L + 2] * b.s[A + 2], w = .035 * Math.min(2.5, v); b.s[L] += La * w * -ny; b.s[L + 1] += La * w * nx; omega(b); } this.free = Math.max(this.free, s.t + .07 + .12 * Math.min(3, Math.abs(v))); this.flung = { i: m.i, t: s.t, v: Math.abs(v) }; this.kick[m.i] = s.t; }
     if (m.c) { const k = Math.abs(b.spin) / b.spin0; if (k > .02) scaleSpin(b, clamp(k - m.c, Math.min(k, .1), Math.max(k, 1.05)) / k); }      // what its own swings cost it, or won back
     if (m.d > 0) { scaleSpin(b, clamp(1 - .55 * m.d, .7, 1)); if (!m.own && o.alive && o.active) { const w = Math.abs(o.spin) || 1, cap = o.spin0 * 1.05; scaleSpin(o, Math.max(1, Math.min(1 + .16 * m.d * (m.steal ?? 1), cap / w))); } }
@@ -95,21 +95,19 @@ export class Gimmicks {
     if (s.hitF > 0) this.contact = s.n;
     if ((s.n & 7) === 0 && s.n - this.contact > 12) for (let i = 0; i < s.tops; i++) { const b = s.bodies[i], q = b.s; this.pre[i] = [b.spin, q[V], q[V + 1], q[V + 2]]; }
     if ((s.n & 31) === 0) { this.slow(s, 32 / RATE); this.effects(s, 32 / RATE); this.rival(s); }
-    for (; this.ei < s.events.length; this.ei++) { const e = s.events[this.ei]; if (e.type === 'hit') this.hit(s, e); else if (e.type === 'wall' && e.a < s.tops) { if (s.panels) this.wear(s, e); if (s.gate > 0) this.bump(s, e); } }
+    for (; this.ei < s.events.length; this.ei++) { const e = s.events[this.ei]; if (e.type === 'hit') this.hit(s, e); else if (e.type === 'wall' && e.a < s.tops) { if (s.panels) this.wear(s, e); if (s.lip) this.bump(s, e); } }
   }
   // a knock on the fading wall: the panel it lands on thins out, a hard one shatters it
-  // the bumper in the Xtreme exit throws tops straight back in, until it drops
+  // a raised lip throws tops straight back in
   bump(s, e) {
-    const b = s.bodies[e.a], g = s.arena.gap[0], T = Math.PI * 2, x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y) + 1e-6; let q = Math.atan2(y, x) - g[0]; q -= Math.floor(q / T) * T; if (q > g[1] || !b.alive || !b.active || s.t - this.bumped < .12) return;
-    this.bumped = s.t; const n = [x / r, y / r], out = b.s[V] * n[0] + b.s[V + 1] * n[1], thrown = this.sent && this.sent.i === e.a && s.t - this.sent.t < .7 && this.sent.v > 1.7, add = Math.max(0, .85 + out); b.s[V] -= n[0] * add; b.s[V + 1] -= n[1] * add; this.say(b, 'bump'); if (thrown || e.peak > 900) this.drop(b, true);
+    const b = s.bodies[e.a], T = Math.PI * 2, x = b.s[X], y = b.s[X + 1], r = Math.hypot(x, y) + 1e-6, a = Math.atan2(y, x), n = s.arena.gap.findIndex(g => { let q = a - g[0]; q -= Math.floor(q / T) * T; return q < g[1]; }); if (n < 0 || s.lip(n) < .4 || !b.alive || !b.active || s.t - this.bumped < .12) return;
+    this.bumped = s.t; const ux = x / r, uy = y / r, add = Math.max(0, .8 + b.s[V] * ux + b.s[V + 1] * uy); b.s[V] -= ux * add; b.s[V + 1] -= uy * add; this.say(b, 'bump', { n });
   }
-  drop(b, smashed) { this.sim.gate = 0; this.say(b, 'gate', { smashed: !!smashed }); }
   wear(s, e) {
     const n = s.panels.length, k = panelAt(e.p[0], e.p[1], n); if (e.peak < 25 || s.panels[k] <= 0 || s.t - (this.wornAt?.[k] ?? -9) < .12) return; (this.wornAt ||= {})[k] = s.t; s.panels[k] = Math.max(0, s.panels[k] - clamp(e.peak / 240, .22, 1)); if (s.panels[k] < .08) s.panels[k] = 0;
     s.events.push({ type: 'panel', t: s.t, a: e.a, n: k, left: s.panels[k], p: e.p });
   }
   slow(s, dt) {
-    if (s.gate > 0 && s.t >= DROP && !s.over) this.drop(s.bodies[0]);
     if (s.t > 24) s.airK = 1 + (s.t - 24) * 0.4;            // overtime: the air thickens so nobody waits it out
     // two tops that keep missing each other are drawn together, harder the longer it has been
     { const [a, b] = s.bodies, w = this.since() - 2.6; if (!this.live && w > 0 && this.clashes < this.max && a.active && b.active && a.alive && b.alive) { const dx = b.s[X] - a.s[X], dy = b.s[X + 1] - a.s[X + 1], l = Math.hypot(dx, dy) + 1e-6, dv = Math.min(2.4, 0.5 + 0.5 * w) * dt; if (l > 0.052) for (const [q, g] of [[a, 1], [b, -1]]) { q.s[V] += g * dx / l * dv; q.s[V + 1] += g * dy / l * dv; } } }

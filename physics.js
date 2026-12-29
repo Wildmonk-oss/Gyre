@@ -409,7 +409,7 @@ export class Sim {
     if (ar.gap) {
       const a = dm.atan2(s[X + 1], s[X]);
       for (let k = 0; k < ar.gap.length; k++) {
-        const gp = ar.gap[k]; let q = a - gp[0]; q -= Math.floor(q / TAU) * TAU; if (q < gp[1] && !(k === 0 && this.gate > 0)) open = true;      // gate: a bumper standing in the first exit (Gyrebound)
+        const gp = ar.gap[k]; let q = a - gp[0]; q -= Math.floor(q / TAU) * TAU; if (q < gp[1] && !(this.lip && this.lip(k) > .4)) open = true;      // lip: how far the lip of exit k is raised, 0 to 1 (Gyrebound)
         for (let e = 0; e < 2; e++) {                     // rounded posts at the mouth of each pocket
           const P = ar.posts[k * 2 + e], dx = P[0] - s[X], dy = P[1] - s[X + 1], dd = Math.sqrt(dx * dx + dy * dy);
           if (dd > d.Rm + 0.004 || s[X + 2] - d.zc + d.zlo > w.top) continue;

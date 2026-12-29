@@ -14,8 +14,10 @@ ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout cor
 ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
 export const RAIL_ARENAS = [['xtight', 'xline', 'xgates', 'xsumo', 'xring'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates'], ['xdrop', 'xdouble', 'xsumo', 'xinf', 'xline']];
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
-// The Xtreme exit starts behind a bumper. It drops by itself after DROP seconds, or at once if a top is launched into it hard enough.
-export const DROP = 6;
+// Every exit has a lip across its mouth that rises into a wall and sinks again, on a clock that stands still while time does. All are up at the start.
+// Then they take turns: the Xtreme lip goes down first, and each time it comes up the Over lips go down.
+export const LIPS = { first: 5, swap: 2.6, move: .35 };
+export const lipAt = (k, t) => { const u = t - LIPS.first, n = Math.floor(u / LIPS.swap), up = i => i < 0 || (i % 2 === 0) !== (k === 0) ? 1 : 0; if (n < 0) return 1; const f = Math.min(1, (u - n * LIPS.swap) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
 export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
 // Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
 export function finishOf(over, ar) {
