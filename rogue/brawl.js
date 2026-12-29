@@ -10,16 +10,16 @@ export const COST = { l: .017, h: .045, d: 0, u: .04 }, WON = .6, FUMES = .08;
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
 // attack beats stamina, stamina beats defence, defence beats attack: blows land this much harder for whoever has the edge
 export const EDGE = 1.15, BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
-const B = (type, plan, good, bad, o) => ({ type, plan, good, bad, ...o });
+const B = (type, plan, o) => ({ type, plan, ...o });
 export const BITS = {
-  flat: B('attack', 'Rush', 'Heavies cost far less and store more force.', 'Miss with one and it costs double. Pick your moment.', { heavy: .5, knock: 1.4, miss: 2, dmg: 1.2, cost: .85 }),
-  rubber: B('attack', 'All in', 'Everything you land hits a third harder and stores much more force.', 'Every swing costs half as much spin again, landed or not.', { dmg: 1.36, knock: 1.5, burn: .006, cost: .85 }),
-  dash: B('attack', 'Rail rider', 'After a rail dash, your swings in the next freeze cost nothing and the first to land hits like a truck.', 'Without a rail it is only an ordinary bit.', { rail: 1, dmg: 1.22, knock: 1.2, cost: .8 }),
-  needle: B('defense', 'Counter', 'Hard to launch. After a parry your next blow does nearly double.', 'Blows you start yourself are weak.', { held: .65, dmg: .8, riposte: 1.9 }),
-  orb: B('defense', 'Wall', 'Every blow you block winds your spin back up, and heavies barely crack your guard.', 'You hit a little softer.', { guard: .005, wall: .4, dmg: .9, held: .9 }),
-  ball: B('stamina', 'Patience', 'Hold back and it builds: the next blow lands up to twice as hard.', 'Take a hit and you lose the build-up.', { wait: .3, held: 1 }),
-  bearing: B('stamina', 'Long game', 'Swings cost half the spin, and your blows take more of theirs.', 'They store little force, so knockouts are rare.', { cost: .5, dmg: .78, knock: .55, drain: 1.25 }),
-  taper: B('balance', 'Mix-up', 'Switch between lights and heavies and each one hits 25% harder and costs less.', 'Repeat a string and it costs more.', { mix: 1.25 }),
+  flat: B('attack', 'Rush', { heavy: .5, knock: 1.4, miss: 2, dmg: 1.2, cost: .85 }),
+  rubber: B('attack', 'All in', { dmg: 1.36, knock: 1.5, burn: .006, cost: .85 }),
+  dash: B('attack', 'Rail rider', { rail: 1, dmg: 1.22, knock: 1.2, cost: .8 }),
+  needle: B('defense', 'Counter', { held: .65, dmg: .8, riposte: 1.9 }),
+  orb: B('defense', 'Wall', { guard: .005, wall: .4, dmg: .9, held: .9 }),
+  ball: B('stamina', 'Patience', { wait: .3, held: 1 }),
+  bearing: B('stamina', 'Long game', { cost: .5, dmg: .78, knock: .55, drain: 1.25 }),
+  taper: B('balance', 'Mix-up', { mix: 1.25 }),
 };
 // how to beat each one, for the card before a round
 export const BEATIT = { flat: 'It tires fast. Get through the start and it has nothing left.', rubber: 'Every swing burns its spin. Guard and let it burn.', dash: 'After a rail dash it comes in swinging for free. Guard, then answer.', needle: 'It waits for a parry. Bait the guard, then heavy.', orb: 'It lives behind its guard. Make it swing first, or grab.', ball: 'It holds back to build one big blow. Tag it and the build-up is gone.', bearing: 'It hardly launches you, but it outlasts you. Go for the knockout.', taper: 'It never does the same thing twice. Watch what it did last.' };

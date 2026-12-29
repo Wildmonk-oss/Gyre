@@ -5,7 +5,7 @@ import { KITS, RULES } from './kits.js';
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
 // how much of a blow comes off the spin in the live fight
-const TOLL = .7;
+export const TOLL = .7;
 export const FPS = 60, HALF = 15, GAP = 6, ROOM = 7.4;   // ROOM: how close two fighters stand in the live fight
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
