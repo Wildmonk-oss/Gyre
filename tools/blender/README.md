@@ -1,6 +1,6 @@
 # Sculpting the fighters
 
-The fighters are modelled by script in [Blender](https://www.blender.org) (5.3), so every one can be rebuilt and changed. One file per fighter in `fighters/`, shared tools in `kit.py`, plate armour in `fighters/armour.py`, and every hand (open, fist, talon) in `fighters/hands.py`.
+The fighters are modelled by script in [Blender](https://www.blender.org) (5.3), so every one can be rebuilt and changed. One file per fighter in `fighters/`, shared tools in `kit.py`, plate armour in `fighters/armour.py`, the fittings that hold it on (pins, sleeves, bands, ropes) in `fighters/parts.py`, and every hand (open, fist, talon) in `fighters/hands.py`.
 
     blender -b --factory-startup --python tools/blender/build.py -- serpent
 
@@ -16,7 +16,7 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 - `on=` says what moves a piece. Soft regions, blended over the joints: `body neck head armL foreL tail wingL`. Or any single joint: `chest neck head halfL upL foL handL chain0.. wingL tipL` and whatever `hang` names.
 - `on=` also takes several joints at once: `chest:.45+halfL:.55`.
 - `crisp(bar(...))` is a piece with true flat faces and worn edges, the way to anything angular. `gauntlet()` in `hands.py` is a whole hand of them.
-- **Never part things with paint.** One soft body in one colour underneath, and every other part a solid piece of its own over it, with a gap, a lap or a pin where two meet. `bull.py` and `scorpion.py` are the models to copy. Parts on a `chain` (the scorpion's tail) stay stiff if each is bound to a single joint, `chain7`, with a ball between them.
+- **Never part things with paint.** One soft body in one colour underneath, and every other part a solid piece of its own over it, with a gap, a lap or a pin where two meet. `bull.py`, `scorpion.py` and `hellbender.py` are the models to copy. Parts on a `chain` (the scorpion's tail) stay stiff if each is bound to a single joint, `chain7`, with a ball between them.
 - With very many small pieces use `crisp(g, w, seg=1)`: half the triangles. Keep a fighter under about 80,000.
 - **Everything worn is held by something.** A strap ends at a ring or a buckle, a plate hangs from a rivet, a tasset tucks behind the belt. Plates that slide over one another at a joint are cut from balls about that joint, each a size smaller, and what turns at the wrist is round, so no pose drives one through the next.
 

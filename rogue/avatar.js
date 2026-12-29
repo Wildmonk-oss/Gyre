@@ -5,8 +5,8 @@ import { animOf } from './anim.js';
 const V3 = THREE.Vector3, a3 = new V3(), TAU = Math.PI * 2, C = c => new THREE.Color(c);
 // ---- materials ----
 // Every shape carries a note in `det` on what it is, so the shader can work detail into it: 1 a horn (how far along, spare), 2 a flat plate (half its depth, its
-// bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff.
-export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2, scorpion: 3, moth: 7, dragon: 2, hellbender: 6, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4, warlord: 4 };
+// bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff, 8 frog: smooth and wet, with soft blotches.
+export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2, scorpion: 3, moth: 7, dragon: 2, hellbender: 8, salamander: 6, mantis: 3, beetle: 3, wyrm: 2, king: 4, warlord: 4 };
 const VS = `attribute vec3 det; varying vec3 vN,vP,vL,vD; void main(){ vL=position; vD=det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const DETAIL = `
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -19,6 +19,7 @@ vec3 hide(float k,vec2 q,float cell){                             // q: surface 
   if(k<.5) return vec3(0.,1.,.3);
   vec2 s0=vec2(0.); if(k>1.5&&k<2.5||k>4.5&&k<6.5){ bool a=k<2.5,b=k<5.5; s0=scale(a?q*vec2(cell,3.4):b?q*vec2(cell*.8,1.9):q*9.+n2(q*3.)*1.5,b&&!a?1.25:1.); }          // asked for once: every call is a copy the graphics card has to compile
  
+  if(k>7.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.5+4.), b=n2(q*4.6); return vec3(0.,(1.-.24*smoothstep(.56,.62,a))*(1.+.10*(b-.5)*f),1.); }
   if(k<1.5){ vec2 w=q+vec2(n2(q*vec2(1.1,.8))*.55,0.); float f=1.-smoothstep(.035,.10,px), s=n2(vec2(w.x*24.,w.y*1.9)), t=n2(vec2(w.x*10.+7.,w.y*1.2)), l=n2(vec2(w.x*3.4,w.y*1.1+3.)); return vec3((s*.45+t*.55)*.045*f,.66+.30*mix(.5,s*.5+t*.5,f)+.22*l,0.); }
   if(k<2.5){ vec2 s=s0; float f=1.-smoothstep(.06,.16,px); return vec3(s.x*.05*f,mix(1.,1.08-.42*s.y,f),.55); }
   if(k<3.5){ float f=1.-smoothstep(.03,.10,px), a=n2(q*1.3); return vec3(0.,.96+.13*(a-.5)+.03*(n2(q*22.)-.5)*f,.95); }
