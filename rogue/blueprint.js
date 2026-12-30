@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { makeTopMesh, disposeTree } from '../render.js';
 import { Kit, lathe, ball, plate, horn } from './avatar.js';
 import { assemble } from './run.js';
-import { METALS } from './data.js';
+import { METALS, METAL } from './data.js';
 const V3 = THREE.Vector3,
   C = (c) => new THREE.Color(c),
   TAU = Math.PI * 2,
   INK = '#0b0614',
   smooth = (u) => u * u * (3 - 2 * u);
-const metalOf = (id) => '#' + C(METALS[id].color).lerp(C('#ffffff'), 0.16).getHexString();
+const STEEL = '#' + C(METALS[METAL].color).lerp(C('#ffffff'), 0.16).getHexString();
 const OVI = 'uniform float w; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*w,1.); }';
 const inkOf = (w) =>
   new THREE.ShaderMaterial({
@@ -495,9 +495,8 @@ void main(){ vec2 p=u*z; float d=length((p-o)/r); vec3 c=mix(vec3(.29,.15,.66),v
 // the drawing laid over the room, with a glow round its edge
 const LAY = `varying vec2 u; uniform sampler2D m; uniform vec2 px; uniform vec3 a; void main(){ vec4 c=texture2D(m,u); vec3 s=c.a>.001?c.rgb/c.a:vec3(0.); s=mix(vec3(dot(s,vec3(.3,.6,.1))),s,1.22)*.9; s=clamp((s*(2.51*s+.03))/(s*(2.43*s+.59)+.14),0.,1.); s=pow(s,vec3(1./2.2));
  float g=0.; for(int i=0;i<16;i++){ float q=float(i)*.3927; vec2 d=vec2(cos(q),sin(q))*px; g+=texture2D(m,u+d*4.).a+texture2D(m,u+d*10.).a*.7+texture2D(m,u+d*18.).a*.45; } g=min(1.,g/34.4*1.5); g*=g; float A=max(c.a,g*.75); gl_FragColor=vec4(mix(a,s,c.a),A); }`;
-// The avatar core is the plastic top piece, cut to whoever rides the top. The blade is the ring of metal under it, so what it is made of is chosen with the blade and not as a part of its own.
-export const PARTS = ['avatar', 'blade', 'assist', 'gimmick', 'core', 'tip'],
-  partOf = (k) => (k === 'metal' ? 'blade' : k);
+// The avatar core is the plastic top piece, cut to whoever rides the top. The blade is the ring of metal under it.
+export const PARTS = ['avatar', 'blade', 'assist', 'gimmick', 'core', 'tip'];
 // how far each piece hangs below the one before it. Assist blades and gimmicks are not always there
 const DROP = { blade: 1.75, assist: 1.45, gimmick: 1.45, core: 1.7, tip: 1.75 };
 // the small pieces are drawn a little over size, so you can see what they are
@@ -561,8 +560,8 @@ export class Board {
   pieces(build, only) {
     const spec = assemble(build),
       top = makeTopMesh(spec),
-      K = new Kit(build.colors, metalOf(build.metal), 0),
-      two = K.make(metalOf(build.metal), { metal: 1, two: 1 }),
+      K = new Kit(build.colors, STEEL, 0),
+      two = K.make(STEEL, { metal: 1, two: 1 }),
       mat = top.userData.mat,
       pal = build.colors.map(C),
       out = {},
@@ -647,9 +646,8 @@ export class Board {
         },
       };
     }
-    if (only === 'metal') mk('metal', [bl[0]]);
-    else if (only !== 'blade') mk('avatar', bl.slice(1));
-    if (only !== 'metal') mk('blade', only === 'blade' ? bl : [bl[0]]);
+    if (only !== 'blade') mk('avatar', bl.slice(1));
+    mk('blade', only === 'blade' ? bl : [bl[0]]);
     if (extra.length) mk('assist', extra);
     mk('core', solid.slice(1));
     mk('tip', [solid[0], ...teeth, ...under]);
@@ -690,7 +688,6 @@ export class Board {
   set(build) {
     const key = JSON.stringify([
       build.blade,
-      build.metal,
       build.core,
       build.tip,
       build.assist,
@@ -727,7 +724,6 @@ export class Board {
     this.build = structuredClone({
       avatar: build.avatar,
       blade: build.blade,
-      metal: build.metal,
       core: build.core,
       tip: build.tip,
       assist: build.assist,
@@ -735,11 +731,7 @@ export class Board {
     });
     for (const [k, g] of Object.entries(P.out)) {
       this.pivot.add(g);
-      if (
-        was &&
-        (k === 'gimmick' ? String(was.gm) !== String(build.gm) : was[k] !== build[k] || (k === 'blade' && was.metal !== build.metal))
-      )
-        this.pop[k] = 1;
+      if (was && (k === 'gimmick' ? String(was.gm) !== String(build.gm) : was[k] !== build[k])) this.pop[k] = 1;
     }
   }
   show(on) {
@@ -974,9 +966,9 @@ export class Board {
       s = B.getSize(new V3());
     g.position.sub(m);
     this.oneP = P;
-    this.oneR = Math.max((Math.hypot(s.x, s.y) / 2) * (k === 'all' || k === 'blade' || k === 'metal' ? 0.82 : 0.95), s.z * 0.75);
+    this.oneR = Math.max((Math.hypot(s.x, s.y) / 2) * (k === 'all' || k === 'blade' ? 0.82 : 0.95), s.z * 0.75);
     this.oneH = s.z;
-    this.el = k === 'tip' ? -0.45 : k === 'blade' || k === 'metal' || k === 'assist' ? 0.8 : 0.5;
+    this.el = k === 'tip' ? -0.45 : k === 'blade' || k === 'assist' ? 0.8 : 0.5;
     this.oaz = 0.3;
   }
   frameOne(dt, rect) {
@@ -1042,7 +1034,7 @@ export class Board {
   }
   // a picture for a card: at once if it has been drawn before, otherwise a stand-in that is swapped when its turn comes
   tag(k, id, base, stand) {
-    const key = [k, id, base.colors.join(), base.avatar, k === 'metal' ? base.blade : k === 'blade' ? base.metal : ''].join('|'),
+    const key = [k, id, base.colors.join(), base.avatar].join('|'),
       u = this.got.get(key);
     if (u) return `<img class="p3" alt="" src="${u}">`;
     if (!this.queue.some((q) => q.key === key))
@@ -1053,7 +1045,6 @@ export class Board {
         base: {
           avatar: base.avatar,
           blade: base.blade,
-          metal: base.metal,
           core: base.core,
           tip: base.tip,
           assist: k === 'all' ? base.assist : undefined,

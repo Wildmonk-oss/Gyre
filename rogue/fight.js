@@ -112,7 +112,6 @@ class F {
       broke: false,
       parryT: 0,
       gOn: 99,
-      lights: 0,
       sway: 0,
       walled2: 0,
       held: 0,
@@ -692,10 +691,10 @@ export class Fight {
           break;
         }
         const L = 13,
-          k = (q.T.has('quickstep') ? 1.35 : 1) * (this.live && q.fs === 'assassin' ? 1.25 : 1) * (q.o.trait === 'slick' ? 1.3 : 1);
+          k = (q.T.has('quickstep') ? 1.35 : 1) * (this.live && q.fs === 'assassin' ? 1.25 : 1);
         if (q.f <= L) q.x += q.dd * 0.62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L);
         q.inv = q.f > 1 && q.f < 11 ? 2 : 0;
-        if (q.f >= (this.live ? DASH.len : q.o.trait === 'slick' ? 15 : 19)) this.go(q, 'idle');
+        if (q.f >= (this.live ? DASH.len : 19)) this.go(q, 'idle');
         return;
       }
       case 'hurt':
@@ -749,7 +748,7 @@ export class Fight {
       }
     }
     if (q.buf === 'd' && !(q.dcd > 0)) {
-      if (this.live) q.dcd = Math.round(DASH.again * (q.fs === 'assassin' ? 0.72 : q.o.trait === 'slick' ? 0.85 : 1));
+      if (this.live) q.dcd = Math.round(DASH.again * (q.fs === 'assassin' ? 0.72 : 1));
       q.dd = q.bufMv || I.mv ? Math.sign(q.bufMv || I.mv) : -q.dir;
       q.buf = null;
       this.go(q, 'dash');
@@ -1235,12 +1234,10 @@ export class Fight {
       return false;
     }
     let d = M.dmg * q.o.pow * (this.live ? 0.95 : 1);
-    const t = q.o.trait,
-      light = name[0] === 'l',
+    const light = name[0] === 'l',
       hv = name === 'h';
     if (light && q.T.has('flurry')) d *= 1.3;
     if (hv && q.T.has('sledge')) d *= 1.25;
-    if (hv && t === 'dense') d *= 1.25;
     if (hv && q.o.style === 'brute') d *= 1.45;
     if (light && o.st === 'h' && o.o.style === 'brute' && o.f <= o.M.h.s + 1) d *= 0.4;
     if (o.o.style === 'runner' && !M.sp && name !== 'sk' && q.rep < 2) d *= 1.35;
@@ -1274,7 +1271,6 @@ export class Fight {
       if (!M.sp && !M.echo) q.con = 1;
       let g =
         ((M.gd * (o.wall || 1) * (name === 'sp' ? 1 - o.brace : 1)) / o.o.grd) *
-        (t === 'eat' ? 2 : 1) *
         (hv && q.G.has('flip') && q.o.flip === 'smash' ? 1.5 : 1) *
         (hv && o.o.style === 'wall' ? 2 : 1);
       o.guard -= g;
@@ -1326,10 +1322,6 @@ export class Fight {
           (light && o.st === 'h' && o.o.style === 'brute' && o.f <= o.M.h.s + 1) ||
           (o.st === 'h' && o.G.has('mail')) ||
           (o.st === 'sp' && o.spk === 'cinderhorn')));
-    if (light && t === 'burn' && ++q.lights % 3 === 0) {
-      o.burn = 120;
-      this.emit('burn', { i: o.i });
-    }
     q.meter = Math.min(100, q.meter + M.m * this.mk(q));
     o.meter = Math.min(100, o.meter + d * 0.7 * this.mk(o));
     this.hurt(q, o, d);
@@ -1354,10 +1346,9 @@ export class Fight {
         q.dir *
         M.kb *
         (pun ? PUNISH.kb : 1) *
-        (t === 'bounce' ? 1.5 : 1) *
         (hv && q.G.has('flip') && q.o.flip !== 'smash' ? 1.5 : 1) *
         (o.o.avatar === 'cinderhorn' ? 0.7 : 1);
-      if ((hv && t === 'pull') || M.pull) o.v = -q.dir * 0.2;
+      if (M.pull) o.v = -q.dir * 0.2;
     }
     if (hv && (q.i === this.human || this.both) && !this.chained && (was === 'stun' || was === 'crush')) {
       this.push(o.i, 0.45, 0, 2, 'chain');
@@ -1444,11 +1435,10 @@ export class Fight {
     if (q.slow > 0) q.slow--;
     if (q.open > 0) q.open--;
     if (q.st !== 'dash' && q.inv && !(this.live && q.inv > 2 && --q.inv > 2)) q.inv = 0;
-    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + SHIELD.grow * (q.o.trait === 'hard' ? 2 : 1));
+    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + SHIELD.grow);
     q.meter = Math.min(100, q.meter + 0.05 * this.mk(q));
     if (q.burn > 0 && q.burn-- % 20 === 0) this.hurt(o, q, 1);
     if (q.poison > 0 && q.poison-- % 22 === 0) this.hurt(o, q, 1);
-    if (o.o.trait === 'glow' && Math.abs(q.x - o.x) < 7 && this.t % 30 === 0) this.hurt(o, q, 0.7);
   }
 }
 // ---- the rival's hands. lvl 0 is a kid with a chalk circle, 1 is the Hollow King ----

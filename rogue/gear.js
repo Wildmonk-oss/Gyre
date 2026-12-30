@@ -356,7 +356,7 @@ export function dress(A, spec) {
       // a snake has no shoulders to put them on
       const R = r * (1 + 0.05 * rank),
         n = 1 + Math.min(2, rank),
-        trim = rar('metal') > 2 ? 'gold' : rar('metal') > 1 ? 'chrome' : 'acc',
+        trim = rar('blade') > 2 ? 'gold' : rar('blade') > 1 ? 'chrome' : 'acc',
         o = [at[0] - 0.05, at[1], at[2] + 0.1];
       for (let i = 0; i < n; i++) {
         const a = 0.42 + i * 0.5,
@@ -448,7 +448,7 @@ export function dress(A, spec) {
       if (rank >= 3) put(C, 'glow', band(), [o[0], o[1] + s * 0.1 * R, o[2] + 0.3 * R], [0, s * 0.55, 1], [R * 1.0, R * 1.0, R * 0.35]);
     }
   const bd = BODY[A.look],
-    trim = rar('metal') > 2 ? 'gold' : rar('metal') > 1 ? 'chrome' : 'acc';
+    trim = rar('blade') > 2 ? 'gold' : rar('blade') > 1 ? 'chrome' : 'acc';
   if (rank >= 1 && bd?.chain && A.chain)
     bd.chain.slice(0, [0, 3, 5, 7, 8][rank]).forEach(([j, r], i) => {
       // down the coil or the tail
@@ -1426,7 +1426,7 @@ export function dress(A, spec) {
         );
       }
     } // spurs under the waist
-    if (c === 'r' && name.startsWith('metal'))
+    if (c === 'r' && name.startsWith('blade'))
       put(
         C,
         +name.at(-1) > 2 ? 'gold' : 'chrome',

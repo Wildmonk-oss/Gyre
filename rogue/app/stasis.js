@@ -200,9 +200,6 @@ export function thaw() {
   let top = 0;
   w.settle();
   if (game.run.has('quartz') && w.lost[1] > w.lost[0]) w.win(0, 0.05);
-  game.bt.F.forEach((q, i) => {
-    if (q.trait === 'heal') w.win(i, 0.02);
-  });
   for (let i = 0; i < 2; i++) {
     const v = w.launch(i, S.ko === i),
       a = w.way(i);

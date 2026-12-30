@@ -1,5 +1,5 @@
 // Everything a run does with scrap, chance and other people: how rare a thing turns out, what each person has for you, what they want for it. No screen, so it can be tested from the command line.
-import { BLADES, MATS, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS } from './data.js';
+import { BLADES, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS } from './data.js';
 import { ABILITIES } from './abilities.js';
 import { MOVE_LIST } from './moves.js';
 import { LAUNCHERS } from './launch.js';
@@ -126,7 +126,7 @@ export function stock(run) {
       [],
       [
         [['blade'], 'shop', r, 'part'],
-        [['metal'], 'shop', r, 'part'],
+        [['blade', 'gimmick'], 'shop', r, 'part'],
         [['tip'], 'shop', r, 'small'],
         [['core'], 'shop', r, 'small'],
         [['gimmick'], 'shop', r, 'part'],
@@ -205,7 +205,6 @@ export const known = (run) => {
 const YIELD = [0, 6, 12, 24],
   RATE = {
     blade: BLADES,
-    metal: MATS,
     tip: TIPR,
     assist: ASSISTS,
     gimmick: GIMMICKS,
@@ -227,7 +226,7 @@ export function smash(run, i) {
   d.scrap += n;
   return n;
 }
-export const BUILDS = ['any', 'blade', 'metal', 'tip', 'core', 'assist', 'gimmick'];
+export const BUILDS = ['any', 'blade', 'tip', 'core', 'assist', 'gimmick'];
 export const buildCost = (run, k) => (k === 'any' ? 24 : 36) + 6 * run.d.act;
 // bench: at Brandt's the odds are better
 export function build(run, kind, bench = false) {
@@ -359,7 +358,7 @@ export function blessings(run, r, o) {
       const L = K(BOONS).filter((k) => BOONS[k].rarity === Math.max(2, R) && (k !== 'room' || d.build.slots < 4)),
         id = L[Math.floor(r() * L.length)];
       q = { k: 'boon', id, rarity: BOONS[id].rarity };
-    } else q = run.draw(['blade', 'metal', 'gimmick', 'move', 'tech'], r, null, R);
+    } else q = run.draw(['blade', 'gimmick', 'move', 'tech'], r, null, R);
     if (q && !out.some((z) => z.k === q.k && z.id === q.id)) out.push(q);
   }
   return out;

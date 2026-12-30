@@ -1,6 +1,6 @@
 // What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
 import { statsOf } from '../random.js';
-import { AVATARS, METALS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
+import { AVATARS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
 import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
 import { assemble, OWN_GAIN } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
@@ -26,7 +26,7 @@ export const STATS = {
 const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'],
   seen = new Map();
 const five = (b) => {
-  const key = [b.blade, b.metal, b.core, b.tip, b.assist, b.gm, b.flip, b.charms].join('|');
+  const key = [b.blade, b.core, b.tip, b.assist, b.gm, b.flip, b.charms].join('|');
   if (!seen.has(key)) {
     if (seen.size > 400) seen.clear();
     const q = statsOf(assemble(b));
@@ -39,7 +39,7 @@ const five = (b) => {
 };
 // how fitting this part would move your own bars
 export function change(k, id, build) {
-  if (!build || !['blade', 'metal', 'core', 'tip', 'assist'].includes(k)) return '';
+  if (!build || !['blade', 'core', 'tip', 'assist'].includes(k)) return '';
   if (build[k] === id) return '<i class="d">On your top now</i>';
   const a = five(build),
     b = five({ ...build, [k]: id }),
@@ -54,18 +54,6 @@ export const bladeText = (id) => {
   const s = BLADES[id].s,
     o = madeFor(id);
   return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left, so your hits steal spin.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`;
-};
-export const metalText = (id) => {
-  const m = METALS[id];
-  return m.brittle
-    ? 'Can shatter on a hard hit, which loses the round.'
-    : m.soft
-      ? ''
-      : m.sy < 150
-        ? 'Soft: dents easily.'
-        : m.sy >= 800
-          ? 'Hard to dent.'
-          : '';
 };
 const HOLDS = {
   best: 'Hardest of all to knock apart.',

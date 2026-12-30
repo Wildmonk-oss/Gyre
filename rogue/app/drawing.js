@@ -15,7 +15,6 @@ setArt((k, id, stand) => board.tag(k, id, baseOf(), stand));
 export const SLOT = {
   avatar: 'Avatar core',
   blade: 'Blade',
-  metal: 'Metal',
   assist: 'Assist',
   gimmick: 'Gimmick',
   core: 'Ratchet',
@@ -38,7 +37,7 @@ const bigger = () =>
 
 const slotRow = (b, k, spare) => {
   const none = k === 'gimmick' ? !b.gm.length : !b[k];
-  return `<button class="callout${none ? ' empty' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b>${k === 'blade' ? `<i>${esc(nameOf(b, 'metal'))}</i>` : ''}</span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
+  return `<button class="callout${none ? ' empty' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b></span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
 };
 
 export const paper = (b, title, head, side, spare = {}) => {

@@ -27,20 +27,8 @@ export const pan = (b) => {
   return [Math.cos(a) * g, Math.sin(a) * g];
 };
 
-const BURN = {
-  magnesium: [0.7, 690, 3300, 0.1],
-  titanium: [2, 1200, 3050, 0.5],
-  steel: [1, 1250, 2350, 0.45],
-  ferro: [7, 430, 2950, 0.6],
-  carbide: [0.5, 1300, 2050],
-  tungsten: [0.45, 1350, 2100],
-  uranium: [3, 620, 3100, 0.4],
-  osmium: [0.35, 1250, 1950],
-  castiron: [1.1, 1150, 2250, 0.6],
-  magnet: [1.2, 700, 2800, 0.35],
-  glassy: [2.2, 900, 3200, 0.3],
-  nitinol: [1.5, 1200, 2950, 0.4],
-};
+// what a hard scrape throws off a bare blade: [how much, from what heat (C), how hot the sparks are (K), how much they fork]
+const BURN = [1, 450, 2350, 0.45];
 
 const GIMSAY = {
   slam: (e) => ({ magnet: 'Reeled in!', anchor: 'Bounced off!', ghost: 'Out of nowhere!' })[e.id] || 'Slam!',
@@ -303,7 +291,7 @@ export function events(to) {
         [A, B],
         [B, A],
       ]) {
-        const Q = m.rim === 'bare' && BURN[m.metal];
+        const Q = m.rim === 'bare' && BURN;
         if (Q && e.T > Q[1] && e.E > 0.002) {
           stage.sparks.emit(
             e.p,

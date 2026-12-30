@@ -10,7 +10,7 @@ import { HABITS } from '../fight.js';
 import { Run, TEAM, assemble, freshOf, stageOf } from '../run.js';
 import { BEST, STANCES } from '../bake.js';
 import { Aim } from '../aim.js';
-import { AVATARS, BOSSES, GIMMICKS, METALS } from '../data.js';
+import { AVATARS, BOSSES, GIMMICKS } from '../data.js';
 import { Six } from '../six.js';
 import { REGIONS, regionOf } from '../worldmap.js';
 import { icon } from '../icons.js';
@@ -316,7 +316,7 @@ export function prep() {
     })),
   );
   const gm = (l) => l.map((g) => `<div class="g"><b>${GIMMICKS[g].name}</b>${GIMMICKS[g].sim}</div>`).join('');
-  ui.innerHTML = `<div class="side l"><h2>${esc(b.name)}</h2><p>${B.name} · ${METALS[b.metal].name}</p>${trio(
+  ui.innerHTML = `<div class="side l"><h2>${esc(b.name)}</h2><p>${B.name}</p>${trio(
     game.run.d.team.map((t, i) => (i === game.run.d.me ? b : t.build)),
     M_.used[0],
     game.run.d.me,

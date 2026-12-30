@@ -1,4 +1,4 @@
-// Everything the run hands out: avatars, moving parts, blades, metals, charms, techniques, rivals and arenas.
+// Everything the run hands out: avatars, moving parts, blades, charms, techniques, rivals and arenas.
 import { METALS, CORES, TIPS } from '../parts.js';
 import { RATCHETS, ASSISTS } from './xparts.js';
 
@@ -593,67 +593,8 @@ export const COVERS = {
   zephyrax: 'drake',
 };
 
-// ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----
-export const TRAITS = {
-  none: '',
-  dense: 'Heavies do 25% more damage. You move 4% slower.',
-  light: 'You move 5% faster.',
-  pull: 'Your heavies pull the rival in instead of launching them.',
-  burn: 'Every third light hit burns off 4% spin over 2 seconds.',
-  glass: 'You do 16% more damage and have 12 less Toughness.',
-  slick: 'Dashes go 30% further.',
-  hard: 'Your guard recovers twice as fast.',
-  heal: 'Repairs all dents after every battle, and gives you 2% spin after every freeze.',
-  bounce: 'Every hit launches 50% harder.',
-  eat: 'Your attacks do double damage to guards.',
-  glow: 'Rivals lose about 1% spin a second while close to you.',
-  rich: 'Win 40% more scrap.',
-};
-const M = (k, rarity, t) => [k, { k, rarity, t, name: METALS[k].name }];
-export const MATS = Object.fromEntries([
-  M('zinc', 1, 'none'),
-  M('aluminium', 1, 'light'),
-  M('steel', 1, 'none'),
-  M('brass', 1, 'none'),
-  M('oak', 1, 'light'),
-  M('castiron', 1, 'hard'),
-  M('copper', 1, 'hard'),
-  M('lead', 1, 'dense'),
-  M('titanium', 2, 'burn'),
-  M('magnesium', 2, 'light'),
-  M('silver', 2, 'rich'),
-  M('bell', 2, 'hard'),
-  M('magnet', 2, 'pull'),
-  M('gallium', 2, 'eat'),
-  M('superball', 2, 'bounce'),
-  M('carbonf', 2, 'light'),
-  M('ice', 2, 'slick'),
-  M('marble', 2, 'glass'),
-  M('ferro', 2, 'burn'),
-  M('concrete', 2, 'glass'),
-  M('tungsten', 3, 'dense'),
-  M('gold', 3, 'rich'),
-  M('nitinol', 3, 'heal'),
-  M('glassy', 3, 'hard'),
-  M('diamond', 3, 'glass'),
-  M('osmium', 3, 'dense'),
-  M('uranium', 3, 'glow'),
-  M('carbide', 3, 'dense'),
-  // coloured ones
-  M('redbrass', 1, 'none'),
-  M('blued', 1, 'none'),
-  M('verdigris', 1, 'eat'),
-  M('damascus', 1, 'hard'),
-  M('cobalt', 2, 'hard'),
-  M('rosegold', 2, 'rich'),
-  M('shakudo', 2, 'pull'),
-  M('niobium', 2, 'light'),
-  M('jade', 2, 'glass'),
-  M('obsidian', 2, 'glass'),
-  M('chromium', 3, 'slick'),
-  M('tantalum', 3, 'dense'),
-  M('ruby', 3, 'glass'),
-]);
+// ---- what blades are made of: one metal for every top, so a blade is only ever its shape. The engine knows many more ----
+export const METAL = 'zinc';
 const T = (rarity, note) => ({ rarity, note });
 export const TIPR = Object.fromEntries(Object.entries(TIPS).map(([k, v]) => [k, T(v.rarity || 1)]));
 export const CORER = RATCHETS;
@@ -691,7 +632,6 @@ export const STARTERS = [
     name: 'Redline',
     gimmick: 'coil',
     blade: 'talon',
-    metal: 'redbrass',
     core: 'tri',
     tip: 'flat',
     colors: ['#e8402a', '#1b1d22', '#ffc247'],
@@ -704,7 +644,6 @@ export const STARTERS = [
     name: 'Tailwind',
     gimmick: 'flip',
     blade: 'ripsaw',
-    metal: 'aluminium',
     core: 'quad',
     tip: 'taper',
     colors: ['#12a5b8', '#10242b', '#f6f1e1'],
@@ -717,7 +656,6 @@ export const STARTERS = [
     name: 'Iron Row',
     gimmick: 'barrier',
     blade: 'rampart',
-    metal: 'blued',
     core: 'quad',
     tip: 'ball',
     colors: ['#2f6fd0', '#e9edf2', '#ffd12e'],
@@ -730,7 +668,6 @@ export const STARTERS = [
     name: 'Backwash',
     gimmick: 'jaw',
     blade: 'undertow',
-    metal: 'zinc',
     core: 'penta',
     tip: 'orb',
     colors: ['#5b2fae', '#17131f', '#57e0c8'],
@@ -743,7 +680,6 @@ export const STARTERS = [
     name: 'Night Shift',
     gimmick: 'twist',
     blade: 'starfall',
-    metal: 'zinc',
     core: 'penta',
     tip: 'ball',
     colors: ['#2a2230', '#b4123c', '#ff8d3a'],
@@ -756,7 +692,6 @@ export const STARTERS = [
     name: 'Lamplight',
     gimmick: 'canopy',
     blade: 'halo',
-    metal: 'zinc',
     core: 'penta',
     tip: 'needle',
     colors: ['#e9b8c9', '#3b2340', '#fff3d2'],
@@ -769,7 +704,6 @@ export const STARTERS = [
     name: 'Jade Crown',
     gimmick: 'coil',
     blade: 'thorn',
-    metal: 'zinc',
     core: 'penta',
     tip: 'flat',
     colors: ['#d81f2a', '#1f6b4a', '#ffcf2e'],
@@ -782,7 +716,6 @@ export const STARTERS = [
     name: 'Deepwater',
     gimmick: 'canopy',
     blade: 'millwheel',
-    metal: 'zinc',
     core: 'quad',
     tip: 'orb',
     colors: ['#1877c9', '#0d3550', '#6ff2ff'],
@@ -795,7 +728,6 @@ export const STARTERS = [
     name: 'Wildfire',
     gimmick: 'twist',
     blade: 'razorwind',
-    metal: 'zinc',
     core: 'tri',
     tip: 'flat',
     colors: ['#ff5a1f', '#231418', '#ffd23a'],
@@ -808,7 +740,6 @@ export const STARTERS = [
     name: 'Petal Edge',
     gimmick: 'flip',
     blade: 'lotus',
-    metal: 'zinc',
     core: 'penta',
     tip: 'taper',
     colors: ['#ff77b0', '#fff0f6', '#8be04a'],
@@ -821,7 +752,6 @@ export const STARTERS = [
     name: 'Horn Breaker',
     gimmick: 'mail',
     blade: 'ziggurat',
-    metal: 'zinc',
     core: 'quad',
     tip: 'ball',
     colors: ['#3b4bd8', '#171a2c', '#ffb02e'],
@@ -881,9 +811,9 @@ export const LEGEND = {
   colors: ['#0a7450', '#0b2430', '#ffc93c'],
   trim: ['flames', 3, 3.2, 'glossy'],
   acts: [
-    { metal: 'steel', core: 'penta', tip: 'ball', gm: ['mail'], techs: [] },
-    { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] },
-    { metal: 'nitinol', core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] },
+    { core: 'penta', tip: 'ball', gm: ['mail'], techs: [] },
+    { core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] },
+    { core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] },
   ],
 };
 // One of these waits at the end of each act, drawn at random, never the same one twice in a run. `acts` is what it brings to the first, second and third.
@@ -899,9 +829,9 @@ export const BOSSES = [
     colors: ['#3c4a3a', '#e8dfc8', '#ff5a1f'],
     trim: ['crown', 2, 4.5],
     acts: [
-      { metal: 'castiron', core: 'quad', tip: 'flat', gm: ['mail'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'flat', gm: ['mail', 'twist'], techs: ['overdrive'] },
-      { metal: 'tungsten', core: 'nona', tip: 'dash', gm: ['mail', 'twist', 'split'], techs: ['overdrive', 'sledge'] },
+      { core: 'quad', tip: 'flat', gm: ['mail'], techs: [] },
+      { core: 'penta', tip: 'flat', gm: ['mail', 'twist'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'dash', gm: ['mail', 'twist', 'split'], techs: ['overdrive', 'sledge'] },
     ],
   },
   {
@@ -915,9 +845,9 @@ export const BOSSES = [
     colors: ['#f2b92f', '#191a1f', '#ffffff'],
     trim: ['wings', 3, 4.6],
     acts: [
-      { metal: 'steel', core: 'quad', tip: 'flat', gm: ['coil'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] },
-      { metal: 'nitinol', core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] },
+      { core: 'quad', tip: 'flat', gm: ['coil'], techs: [] },
+      { core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] },
     ],
   },
   {
@@ -930,9 +860,9 @@ export const BOSSES = [
     colors: ['#141019', '#d8b24a', '#c81e5a'],
     trim: ['crown', 4, 5.5],
     acts: [
-      { metal: 'brass', core: 'quad', tip: 'ball', gm: ['mail'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] },
-      { metal: 'tungsten', core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] },
+      { core: 'quad', tip: 'ball', gm: ['mail'], techs: [] },
+      { core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] },
     ],
   },
   {
@@ -945,9 +875,9 @@ export const BOSSES = [
     colors: ['#22242c', '#3a3e4b', '#ff1f2e'],
     trim: ['wings', 3, 4.8, 'glossy'],
     acts: [
-      { metal: 'steel', core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] },
-      { metal: 'chromium', core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] },
+      { core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] },
+      { core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] },
     ],
   },
   { id: 'zephyrax', ...LEGEND },
@@ -964,7 +894,6 @@ export const MINIS = {
     name: 'True North',
     avatar: 'palisade',
     blade: 'bulwark',
-    metal: 'magnet',
     core: 'quad',
     tip: 'ball',
     gm: [],
@@ -981,7 +910,6 @@ export const MINIS = {
     name: 'Last Pane',
     avatar: 'orchid',
     blade: 'razorwind',
-    metal: 'aluminium',
     core: 'penta',
     tip: 'flat',
     gm: [],
@@ -1008,7 +936,6 @@ export const MINIS = {
     name: 'Do Not Wake',
     avatar: 'riverjaw',
     blade: 'siege',
-    metal: 'castiron',
     core: 'penta',
     tip: 'ball',
     gm: [],
@@ -1098,7 +1025,7 @@ export const EVENTS = [
     text: 'Mira works in metal and nothing else. She says anything can be better if something else goes in the fire.',
     opts: [
       { t: 'Burn two spares', note: 'Choose one of three prize parts.', go: 'fuse', need: 'two' },
-      { t: 'Recast your blade', note: 'The top in your hand, in a rarer metal, clean.', cost: 40, go: 'temper', need: 'temper' },
+      { t: 'Recast your blade', note: 'Every dent on the top in your hand is gone.', cost: 20, go: 'temper', need: 'temper' },
       {
         t: 'Harden the edge',
         note: 'The top in your hand does 6% more damage for the whole run. Twice at most.',

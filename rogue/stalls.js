@@ -1,7 +1,7 @@
 // The people on the map and what each of them does for you. One person, one trade: Odile sells parts, Kaito teaches, Doctor Sable takes something and may give something back,
 // Brandt turns scrap into parts, Juno takes bets and carries people, Hale runs the train, Mira works metal, Pip pays you back. The rules are in trade.js; this is what you see and press.
 // G: what the game lends this file (app/people.js)
-import { EVENTS, METALS } from './data.js';
+import { EVENTS } from './data.js';
 import { MOVE_LIST, moveName } from './moves.js';
 import { RINGS, FINGERS } from './rings.js';
 import * as T from './trade.js';
@@ -246,7 +246,6 @@ export function stalls(G) {
     NAMES = {
       any: 'Anything at all',
       blade: 'A blade',
-      metal: 'A metal',
       tip: 'A bit',
       core: 'A ratchet',
       assist: 'An assist blade',
@@ -538,7 +537,7 @@ export function stalls(G) {
         return;
       }
       const n = T.heapGain(B.n),
-        q = r() < 0.3 ? run.draw(['metal', 'blade', 'core', 'tip', 'gimmick'], r, 'found') : null;
+        q = r() < 0.3 ? run.draw(['blade', 'core', 'tip', 'gimmick'], r, 'found') : null;
       B.n++;
       if (q) {
         run.d.bag.push({ k: q.k, id: q.id });
@@ -600,12 +599,8 @@ export function stalls(G) {
       offerUp(run.prizes());
     },
     temper: () => {
-      const { run } = G,
-        L = run.temper(),
-        r = run.rnd();
-      run.d.build.metal = L[Math.floor(r() * L.length)];
-      run.d.worn = null;
-      over(`Recast in ${METALS[run.d.build.metal].name.toLowerCase()}`, 'It comes out of the quench without a mark.', 'mira', 'mira');
+      G.run.d.worn = null;
+      over('Good as the day it was cast', 'It comes out of the quench without a mark.', 'mira', 'mira');
     },
     edge: () => {
       const b = G.run.d.build;

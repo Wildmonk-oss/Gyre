@@ -12,15 +12,17 @@ const ends = {};
 for (let k = 0; k < 14; k++) {
   const run = Run.start(STARTERS[k % 11].id, 300 + k * 7);
   const foe = run.foe({ y: 2, x: 0, type: 'fight', arena: ['xline', 'xsumo', 'classic', 'xring'][k % 4] });
-  const top = (i) =>
-    assemble({
+  const top = (i) => {
+    const s = assemble({
       ...run.d.build,
       blade: ['shatterglass', 'talon', 'raptor'][(k + i) % 3],
-      metal: ['glassy', 'ice', 'marble', 'diamond', 'titanium'][(k + i) % 5],
       tip: 'flat',
       core: 'tri',
       gm: k % 3 ? [] : ['split'],
     });
+    s.blade.metal = ['glassy', 'ice', 'marble', 'diamond', 'titanium'][(k + i) % 5]; // some that shatter
+    return s;
+  };
   const battle = {
     ...run.battle(foe, { stance: 'slide', power: 1.05 }),
     specs: [top(0), top(1)],

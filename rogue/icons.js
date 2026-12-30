@@ -1,9 +1,9 @@
 // Small pictures for parts. Blades are drawn from the very outline the physics collides.
 import { tiny } from './graph.js';
-import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, metalText, moveText } from './plain.js';
+import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
-import { AVATARS, BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR, ASSISTS } from './data.js';
+import { AVATARS, BLADES, LOOKS, GIMMICKS, CHARMS, TECHS, TIPS, CORES, TIPR, CORER, RAR, ASSISTS } from './data.js';
 import './rarity.js';
 import { MOVE_LIST } from './moves.js';
 import { RINGS } from './rings.js';
@@ -23,7 +23,7 @@ export const face = (id) => new URL(`./faces/${id}.webp`, import.meta.url).href;
 export const icon = (k, id, flat) =>
   k === 'avatar'
     ? `<img class="p3 face" alt="" src="${face(id)}">`
-    : !flat && art && ['blade', 'metal', 'core', 'tip', 'gimmick', 'assist'].includes(k)
+    : !flat && art && ['blade', 'core', 'tip', 'gimmick', 'assist'].includes(k)
       ? art(k, id, draw(k, id))
       : draw(k, id);
 function draw(k, id) {
@@ -49,13 +49,6 @@ function draw(k, id) {
       `<path d="${W}" fill="${c}" ${ink}/><path d="${d(core)}" fill="${c}" ${ink}/><circle r="13" fill="#e8402a" ${ink}/><circle r="5" fill="#ffd12e" ${ink}/>`,
     );
   }
-  if (k === 'metal') {
-    const m = METALS[id],
-      c = hex(m.color);
-    return wrap(
-      `<path d="M-26 8L-16-14H16L26 8 20 18H-20z" fill="${c}" ${ink}/><path d="M-16-14L-11 6H11L16-14M-11 6L-20 18M11 6L20 18" fill="none" stroke="#17181c" stroke-width="1.6"/><path d="M-12-10h13l-3 8h-8z" fill="#fff" opacity=".55"/>`,
-    );
-  }
   if (k === 'tip') {
     const r = TIPS[id].rings,
       w = Math.max(2, r[0][0] * 5 + r[0][1] * 1.4),
@@ -79,7 +72,6 @@ const KIND = {
   move: 'Move',
   launcher: 'Launcher',
   blade: 'Blade',
-  metal: 'Metal',
   gimmick: 'Gimmick',
   charm: 'Charm',
   ring: 'Ring',
@@ -94,7 +86,6 @@ export function info(q, build = null) {
   const { k, id } = q,
     R = {
       blade: BLADES,
-      metal: MATS,
       gimmick: GIMMICKS,
       charm: CHARMS,
       tech: TECHS,
@@ -132,11 +123,6 @@ export function info(q, build = null) {
   if (k === 'blade') a = bladeText(id);
   if (k === 'core') a = coreText(id);
   if (k === 'assist') a = assistText(id);
-  if (k === 'metal') {
-    a = metalText(id);
-    b = TRAITS[R.t];
-    if (!a && !b) a = 'No special effect.';
-  }
   return {
     name,
     kind: KIND[k],

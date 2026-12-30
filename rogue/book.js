@@ -1,6 +1,6 @@
 // The collection: every part, fighter, person and place in the game on pages you can flip through. It reads the same lists and draws with the same models the game
 // uses, so whatever is added or changed turns up here by itself.
-import { AVATARS, BLADES, GIMMICKS, MATS, CHARMS, TECHS, TIPR, CORER, ASSISTS, STARTERS, BOSSES, OWN } from './data.js';
+import { AVATARS, BLADES, GIMMICKS, CHARMS, TECHS, TIPR, CORER, ASSISTS, STARTERS, BOSSES, OWN } from './data.js';
 import { ABILITIES } from './abilities.js';
 import { INSTINCT } from './instinct.js';
 import { BIT_TYPE } from './xparts.js';
@@ -19,13 +19,12 @@ const byRar = (f) => (a, z) => f(a) - f(z),
   url = (p) => new URL(p, import.meta.url).href;
 // whole tops: each fighter's with the blade that was made for it, then what the bosses bring to the last map
 const TOPS = Object.fromEntries([
-  ...STARTERS.map((s) => [s.avatar, { ...s, blade: OWN[s.avatar], gm: [], metal: 'steel', who: AVATARS[s.avatar].name }]),
+  ...STARTERS.map((s) => [s.avatar, { ...s, blade: OWN[s.avatar], gm: [], who: AVATARS[s.avatar].name }]),
   ...BOSSES.map((b) => [b.id, { ...b, ...b.acts[2], gm: [], who: b.rival }]),
 ]);
 const PART = {
   top: ['Whole tops', () => K(TOPS)],
   blade: ['Blades', () => K(BLADES).sort(byRar((i) => BLADES[i].rarity))],
-  metal: ['Metals', () => K(MATS).sort(byRar((i) => MATS[i].rarity))],
   assist: ['Assist blades', () => K(ASSISTS)],
   core: ['Ratchets', () => K(CORER)],
   tip: ['Bits', () => K(TIPR)],
@@ -37,7 +36,7 @@ const PART = {
   ring: ['Rings', () => K(BANDS)],
   tech: ['Techniques', () => K(TECHS)],
 };
-export const MODEL = ['top', 'blade', 'metal', 'assist', 'core', 'tip', 'gimmick']; // the ones that are real models; the others are drawn as icons
+export const MODEL = ['top', 'blade', 'assist', 'core', 'tip', 'gimmick']; // the ones that are real models; the others are drawn as icons
 export const WHO = [...STARTERS.map((s) => s.avatar), ...BOSSES.map((b) => b.id)];
 export const POSES = [
   ['', 'At ease'],
@@ -59,7 +58,7 @@ export const BASE = {
   name: '',
   avatar: 'cinderhorn',
   blade: 'talon',
-  metal: 'steel',
+
   core: 'tri',
   tip: 'flat',
   colors: ['#e8402a', '#1b1d22', '#ffc247'],
@@ -138,7 +137,6 @@ export function page(board, { style, home, shut }) {
       sub = `${t.who}’s top`;
       text = `<p><strong>${Q.name}.</strong> ${Q.note}</p><div class="made">${[
         ['blade', t.blade],
-        ['metal', t.metal],
         ['core', t.core],
         ['tip', t.tip],
       ]
