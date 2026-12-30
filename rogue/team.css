@@ -181,3 +181,5 @@ body.padhint[data-m=prep] #padbar{bottom:calc(var(--dock,170px) + 20px)}body.pad
 .versus .mapbtn{height:auto!important;min-height:0;overflow:hidden}.versus{align-content:safe center}#maps>.row{justify-content:flex-end}
 @media(min-width:620px) and (max-width:1000px){.versus .faces{grid-template-columns:repeat(6,minmax(60px,92px))}}
 @media(max-height:760px) and (min-width:620px){.versus:not(:has(.codes)){gap:8px;padding-top:10px;padding-bottom:10px}.versus:not(:has(.codes))>h2{font-size:32px!important}.versus .mine{grid-template-columns:repeat(3,62px);padding:8px 12px}}
+/* on the way in from the tunnel nothing is in front of the picture */
+#hud{transition:opacity .35s}body.drop #hud,body.drop #tools,body.drop #call{opacity:0;pointer-events:none}

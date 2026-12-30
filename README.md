@@ -90,6 +90,7 @@ Two can play on one screen with two controllers, a controller and the keyboard, 
 | `rogue/people.js`, `rogue/cast.js` | who you meet, what they say, and how their paintings move |
 | `rogue/qte.js` | the timed Burst Strike |
 | `rogue/net.js` | online play: friend codes, the connection, and turning everything round so each player is on the left. `rogue/vendor/` is an unchanged copy of PeerJS |
+| `rogue/tunnel.js`, `rogue/drop.js` | the shot down the tunnel, and the flight out of it into the ring on the launch you chose |
 | `rogue/dome.js`, `rogue/places.js`, `rogue/arenashow.js` | the glass dome, the painted places, and the arenas' moving parts |
 | `rogue/anim.js`, `rogue/fx.js` | each avatar's attack animations, and its element: fire, water, petals, lightning |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
