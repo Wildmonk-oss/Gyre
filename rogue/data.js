@@ -39,7 +39,7 @@ export const AVATARS = {
     name: 'Tidecoil',
     role: 'Thief',
     look: 'serpent',
-    note: 'Hits give back 40% more spin.',
+    note: 'Hits steal a little spin, whichever way the top turns.',
     special: 'Riptide',
     sp: 'Drags the rival in and hits up to 4 times. Each hit takes about 2.5% spin and gives you 2.6%.',
     st: { pow: 1, spd: 1.04, hp: 100, grd: 1 },
@@ -667,7 +667,7 @@ export const CHARMS = {
   rimweight: { name: 'Rim weights', rarity: 2, note: '8% more spin energy, so your top spins longer.' },
   bell: { name: 'Overtime bell', rarity: 2, note: 'Every freeze lasts 1 second longer.' },
   fuse: { name: 'Short fuse', rarity: 2, note: 'Start every round with your special half charged.' },
-  leech: { name: 'Leech ring', rarity: 2, note: 'Your hits give you back twice as much spin.' },
+  leech: { name: 'Leech ring', rarity: 2, note: 'Your hits steal spin, like a left-spinning top’s. On one of those, twice as much.' },
   quartz: { name: 'Blood quartz', rarity: 2, note: 'Get 5% spin back after any freeze where your hits take more spin than theirs.' },
   mirror: { name: 'Pocket mirror', rarity: 2, note: 'Twice as long to parry: 0.27 s instead of 0.13 s.' },
 };

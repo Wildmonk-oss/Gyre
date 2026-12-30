@@ -53,7 +53,7 @@ export const madeFor = (id) => Object.keys(OWN).find((a) => OWN[a] === id) || nu
 export const bladeText = (id) => {
   const s = BLADES[id].s,
     o = madeFor(id);
-  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`;
+  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left, so your hits steal spin.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`;
 };
 export const metalText = (id) => {
   const m = METALS[id];
@@ -131,7 +131,9 @@ export function ruleText(b) {
       `Hold off attacking for about 2 seconds and your next attack does up to ${Math.round(b.wait * 300)}% more damage. Getting hit resets it.`,
     );
   if (b.mix)
-    L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and a miss costs 25% less. Repeating the same one costs 25% more.`);
+    L.push(
+      `Switching between light and heavy: ${pct(b.mix)} more damage and a miss costs 25% less. Repeating the same one costs 25% more.`,
+    );
   if (b.rail) L.push('After a rail dash, your attacks in the next freeze cost no spin and the first to land does 70% more damage.');
   if (b.early) L.push(`Above 60% spin you do ${Math.round(b.early * 100)}% more damage.`);
   if (b.late) L.push(`Below half spin you do ${Math.round(b.late * 100)}% more damage.`);

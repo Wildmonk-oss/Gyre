@@ -5,11 +5,11 @@
 //   node tools/winrates.mjs fit rounds.jsonl                       what each part is worth, all else being equal
 import { Run, fighter, assemble } from '../rogue/run.js'; import { RogueBaker, BEST } from '../rogue/bake.js'; import { rng } from '../physics.js';
 import { STARTERS, BLADES, MATS, TIPS, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS } from '../rogue/data.js'; import { ABILITIES, coolOf } from '../rogue/abilities.js'; import { MOVE_LIST, DEFAULT_MOVES } from '../rogue/moves.js';
-import { Fight, Brain, NONE, DAZE } from '../rogue/fight.js'; import { Brawl, STASIS, BITS, exitFrom } from '../rogue/brawl.js'; import { finishOf } from '../rogue/stadiums.js'; import fs from 'node:fs';
+import { Fight, Brain, NONE, DAZE } from '../rogue/fight.js'; import { Brawl, STASIS, BITS, exitFrom, stealOf } from '../rogue/brawl.js'; import { finishOf } from '../rogue/stadiums.js'; import fs from 'node:fs';
 const RINGS = ['xline', 'xtight', 'xring', 'xinf', 'xdouble', 'xgates', 'xsumo', 'xcharge', 'xturn', 'xorder'], IDLE = new Set(['whetstone', 'coin', 'fourleaf', 'metronome', 'ripcord']), type = t => BITS[t].type;
 // one round. F: the two fighters. b: the two builds
 export function round(cfg, F, b, rnd, lvl = .55, calm = false) {
-  const bk = new RogueBaker(cfg), s = bk.sim, f = new Fight(F[0], F[1], { live: 1, rnd, lvl }), w = new Brawl(f, cfg.specs.map(q => q.tip), cfg.specs.map(q => q.rule)), B = [new Brain(lvl, rnd), new Brain(lvl, rnd)], has = (i, c) => b[i].charms.includes(c), Z = STASIS.size, ready = b.map(q => q.items.map(() => .5 + rnd() * 1.5)); w.steal = [0, 1].map(i => (F[i].avatar === 'tidecoil' ? 1.4 : 1) * (has(i, 'leech') ? 2 : 1));
+  const bk = new RogueBaker(cfg), s = bk.sim, f = new Fight(F[0], F[1], { live: 1, rnd, lvl }), w = new Brawl(f, cfg.specs.map(q => q.tip), cfg.specs.map(q => q.rule)), B = [new Brain(lvl, rnd), new Brain(lvl, rnd)], has = (i, c) => b[i].charms.includes(c), Z = STASIS.size, ready = b.map(q => q.items.map(() => .5 + rnd() * 1.5)); w.steal = [0, 1].map(i => stealOf(cfg.specs[i].spin, F[i].avatar, has(i, 'leech')));
   let since = 0, froze = 0, fr = 0; const gap = () => Math.hypot(s.bodies[0].s[0] - s.bodies[1].s[0], s.bodies[0].s[1] - s.bodies[1].s[1]), told = e => { if (e.type === 'gim' && e.k === 'dash' && e.a < 2) w.dashed(e.a); }, up = i => s.bodies[i].active && s.bodies[i].alive;
   while (!s.over && !bk.done && fr++ < 60 * 70) {
     if (calm && s.t > 11) break;      // long enough to see who is winning
@@ -30,7 +30,7 @@ export function round(cfg, F, b, rnd, lvl = .55, calm = false) {
 }
 // the freezes of one round and nothing else: five of them, with the spin each blow costs carried over. Whoever has more left, or is still standing, wins
 export function bouts(specs, F, b, rnd, lvl = .55, n = 5) {
-  const f = new Fight(F[0], F[1], { live: 1, rnd, lvl }), w = new Brawl(f, specs.map(q => q.tip), specs.map(q => q.rule)), B = [new Brain(lvl, rnd), new Brain(lvl, rnd)], has = (i, c) => b[i].charms.includes(c), Z = STASIS.size, spin = [0, 1].map(i => has(i, 'tape') ? 1 : .97); w.steal = [0, 1].map(i => (F[i].avatar === 'tidecoil' ? 1.4 : 1) * (has(i, 'leech') ? 2 : 1)); let down = -1; f.wall = p => { const l = Math.hypot(p[0], p[1]), m = .062 * Z; if (l <= m) return false; p[0] *= m / l; p[1] *= m / l; return true; };
+  const f = new Fight(F[0], F[1], { live: 1, rnd, lvl }), w = new Brawl(f, specs.map(q => q.tip), specs.map(q => q.rule)), B = [new Brain(lvl, rnd), new Brain(lvl, rnd)], has = (i, c) => b[i].charms.includes(c), Z = STASIS.size, spin = [0, 1].map(i => has(i, 'tape') ? 1 : .97); w.steal = [0, 1].map(i => stealOf(specs[i].spin, F[i].avatar, has(i, 'leech'))); let down = -1; f.wall = p => { const l = Math.hypot(p[0], p[1]), m = .062 * Z; if (l <= m) return false; p[0] *= m / l; p[1] *= m / l; return true; };
   for (let k = 0; k < n && down < 0; k++) {
     for (let i = 0; i < 2; i++) { spin[i] = Math.max(.02, spin[i] - .06); w.spin[i] = spin[i]; } f.ev.length = 0; f.shells = []; f.slabs = []; w.pins = [0, 0]; w.open(); const a = rnd() * 6.283, R = .012 * Z, r2 = .028 * Z + rnd() * .012 * Z, u = rnd() * 6.283; f.P = [[Math.cos(a) * R, Math.sin(a) * R], [Math.cos(a) * R + Math.cos(u) * r2, Math.sin(a) * R + Math.sin(u) * r2]]; w.T = f.P.map(p => [...p]); f.out = () => null;
     for (const q of f.p) { q.vel = null; q.v = 0; q.buf = null; q.dv = null; q.run = 0; f.go(q, 'idle'); } const want = [0, 1].map(() => { const e = rnd() * 6.283; return [Math.cos(e), Math.sin(e)]; });

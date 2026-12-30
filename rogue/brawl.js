@@ -9,6 +9,8 @@ export const STASIS = { len: 330, auto: 8, size: 178, huge: 600, soon: 2.5 };
 // ---- spin is the ammunition ----
 // Every swing is paid for out of the top's own spin, as a share of a full one. Land it and all of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
+// Who takes spin with a blow, and how much against the usual 22% of what it cost the other: a top that turns left, a little for Tidecoil, and whoever wears the leech ring. Nobody else
+export const stealOf = (spin, avatar, leech) => (spin < 0 ? 1 : 0) + (avatar === 'tidecoil' ? 0.4 : 0) + (leech ? 1 : 0);
 export const COST = { l: 0.02, h: 0.055, d: 0, u: 0.04 },
   WON = 1,
   FUMES = 0.08;
@@ -87,7 +89,7 @@ export class Brawl {
     ];
     this.from = [1, 1];
     this.lost = [0, 0];
-    this.steal = [1, 1];
+    this.steal = [0, 0];
     this.force = [
       [0, 0],
       [0, 0],
@@ -302,7 +304,7 @@ export class Brawl {
     this.free = [false, false];
     this.rail = [0, 0];
   }
-  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost, a quarter of which goes to the one who threw it
+  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost. Only a thief gets some of that (stealOf)
   store(i, v, d) {
     const j = 1 - i,
       b = this.bit[j],

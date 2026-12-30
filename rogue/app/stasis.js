@@ -1,5 +1,5 @@
 // The live fight: when time may stop, stopping it, the fight over the frozen tops, and letting it all go again.
-import { Brawl, STASIS, exitFrom } from '../brawl.js';
+import { Brawl, STASIS, exitFrom, stealOf } from '../brawl.js';
 import { FINISH, finishOf } from '../stadiums.js';
 import { Brain, Fight, NONE } from '../fight.js';
 import { clamp } from '../run.js';
@@ -43,8 +43,8 @@ export function liveSet() {
     game.bt.cfg.specs.map((s) => s.rule),
   );
   game.bt.brawl.steal = [
-    (game.bt.F[0].avatar === 'tidecoil' ? 1.4 : 1) * (game.run.has('leech') ? 2 : 1),
-    game.bt.F[1].avatar === 'tidecoil' ? 1.4 : 1,
+    stealOf(game.bt.cfg.specs[0].spin, game.bt.F[0].avatar, game.run.has('leech')),
+    stealOf(game.bt.cfg.specs[1].spin, game.bt.F[1].avatar),
   ];
   game.bt.sta = null;
   game.bt.since = 0;
