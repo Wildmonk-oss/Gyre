@@ -49,5 +49,5 @@ export const ANIM = {
 // where the body is in a move: the pose to head for, how fast, and u, 0 to 1 through the strike
 export function animOf(f, mv) {
   const A = ANIM[f.o.avatar]?.[f.show ? 'l' + (f.show % 3 + 1) : mv.pose]; if (!A || (mv.pose !== 'l1' && mv.pose !== 'l2' && mv.pose !== 'l3' && mv.pose !== 'h')) return null;
-  const hit = mv.s + mv.a, hang = hit + mv.r * .4, n = f.f, go = mv.s - (A[2]?.bite ? 2 : 0);      /* a neck has further to go than a fist, so it leaves sooner */ return { pose: n <= go ? A[0] : n <= hang ? A[1] : null, k: n <= go ? 160 / (mv.s + 2) + 8 : 44, x: A[2], u: Math.min(1, Math.max(0, (n - mv.s * .45) / (mv.s * .55 + mv.a + mv.r * .35))), live: n > mv.s - 2 && n <= hit + 3, jaw: n > mv.s * .25 && n <= mv.s + 3 ? 1.15 : 0 };
+  const hit = mv.s + mv.a, hang = hit + mv.r * .4 + (f.con === 0 ? 12 : f.con === 1 ? 7 : 0),      /* a swing that found nobody leaves you hanging out there */ n = f.f, go = mv.s - (A[2]?.bite ? 2 : 0);      /* a neck has further to go than a fist, so it leaves sooner */ return { pose: n <= go ? A[0] : n <= hang ? A[1] : null, k: n <= go ? 160 / (mv.s + 2) + 8 : 44, x: A[2], u: Math.min(1, Math.max(0, (n - mv.s * .45) / (mv.s * .55 + mv.a + mv.r * .35))), live: n > mv.s - 2 && n <= hit + 3, jaw: n > mv.s * .25 && n <= mv.s + 3 ? 1.15 : 0 };
 }
