@@ -42,7 +42,7 @@ class Geo:
     def flip(s): g = s.copy(); g.v[:, 1] *= -1; g.f = [q[::-1] for q in g.f]; g.on = SWAP(g.on); return g
 def forged(gs):
     """Dark parts that are blackened steel, not leather."""
-    for g in gs: g.iron = g.col == 'dark'
+    for g in gs if isinstance(gs, list) else [gs]: g.iron = g.col == 'dark'
     return gs
 def crisp(gs, w=.03, seg=2):
     """Pieces with true flat faces: every sharp edge is planed off w wide and worn bright, instead of being shaded round. seg=1 costs half as much, for small or many."""

@@ -164,5 +164,5 @@ export function dress(A, spec) {
   }
 
   for (const [on, b] of bins) for (const [mat, q] of Object.entries(b)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('det', new THREE.Float32BufferAttribute(q.d, 3)); g.setIndex(q.i); const o = A.add(on, g, k[mat]); o.traverse(e => { e.frustumCulled = false; e.layers.set(0); }); }
-  A.rank = rank; A.size *= 1 + .018 * rank; if (rank) { A.vortex.scale.set(1 + .07 * rank, 1 + .07 * rank, 1); } if (moving.length) A.fx = t => { for (const f of moving) f(t); };
+  A.rank = rank; A.size *= 1 + .018 * rank; if (rank) { A.vortex.scale.set(1 + .07 * rank, 1 + .07 * rank, A.rig?.whirl || 1); } if (moving.length) A.fx = t => { for (const f of moving) f(t); };
 }

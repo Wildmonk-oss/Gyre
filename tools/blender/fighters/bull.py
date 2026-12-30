@@ -30,7 +30,7 @@ def lock(C, N, w, th=.13, col='dark', on='body', n=8, shape=(.62, 1, .92, .6, .0
 def band_(p, d, r): return lathe([(r - .10, -.07), (r + .02, -.06), (r + .05, 0), (r + .02, .06), (r - .10, .07)], p, d, 18, col='acc', on='legL')
 
 def build():
-    F = Fighter('bull', dict(stoop=.72, panel=1.32, hr=.98, face=[[.3, 0, .1, 1.0], [1.6, 0, -.75, .85]], u=2.9, f=3.0, sh=[.15, 2.7, 1.15], rest=[1.9, 4.7, -3.7], head=[2.35, .95], r0=1.1, r1=.92, r2=1.0, tor=dict(w=2.3, d=1.7, h=3),
+    F = Fighter('bull', dict(stoop=.72, whirl=.6, panel=1.32, hr=.98, face=[[.3, 0, .1, 1.0], [1.6, 0, -.75, .85]], u=2.9, f=3.0, sh=[.15, 2.7, 1.15], rest=[1.9, 4.7, -3.7], head=[2.35, .95], r0=1.1, r1=.92, r2=1.0, tor=dict(w=2.3, d=1.7, h=3),
         hang=[dict(name='jaw', on='head', at=[2.6, 0, .15], jaw=.42), dict(name='flapF', on='chest', at=[.75, 0, -2.0], y=.07, drag=.5), dict(name='flapB', on='chest', at=[-.75, 0, -2.0], y=.07, drag=.5, ph=1.2),
             dict(name='legL', on='chest', at=[-.05, .8, -2.2], x=.03, y=.05, drag=.3, rate=2.1), dict(name='medal', on='chest', at=[2.15, 0, -1.0], y=.10, x=.05, drag=.6), dict(name='whip', on='chest', at=[-.7, 0, -1.8], z=.22, y=.08, drag=.7, rate=1.7)],
         gear=dict(head=dict(t=[-.1, 1.0, .1], b=[.95, .75], c=1.35, r=1), sh=1.80)))
