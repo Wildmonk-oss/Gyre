@@ -84,6 +84,10 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=cla
  c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
 export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
+// Armour comes off in pieces. The model file lists where each piece's triangles are (rig.parts), so a fighter in half its armour is the same points with a
+// shorter list of triangles: nothing is loaded or copied. 'bare:arms' is what shows only when that piece is off (bare hands under the gauntlets).
+export const ARMOUR = ['head', 'shoulders', 'arms', 'legs'];
+const dressed = (geo, rig, on) => { const P = rig.parts; if (!P) return geo; const key = ARMOUR.filter(n => on.has(n)).join(), C = geo.userData.cuts ||= {}; if (C[key]) return C[key]; const I = geo.index.array, L = Object.entries(P).filter(([n]) => n === 'body' || (n.startsWith('bare:') ? !on.has(n.slice(5)) : on.has(n))).map(([, [a, n]]) => I.subarray(a, a + n)), out = new I.constructor(L.reduce((n, l) => n + l.length, 0)); let at = 0; for (const l of L) { out.set(l, at); at += l.length; } const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(new THREE.BufferAttribute(out, 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.userData.kept = true; return C[key] = g; };
 const OV = `#include <common>
 #include <skinning_pars_vertex>
 uniform float w; void main(){ vec3 P=position,N=normal;
@@ -125,7 +129,7 @@ const POSE = {
   hw: P(-.36, -1.15, -.9, 6.7, [-2.9, -2.6, 9.9], [3.5, .8, 7.4]), h: P(.72, 1.05, 2.4, 5.5, [7.2, .3, 4.9], [-.6, 2.4, 6.6], -.35),
   charge: P(1.12, 0, 2.2, 4.9, [-.8, -2.6, 5.4], [-.8, 2.6, 5.4], -.5), spread: P(-.15, 0, 0, 7, [.6, -4.4, 9.2], [.6, 4.4, 9.2], -.2), sweep: P(.35, .2, 1.1, 6.7, [5.2, -2.8, 7.8], [5.2, 2.8, 8.2]), grip: P(-.04, -.62, .3, 6.5, [.4, -2.7, 4.6], [6.4, .9, 9.0], .06), raise: P(-.4, 0, -.4, 7.2, [1.2, -1.1, 12], [1.2, 1.1, 12], -.35), slam: P(.85, 0, 1.8, 4.7, [4.4, -.8, 2.2], [4.4, .8, 2.2], .2), claw: P(.42, 0, 1.2, 6.2, [5.6, -1.6, 7.9], [5.6, 1.6, 6.4], -.2), crouch: P(.62, .3, .6, 5.1, [2.2, -2, 4.4], [2.4, 1.9, 4.6], -.35),
 };
-const REST = { bull: P(.16, .30, .2, 6.35, [2.7, -3.0, 5.0], [3.9, 2.7, 5.2], .04) };      // who stands their own way
+const REST = { bull: P(.42, .22, -.5, 6.9, [1.7, -4.0, 2.6], [2.9, 3.9, 2.7], -.16) };      // who stands their own way
 const KEY = { l1: [['l1w', 3], ['l1', 9], ['idle', 99]], l2: [['l2w', 3], ['l2', 9], ['idle', 99]], l3: [['l3w', 6], ['l3', 18], ['idle', 99]], h: [['hw', 16], ['h', 30], ['idle', 99]] };
 const SPK = { vorhelm: [['grip', 60], ['sweep', 74], ['idle', 99]], cinderhorn: [['crouch', 14], ['charge', 46], ['idle', 99]], galewing: [['spread', 14], ['sweep', 40], ['idle', 99]], palisade: [['raise', 22], ['slam', 44], ['idle', 99]], tidecoil: [['spread', 14], ['claw', 48], ['idle', 99]], stingshade: [['crouch', 22], ['idle', 99]], duskmoth: [['raise', 12], ['spread', 34], ['idle', 99]], hollowking: [['raise', 26], ['spread', 98], ['idle', 200]], zephyrax: [['spread', 22], ['claw', 38], ['spread', 60], ['idle', 99]], longwei: [['raise', 18], ['claw', 62], ['idle', 99]], riverjaw: [['raise', 22], ['slam', 48], ['idle', 99]], emberskink: [['crouch', 13], ['claw', 52], ['idle', 99]], orchid: [['crouch', 9], ['l1', 16], ['l2', 23], ['l3', 30], ['l1', 40], ['idle', 99]], kabuto: [['crouch', 15], ['charge', 34], ['l3', 56], ['idle', 99]] };
 
@@ -201,9 +205,11 @@ export class Avatar {
     if (rig.sword) { const g = new THREE.Group(), i = 6, w = this.sword = new THREE.Group(), at = new V3(...rig.sword); g.position.copy(at).applyMatrix4(I[i]); B[i].add(g); g.add(w); bone(w, new THREE.Matrix4().copy(I[i]).invert().setPosition(at)); }      // in the right hand; it turns about its grip
     // hung on the chest, the head, a hand or on one another: x, y and z say how far each may swing
     this.hung = (rig.hang || []).map(h => { const o = new THREE.Group(), on = B[h.on], m = new THREE.Matrix4().makeTranslation(...h.at); new V3(...h.at).applyMatrix4(I[h.on]).toArray(h.p = []); o.position.fromArray(h.p); o.q0 = new THREE.Quaternion().setFromRotationMatrix(I[h.on]); o.quaternion.copy(o.q0); on.add(o); bone(o, m); return { ...h, o }; });
-    const m = this.sk = new THREE.SkinnedMesh(geo, this.k.clay), e = new THREE.SkinnedMesh(geo, this.k.ink); this.body.add(m, e); const S = new THREE.Skeleton(B, I); for (const q of [m, e]) q.bind(S, one); if (rig.motes) { this.motes = []; for (let i = 0; i < 9; i++) this.motes.push(rig.motes === 'fire' ? this.add(this.body, ember(), this.k.glow) : this.add(this.body, ball(.2, 10), this.k.glow)); this.rise = rig.motes === 'fire'; }
+    this.geo = geo; geo = dressed(geo, rig, this.worn = new Set(ARMOUR)); const m = this.sk = new THREE.SkinnedMesh(geo, this.k.clay), e = new THREE.SkinnedMesh(geo, this.k.ink); this.ek = e; this.body.add(m, e); const S = new THREE.Skeleton(B, I); for (const q of [m, e]) q.bind(S, one); if (rig.motes) { this.motes = []; for (let i = 0; i < 9; i++) this.motes.push(rig.motes === 'fire' ? this.add(this.body, ember(), this.k.glow) : this.add(this.body, ball(.2, 10), this.k.glow)); this.rise = rig.motes === 'fire'; }
     if (rig.pearl) this.pearl = this.add(this.body, ball(.62, 18), this.k.glow, 2.6, 0, 9.5);
   }
+  // which pieces of armour are on: any of ARMOUR. armour([]) is the fighter in plain clothes. Models without pieces take no notice
+  armour(list = ARMOUR) { if (!this.sk || !this.rig?.parts) return this; this.worn = new Set(list); this.sk.geometry = this.ek.geometry = dressed(this.geo, this.rig, this.worn); return this; }
   // the parts of a skinned fighter that move by themselves. Runs after the arms are solved
   drift(t, dt, f, p) {
     const R = this.rig, c = this.chest, lh = this.lash || 0, act = f && f.st === 'sp', wild = this.an?.live || act; c.updateMatrix(); this.neck.position.copy(this.head.position).applyMatrix4(c.matrix); this.neck.quaternion.identity().slerp(this.head.quaternion, .5).premultiply(c.quaternion);
@@ -348,7 +354,7 @@ export class Avatar {
     const s = f.st === 'held' ? 'hurt' : f.st, mv = f.M?.[s], pose = mv?.pose, an = this.an = mv ? animOf(f, mv) : null; if (an) return [an.pose || this.rest, an.pose ? an.k : 15]; if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : this.rest, 24]; if (pose || s === 'sp') { const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose], B = BASE[pose], at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f; for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40]; } if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13]; if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26]; if (s === 'blocked') return [POSE.guard, 30]; return [POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest, s === 'hurt' ? 38 : s === 'ko' ? 9 : 20];
   }
   update(dt, f, eye) {
-    this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
+    this.t += dt; const t = this.t, p = this.pose, [T0, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), T = this.rig?.stoop && T0[0] > this.rig.stoop ? [this.rig.stoop, ...T0.slice(1)] : T0, br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
     // a pose that has lost its numbers would hide the fighter for good: start it again from rest
     if (![...p, ...this.vel, ...this.sway.p, ...this.sway.v].every(Number.isFinite)) { for (let i = 0; i < p.length; i++) { p[i] = this.rest[i] ?? 0; this.vel[i] = 0; } this.sway.p.fill(0); this.sway.v.fill(0); }
     for (let i = 0; i < 11; i++) { const [w, z] = SPRING[i]; spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? .9 : z, dt); }
@@ -400,6 +406,6 @@ export class Avatar {
   }
   aim(g, a, b, pole, st) { const z = new V3().subVectors(b, a).normalize(), x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(), y = new V3().crossVectors(z, x); m4.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(m4); g.position.copy(a); g.scale.set(1, 1, st); }
   pose_(n) { this.show = n === 'idle' ? this.rest : POSE[n] || this.rest; }
-  dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
+  dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !o.geometry.userData.kept && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }
 export { put, POSE };

@@ -19,7 +19,7 @@ import { PROLOGUE, ACT_STORY, ENDING, SAYS, LEGENDS, VOICE } from './lore.js';
 const SCULPTED = { bull: 1, raptor: 1, knight: 1, serpent: 1, scorpion: 1, moth: 1, dragon: 1, hellbender: 1, salamander: 1, mantis: 1, beetle: 1, king: 1, warlord: 1, wyrm: 1 };
 import { Fight, Brain, NONE, HABITS } from './fight.js';
 import * as BK from './book.js';
-import { POSE } from './avatar.js';
+import { ARMOUR, POSE } from './avatar.js';
 import { mendSave, Run, assemble, fighter, ROWS, clamp, DRAFT, BASIC, TEAM, KEEP, FIRST_TOP, freshOf, stageOf } from './run.js';
 import { STANCES, BEST } from './bake.js';
 import { Aim } from './aim.js';
@@ -176,11 +176,13 @@ function story(beats, done) {
 // ---------- the collection: everything there is, to leaf through (book.js). The Five stay in the dark until you have faced them; in a preview they are all open ----------
 const isBoss = id => BOSSES.find(b => b.id === id), faced = () => store.get('faced') || [];
 acts.book = (what, v = '') => { mode = 'menu'; run = null; if (what === 'part') { const [k, id] = v.split('.'); if (k === 'who') { BK.go('tab', 'who'); BK.go('id', id); } else { BK.go('tab', 'parts'); BK.go('kind', k); BK.go('id', id); } } else if (what) BK.go(what, v); const q = BK.now;
+  const suit = () => { const m = view.men[0], R = ui.querySelector('.suit'), on = m?.rig?.parts ? m.worn : null; if (!R) return; R.hidden = !on; if (on) for (const b of R.children) { const k = b.dataset.a.split(':')[2]; b.setAttribute('aria-pressed', k ? on.has(k) : !on.size); } };      // armour, a piece at a time
+  if (what === 'suit') { const m = view.men[0], on = new Set(m?.worn); if (v) on.has(v) ? on.delete(v) : on.add(v); else if (on.size) on.clear(); else ARMOUR.forEach(k => on.add(k)); m?.armour([...on]); suit(); return; }
   if (what === 'pose' && view.men[0]) { view.men[0].show = POSE[q.pose]; for (const b of ui.querySelectorAll('.poses [data-a]')) b.setAttribute('aria-pressed', b.dataset.a === 'book:pose:' + q.pose); return; }
   const keep = ui.querySelector('.cells')?.scrollTop || 0, same = ui.querySelector('.book') && !['tab', 'kind', 'part'].includes(what); document.body.classList.toggle('shade', q.tab === 'who' && !tools && !!isBoss(q.who) && !faced().includes(q.who)); if (q.tab !== 'parts') board.oneOff();
   ui.innerHTML = BK.page(board, { style: styleOf, home: a => THEMES[a].name, shut: id => !tools && isBoss(id) && !faced().includes(id) }); { const c = ui.querySelector('.cells'), on = c.querySelector('[aria-pressed=true]'); if (same) c.scrollTop = keep; if (on && (on.offsetTop < c.scrollTop || on.offsetTop + on.offsetHeight > c.scrollTop + c.clientHeight)) c.scrollTop = on.offsetTop - c.offsetTop - 8; const k = ui.querySelector('.kinds [aria-pressed=true]'); if (k) k.parentElement.scrollLeft = k.offsetLeft - 40; }
   board.queue = board.queue.filter(w => [...ui.querySelectorAll('.p3w')].some(e => e.dataset.p === w.key));      // what is on the page gets drawn, not what was on the one before
-  if (q.tab === 'who') { const p = person(q.who); if (what !== 'pose') q.pose = ''; still(); shown = ''; view.key = null; show([p], { solo: 1 }); cur = p.avatar; view.home(p.avatar, THEMES[p.avatar].pal, emblemTexture(p.avatar)); view.bg.a.value.set(THEMES[p.avatar].pal.sky).multiplyScalar(.7); for (const b of ui.querySelectorAll('.poses [data-a]')) b.setAttribute('aria-pressed', b.dataset.a === 'book:pose:'); place(); }
+  if (q.tab === 'who') { const p = person(q.who); if (what !== 'pose') q.pose = ''; still(); shown = ''; view.key = null; show([p], { solo: 1 }); cur = p.avatar; view.home(p.avatar, THEMES[p.avatar].pal, emblemTexture(p.avatar)); view.bg.a.value.set(THEMES[p.avatar].pal.sky).multiplyScalar(.7); for (const b of ui.querySelectorAll('.poses [data-a]')) b.setAttribute('aria-pressed', b.dataset.a === 'book:pose:'); place(); suit(); }
   if (q.tab === 'parts' && ui.querySelector('#one')) { const id = q.id[q.kind] ?? ui.querySelector('.cells [aria-pressed=true]')?.dataset.a.split(':')[2]; q.kind === 'top' ? board.one('all', id, BK.topOf(id)) : board.one(q.kind, id, BK.BASE); }
 }; { let d = null; ui.addEventListener('pointerdown', e => { if (e.target.id === 'one') { d = [e.clientX, e.clientY]; board.drag = true; } }); addEventListener('pointermove', e => { if (!d) return; board.oaz += (e.clientX - d[0]) * .012; board.el = clamp(board.el + (e.clientY - d[1]) * .008, -1.35, 1.35); d = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (d) { d = null; board.drag = false; } }); }
 acts.prologue = () => story(PROLOGUE, title);

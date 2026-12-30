@@ -38,7 +38,7 @@ export class Six {
   drop() { for (const q of this.m) if (q) { this.scene.remove(q.a.root); q.a.dispose?.(this.stage.r); } this.m = []; }
   get ready() { return !!this.L && this.L.every(q => SCULPT[AVATARS[q.avatar].look]) && this.m.filter(q => q?.seen).length === this.L.length; }
   make(i) {
-    const q = this.L[i], A = AVATARS[q.avatar]; if (!SCULPT[A.look]) return null; const a = new Avatar(A.look, q.spec.colors, '#c8ccd8', A.size); if (!A.boss) dress(a, q.spec); a.t = i * 1.7; a.root.visible = false; this.scene.add(a.root); const u = this.mat.uniforms, S = q.spec.colors; u.A.value[i].copy(deep(A.sky || S[0])); u.B.value[i].copy(C(S[2])); return this.m[i] = { a, at: null, big: a.wyrm ? 1.5 : a.rig?.big ? 1.22 : 1 };
+    const q = this.L[i], A = AVATARS[q.avatar]; if (!SCULPT[A.look]) return null; const a = new Avatar(A.look, q.spec.colors, '#c8ccd8', A.size); if (!A.boss) dress(a, q.spec); a.t = i * 1.7; a.root.visible = false; this.scene.add(a.root); const u = this.mat.uniforms, S = q.spec.colors; u.A.value[i].copy(deep(A.sky || S[0])); u.B.value[i].copy(C(S[2])); return this.m[i] = { a, at: null, big: a.wyrm ? 1.5 : a.rig?.panel || (a.rig?.big ? 1.22 : 1) };
   }
   // el: the six panels as they stand on the page. on: which of them is picked, spent: who has already been in
   step(dt, el, o) {
