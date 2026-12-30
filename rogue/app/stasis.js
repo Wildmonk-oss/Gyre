@@ -12,6 +12,7 @@ import { finishCard } from './replay.js';
 import { hudQte, keysHud } from './fighthud.js';
 import { H2, down, down2, input, input2 } from './input.js';
 import { bothHear, netSnap } from './netfight.js';
+import { hear, held, partner } from './lesson.js';
 
 // Real seconds against the tops' own: a little slower than life, so a blow can be read, quicker for a moment after a big one so the knock flies.
 export const LIVE_PACE = 0.95;
@@ -397,11 +398,11 @@ export function liveFight(dt) {
         ? input2(first)
         : f.q
           ? { ...NONE }
-          : w.steer(1, breathe(1, { ...game.bt.brain.think(f, 1) }, game.foe.ai), S.want, game.foe.ai),
+          : partner(f) || w.steer(1, breathe(1, { ...game.bt.brain.think(f, 1) }, game.foe.ai), S.want, game.foe.ai),
     );
     first = false;
     w.tick(true);
-    if (!f.q && f.stop <= 0) S.t++;
+    if (!f.q && f.stop <= 0 && !held()) S.t++;
     for (const e of f.ev.splice(0)) {
       if (e.k === 'strike') S.len = Math.min(S.len, S.t + 14);
       if (e.k === 'ko') {
@@ -409,6 +410,7 @@ export function liveFight(dt) {
         S.len = Math.min(S.len, S.t + 16);
       }
       if (e.k === 'hit' && e.i === 1) game.bt.n++;
+      hear(e);
       bothHear(e, f);
     }
     // the ticking, faster and faster
@@ -417,7 +419,7 @@ export function liveFight(dt) {
       S.tk = S.t + Math.max(5, Math.round(6 + left * 9));
       sfx.tone(left < 1 ? 1500 : 1050, 900, 0.05, left < 1 ? 0.2 : 0.11, 'square');
     }
-    if (S.t >= S.len && (!f.off || S.ko >= 0)) return thaw();
+    if (S.t >= S.len && !held() && (!f.off || S.ko >= 0)) return thaw();
   }
 }
 

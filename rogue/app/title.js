@@ -9,6 +9,7 @@ import { $, REDUCED, acts, dip, game, hud, mine, show, stage, store, ui, wide } 
 import { tools } from './arrange.js';
 import { story } from './story.js';
 import { netLeave } from './netfight.js';
+import { drop } from './lesson.js';
 
 const cast = {};
 
@@ -164,6 +165,7 @@ function reel() {
 
 export function title() {
   netLeave();
+  drop();
   document.body.classList.remove('duo');
   game.mode = 'menu';
   hud.innerHTML = '';
@@ -175,7 +177,7 @@ export function title() {
     store.set('told', ['prologue']);
     return story(PROLOGUE, title);
   }
-  ui.innerHTML = `<div id="title" class="${once ? 'fresh' : ''}"><div class="mast"><h1>Gyromancer</h1><p>Win and your top grows. Lose and the Patron takes it.</p></div><nav>${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="versus">Two players</button><button data-a="online">Play a friend online</button><button data-a="book">Collection</button><button data-a="how">How to play</button><div class="row"><button class="quiet" data-a="settings">Settings</button><button class="quiet" data-a="chunky" id="chunky">${stage.chunky ? 'Pixels on' : 'Pixels off'}</button><a class="btn quiet" href="sandbox.html">Gyre sandbox</a>${tools ? '<button class="quiet" data-a="arrange">Arrange spirits</button>' : ''}</div></nav><div id="cap" aria-hidden="true"></div></div>`;
+  ui.innerHTML = `<div id="title" class="${once ? 'fresh' : ''}"><div class="mast"><h1>Gyromancer</h1><p>Win and your top grows. Lose and the Patron takes it.</p></div><nav>${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="versus">Two players</button><button data-a="online">Play a friend online</button><button data-a="book">Collection</button><button data-a="learn">Practice the basics</button><button data-a="how">How to play</button><div class="row"><button class="quiet" data-a="settings">Settings</button><button class="quiet" data-a="chunky" id="chunky">${stage.chunky ? 'Pixels on' : 'Pixels off'}</button><a class="btn quiet" href="sandbox.html">Gyre sandbox</a>${tools ? '<button class="quiet" data-a="arrange">Arrange spirits</button>' : ''}</div></nav><div id="cap" aria-hidden="true"></div></div>`;
   reel();
 }
 
@@ -204,7 +206,7 @@ const HOW =
 acts.how = () => {
   const d = document.createElement('div');
   d.className = 'dialog';
-  d.innerHTML = `<h2>How to play</h2><p class="lead">Choose one of your three tops, how you let go, and where round the ring, then launch. From there the tops fight on their own: real metal, real physics. When they clash, <b>time stops</b>. The tops freeze, and the fighters burst out of them and brawl.</p><p class="lead">Every blow you land is stored in the rival’s frozen top, and pushes its arrow <b>the way you hit</b>. So get round behind them and knock them toward an exit. When time starts again it all lets go at once.</p><p class="lead"><b>Every swing is a promise.</b> There is no way out of one early. Pick your moment, make them miss or block, then hit them while they are open for 30% more.</p><p class="lead">A match is first to 4 points, 7 against a boss. Outlast them for 1. Burst them for 2. Knock them into an Over pocket for 2, or into the Xtreme zone for 3.</p>${HOW}<p class="lead">Knock them into a wall and it hurts twice. Break their last slot and they are thrown, stunned, and their lock slips a notch: three and they burst.</p><p class="lead">Win battles to earn metals, blades, bits and moving gimmicks. Three acts, three bosses, three lives. Dents stay on your top until you fix them.</p><p class="lead"><b>Playing a friend?</b> Two players shares one screen. Play a friend online gives you a friend code: swap codes, pick three each and a map, and you both see yourselves on the left. The matches each of you has won are kept with the code. An online fight cannot be paused.</p><div class="row"><button class="go" data-a="shut">Got it</button></div>`;
+  d.innerHTML = `<h2>How to play</h2><p class="lead">Choose one of your three tops, how you let go, and where round the ring, then launch. From there the tops fight on their own: real metal, real physics. When they clash, <b>time stops</b>. The tops freeze, and the fighters burst out of them and brawl.</p><p class="lead">Every blow you land is stored in the rival’s frozen top, and pushes its arrow <b>the way you hit</b>. So get round behind them and knock them toward an exit. When time starts again it all lets go at once.</p><p class="lead"><b>Every swing is a promise.</b> There is no way out of one early. Pick your moment, make them miss or block, then hit them while they are open for 30% more.</p><p class="lead">A match is first to 4 points, 7 against a boss. Outlast them for 1. Burst them for 2. Knock them into an Over pocket for 2, or into the Xtreme zone for 3.</p>${HOW}<p class="lead">Knock them into a wall and it hurts twice. Break their last slot and they are thrown, stunned, and their lock slips a notch: three and they burst.</p><p class="lead">Win battles to earn metals, blades, bits and moving gimmicks. Three acts, three bosses, three lives. Dents stay on your top until you fix them.</p><p class="lead"><b>Playing a friend?</b> Two players shares one screen. Play a friend online gives you a friend code: swap codes, pick three each and a map, and you both see yourselves on the left. The matches each of you has won are kept with the code. An online fight cannot be paused.</p><div class="row"><button class="go" data-a="shut">Got it</button>${game.mode === 'menu' && !game.run ? '<button data-a="learn">Practice the basics</button>' : ''}</div>`;
   ui.append(d);
 };
 

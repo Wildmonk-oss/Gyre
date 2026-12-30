@@ -70,6 +70,15 @@ export function upright(b, k) {
 // len: seconds of the tops' own time; band: when the press counts, as a share of it; tax: the share of its spin the way back costs
 export const BRINK = { len: 0.4, band: [0.42, 0.74], need: 0.5, tax: 0.1, back: 0.36 };
 const SPIN = { first: 4.8, next: 1.4, keep: 0.7 };
+// moves that keep you from losing spin to hits while they run
+const SAFE = new Set(['jump', 'tilt', 'magnet', 'anchor']);
+// what the first hit after these is worth: d, the share of their spin it takes; v, how hard it sends them; after, how long past the move's own time it still counts
+const PAY = {
+  tilt: { d: 0.09, v: 0.9, after: 0 },
+  magnet: { d: 0.09, v: 0.7, after: 0.2 },
+  anchor: { d: 0.07, v: 0.9, after: 0 },
+  ghost: { d: 0.1, v: 0.8, after: 2.5 },
+};
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim;
@@ -280,8 +289,10 @@ export class Gimmicks {
     this.ready[i] = s.t + 0.7;
     const tip = kin(this.cfg.specs[i].tip),
       syn = !!synergy(id, tip),
-      dx = o.s[X] - b.s[X],
-      dy = o.s[X + 1] - b.s[X + 1],
+      // aimed at where the rival will be, not where it was
+      lead = id === 'jump' ? 0.13 : id === 'tilt' ? 0.08 : 0,
+      dx = o.s[X] + o.s[V] * lead - b.s[X],
+      dy = o.s[X + 1] + o.s[V + 1] * lead - b.s[X + 1],
       l = Math.hypot(dx, dy) + 1e-6,
       F = { id, i, syn, t0: s.t, until: s.t };
     if (id === 'jump') {
@@ -300,9 +311,10 @@ export class Gimmicks {
       F.until = s.t + 1.2;
     }
     if (id === 'slime') {
-      F.x = b.s[X];
-      F.y = b.s[X + 1];
-      F.r = syn ? 0.05 : 0.036;
+      // thrown at the rival: it lands under them
+      F.x = o.s[X] + o.s[V] * 0.1;
+      F.y = o.s[X + 1] + o.s[V + 1] * 0.1;
+      F.r = syn ? 0.07 : 0.05;
       F.until = s.t + (syn ? 9 : 6);
     }
     if (id === 'anchor') {
@@ -327,7 +339,7 @@ export class Gimmicks {
       if (k > 0.02) scaleSpin(b, Math.min(1.05, k + (syn ? 0.2 : 0.12)) / k);
     }
     this.fx.push(F);
-    this.say(b, 'ab', { id, syn, r: F.r, dur: F.until - s.t });
+    this.say(b, 'ab', { id, syn, r: F.r, at: [F.x, F.y], dur: F.until - s.t });
     return true;
   }
   // ---- the live fight: fighters ride the tops, so every blow lands on the metal ----
@@ -493,10 +505,11 @@ export class Gimmicks {
         l = Math.hypot(dx, dy) + 1e-6;
       if (F.id === 'slime') {
         if (o.active && Math.hypot(o.s[X] - F.x, o.s[X + 1] - F.y) < F.r && o.s[X + 2] < 0.04) {
-          const k = Math.max(0, 1 - 5 * dt);
-          o.s[V] *= k;
-          o.s[V + 1] *= k;
-          scaleSpin(o, 1 - 0.05 * dt);
+          // sticky: slow to leave, and it grinds the tip the whole time
+          const k = Math.max(0, 1 - 7 * dt);
+          o.s[V] = o.s[V] * k + (F.x - o.s[X]) * 6 * dt;
+          o.s[V + 1] = o.s[V + 1] * k + (F.y - o.s[X + 1]) * 6 * dt;
+          scaleSpin(o, 1 - 0.08 * dt);
         }
         continue;
       }
@@ -531,9 +544,13 @@ export class Gimmicks {
           [b, 1],
           [o, -1],
         ]) {
-          q.s[V] += ((g * dx) / l) * 3.2 * dt;
-          q.s[V + 1] += ((g * dy) / l) * 3.2 * dt;
+          // it is they who come to you: your own top digs in and waits
+          const k = g > 0 ? 0.25 : 4.4;
+          q.s[V] += ((g * dx) / l) * k * dt;
+          q.s[V + 1] += ((g * dy) / l) * k * dt;
         }
+        b.s[V] *= Math.max(0, 1 - 3 * dt);
+        b.s[V + 1] *= Math.max(0, 1 - 3 * dt);
         if (F.syn) scaleSpin(o, 1 - 0.035 * dt);
       }
     }
@@ -868,17 +885,22 @@ export class Gimmicks {
         q.hits++;
         q.knock = s.t;
       }
-      for (const F of this.fx)
-        if (F.id === 'tilt' && F.i === i && !F.done && s.t <= F.until && e.peak > 80 && o.active) {
-          F.done = true;
-          const dx = o.s[X] - b.s[X],
-            dy = o.s[X + 1] - b.s[X + 1],
-            l = Math.hypot(dx, dy) + 1e-6;
-          o.s[V] += (dx / l) * 0.9;
-          o.s[V + 1] += (dy / l) * 0.9;
-          scaleSpin(o, 0.92);
-          this.say(b, 'slam');
-        }
+      // moves that pay out on the next hit: dragged into you, run into you while you were dug in, or hit by you just out of thin air
+      for (const F of this.fx) {
+        const pay = PAY[F.id];
+        // whatever a hit takes out of you while one of these runs comes straight back
+        if (F.i === i && SAFE.has(F.id) && s.t <= F.until + 0.05 && p && Math.abs(p[0]) > Math.abs(b.spin) && b.spin)
+          scaleSpin(b, Math.min(1.2, Math.abs(p[0] / b.spin)));
+        if (!pay || F.i !== i || F.done || e.peak < 50 || !o.active || s.t > F.until + pay.after || (F.id === 'ghost' && b.veil)) continue;
+        F.done = true;
+        const dx = o.s[X] - b.s[X],
+          dy = o.s[X + 1] - b.s[X + 1],
+          l = Math.hypot(dx, dy) + 1e-6;
+        o.s[V] += (dx / l) * pay.v;
+        o.s[V + 1] += (dy / l) * pay.v;
+        scaleSpin(o, 1 - pay.d);
+        this.say(b, 'slam', { id: F.id });
+      }
       if (q.has.has('coil') && q.charge > 0.35 && e.peak > 90 && o.active) {
         const dx = o.s[X] - b.s[X],
           dy = o.s[X + 1] - b.s[X + 1],

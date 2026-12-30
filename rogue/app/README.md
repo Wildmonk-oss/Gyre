@@ -2,29 +2,30 @@
 
 `game.js` starts everything and runs the loop. The files here are what it runs. They only decide what is shown and what a press does: the rules of a run are in `../run.js`, of a fight in `../fight.js`, and how tops move in `../../physics.js` and `../gimmicks.js`.
 
-| To change | Open |
-| --- | --- |
-| **Screens** | |
-| title, How to play | `title.js`, the story in `story.js` |
-| the start of a run: spirits, capsule machine, opening picks | `opening.js`, with the magic circle in `../pact.js` |
-| the map | `climb.js` (drawn by `../worldmap.js`) |
-| the workshop | `workshop.js`, and the drawing of the top in `drawing.js` |
-| shops, trainer, altar, encounters | `people.js` hands them what they need; they are written in `../stalls.js` |
-| rewards, the end of a round, a match, an act and a run | `result.js` |
-| the Collection | `collection.js` (its pages are in `../book.js`) |
-| the panel every screen sits on, and how it folds on a phone | `panel.js` |
-| settings | `options.js` |
-| **A match** | |
-| choosing how to launch | `prep.js`, and the ring turning behind it in `tour.js` |
-| the tunnel, the battle's clock and camera | `battle.js` |
-| light, sound and words when tops hit | `events.js` |
-| stopping time and the fight in it | `stasis.js`, with what a blow looks like in `blows.js` |
-| what is on screen: spin and abilities, score and prompts | `spinhud.js`, `fighthud.js` |
-| the camera and drawing of a fight | `fightview.js`, and the replay in `replay.js` |
-| **Playing** | |
-| keys, controllers | `input.js`, `pads.js` |
-| two on one screen, picking a map | `versus.js`, `maps.js` |
-| a friend online: meeting, the match | `online.js`, `netfight.js` |
+| To change                                                     | Open                                                                      |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Screens**                                                   |                                                                           |
+| title, How to play                                            | `title.js`, the story in `story.js`                                       |
+| the practice match: its steps and what the rival does in them | `lesson.js`                                                               |
+| the start of a run: spirits, capsule machine, opening picks   | `opening.js`, with the magic circle in `../pact.js`                       |
+| the map                                                       | `climb.js` (drawn by `../worldmap.js`)                                    |
+| the workshop                                                  | `workshop.js`, and the drawing of the top in `drawing.js`                 |
+| shops, trainer, altar, encounters                             | `people.js` hands them what they need; they are written in `../stalls.js` |
+| rewards, the end of a round, a match, an act and a run        | `result.js`                                                               |
+| the Collection                                                | `collection.js` (its pages are in `../book.js`)                           |
+| the panel every screen sits on, and how it folds on a phone   | `panel.js`                                                                |
+| settings                                                      | `options.js`                                                              |
+| **A match**                                                   |                                                                           |
+| choosing how to launch                                        | `prep.js`, and the ring turning behind it in `tour.js`                    |
+| the tunnel, the battle's clock and camera                     | `battle.js`                                                               |
+| light, sound and words when tops hit                          | `events.js`                                                               |
+| stopping time and the fight in it                             | `stasis.js`, with what a blow looks like in `blows.js`                    |
+| what is on screen: spin and abilities, score and prompts      | `spinhud.js`, `fighthud.js`                                               |
+| the camera and drawing of a fight                             | `fightview.js`, and the replay in `replay.js`                             |
+| **Playing**                                                   |                                                                           |
+| keys, controllers                                             | `input.js`, `pads.js`                                                     |
+| two on one screen, picking a map                              | `versus.js`, `maps.js`                                                    |
+| a friend online: meeting, the match                           | `online.js`, `netfight.js`                                                |
 
 `arrange.js` is a tool for placing the crowd on the title screen: add `#arrange` to the address.
 
