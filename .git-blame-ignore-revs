@@ -1,0 +1,2 @@
+# Only the layout changed in these. GitHub skips them in blame by itself; for git: git config blame.ignoreRevsFile .git-blame-ignore-revs
+845fed3bd194a1ec9b3c1c150f320899a58bcc25

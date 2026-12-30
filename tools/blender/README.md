@@ -18,9 +18,8 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 - `crisp(bar(...))` is a piece with true flat faces and worn edges, the way to anything angular. `gauntlet()` in `hands.py` is a whole hand of them.
 - **Never part things with paint.** One soft body in one colour underneath, and every other part a solid piece of its own over it, with a gap, a lap or a pin where two meet. `bull.py`, `scorpion.py` and `hellbender.py` are the models to copy. Parts on a `chain` (the scorpion's tail) stay stiff if each is bound to a single joint, `chain7`, with a ball between them.
 - With very many small pieces use `crisp(g, w, seg=1)`: half the triangles. Keep a fighter under about 80,000.
+- **Armour comes off in pieces.** Whatever is made inside `with F.part('head'):` (or `shoulders`, `arms`, `legs`) is a piece that can be taken off; `F.part('bare:arms')` is what shows only when that piece is off, such as a bare fist or a wrap. All the rest, the body and its clothes, is always there, so it has to look finished by itself. In the game: `avatar.armour(['head', 'arms'])` puts on just those, `avatar.armour([])` is plain clothes, `avatar.armour()` is everything. `ARMOUR` in rogue/avatar.js lists the pieces, and it costs nothing to change mid-fight.
 - **Everything worn is held by something.** A strap ends at a ring or a buckle, a plate hangs from a rivet, a tasset tucks behind the belt. Plates that slide over one another at a joint are cut from balls about that joint, each a size smaller, and what turns at the wrist is round, so no pose drives one through the next.
-
-The two sky dragons are one body, `fighters/sky.py`: a long even tube in links, rudder fins, blade horns, tiny three-clawed arms. `dragon.py` and `wyrm.py` only set its length, thickness, horns and markings. Keep `chain.len` close to the length of the path in `sky()` (rogue/avatar.js), or the links stretch.
 
 ## The rig
 
@@ -37,7 +36,12 @@ The two sky dragons are one body, `fighters/sky.py`: a long even tube in links, 
 | `arms2` `sword` `big` | a second pair of arms (same keys as the first, plus `lag` and `off`; regions `arm2L`, joints `hand2L`; frames in `F.two`), a weapon joint in the right hand, and a camera that stands further back |
 | `hr` `face` | how big a clenched hand is, and balls `[x y z r]` in head space it keeps out of |
 | `armless` `lift` | a fighter with no arms (`serpent.py`): the tail joints that carry what a run would bolt to them, `[upper, fore, radius, radius]` right then left. `sh` is then a spot on the hood for the smaller shoulder parts; it wears no pauldrons. `lift`: how much higher it floats, so its coil clears the top |
-| `reach` | short arms: how much of every pose's hand movement they make, drawn in toward the shoulder. Moves then have to carry the body in (see `longwei` in rogue/anim.js) |
+| `stoop` `panel` | the furthest it may lean over in any pose (one whose head already hangs low), and how far back the camera stands in its launch panel |
+| `tall` | long legs: how much higher than usual every shared pose stands, so the feet stay above the floor |
+| `feet` `aside` `wide` | everybody has these. The height of its soles above the root at rest (the lowest point of the model): a fighter with this stands on the floor and its top floats at its hand, `aside` out from the middle (5.6). `wide`: how much further back the title camera stands |
+| `start` `whirl` | the armour it wears unless told otherwise (left out: all of it; `[]`: plain clothes), and how tall the whirl under it stands, so that it does not hide a fighter's legs |
 | `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
 
 `F.up F.fo F.hand` map points from a limb's own space (upper arm and forearm run along +z, elbow points +x; the hand runs along +x, palm down) into the body's. `F.sh F.el F.ha F.hd` are the joints.
+
+The `.glb` files in `rogue/models` are gzipped. To open one in another program, unpack it first: `gzip -dc rogue/models/bull.glb > /tmp/bull.glb`.

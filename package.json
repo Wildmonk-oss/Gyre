@@ -2,8 +2,20 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "start": "python3 -m http.server 8000",
     "check": "node tools/validate.mjs",
-    "start": "python3 -m http.server 8000"
+    "lint": "eslint .",
+    "format": "prettier --write \"rogue/**/*.js\" \"tests/**/*.mjs\"",
+    "test": "node tests/run.mjs quick",
+    "test:all": "node tests/run.mjs all"
+  },
+  "devDependencies": {
+    "eslint": "^10.0.0",
+    "globals": "^16.0.0",
+    "peer": "^1.0.2",
+    "playwright": "1.63.0",
+    "prettier": "3.10.2",
+    "three": "0.180.0"
   },
   "license": "PolyForm-Noncommercial-1.0.0"
 }

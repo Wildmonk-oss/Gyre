@@ -2,11 +2,29 @@
 // Each one is a chest, a head, two-bone arms solved by reach, and a whirl of air where legs would be: they stand on their tops.
 import * as THREE from 'three';
 import { animOf } from './anim.js';
-const V3 = THREE.Vector3, a3 = new V3(), TAU = Math.PI * 2, C = c => new THREE.Color(c);
+const V3 = THREE.Vector3,
+  a3 = new V3(),
+  TAU = Math.PI * 2,
+  C = (c) => new THREE.Color(c);
 // ---- materials ----
 // Every shape carries a note in `det` on what it is, so the shader can work detail into it: 1 a horn (how far along, spare), 2 a flat plate (half its depth, its
 // bevel), 3 something round (its girth, spare). The hide itself follows the fighter: 1 hair, 2 scales, 3 shell, 4 armour, 5 feathers, 6 wet skin, 7 fluff, 8 frog: smooth and wet, with soft blotches.
-export const SKIN = { bull: 1, raptor: 5, knight: 4, serpent: 2.25, scorpion: 3, moth: 7, dragon: 2.25, hellbender: 8, salamander: 6, mantis: 3, beetle: 3, wyrm: 2.25, king: 4, warlord: 4 };
+export const SKIN = {
+  bull: 1,
+  raptor: 1,
+  knight: 4,
+  serpent: 2.25,
+  scorpion: 3,
+  moth: 7,
+  dragon: 2,
+  hellbender: 8,
+  salamander: 6,
+  mantis: 3,
+  beetle: 3,
+  wyrm: 2,
+  king: 4,
+  warlord: 1,
+};
 const VS = `attribute vec3 det; varying vec3 vN,vP,vL,vD; void main(){ vL=position; vD=det; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const DETAIL = `
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -33,14 +51,16 @@ export const LIGHT = `
 const vec3 KEY=vec3(-.3466,-.5777,.7390);
 // the hall as a polished thing sees it: dark floor, a bright band at the horizon, a big lamp above and a strip light to the side
 vec3 hall(vec3 r,float ro){ float w=.04+ro*.55, h=r.z; vec3 c=mix(vec3(.10,.08,.17),vec3(.40,.42,.56),smoothstep(-w,.25+w,h)); c+=vec3(.62,.60,.70)*smoothstep(.05-w,.12+w*.4,h)*(1.-smoothstep(.30-w*.3,.42+w,h)); float a=dot(normalize(r.xy+vec2(1e-4)),vec2(.88,-.47)); c+=vec3(.85,.88,1.)*smoothstep(.90-w*.5,.95+w*.12,a)*smoothstep(-.35,.1,h)*(1.-ro*.75); c+=vec3(1.5,1.42,1.3)*smoothstep(.955-w*.65,.985+w*.02,dot(r,KEY))*(1.-ro*.7); return c; }
+// drawn, not lit: three flat tones with a hard edge between them, violet in the shade, a few strokes of the pen where one turns into the next, and a cold light from behind
 vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuzz){
- float d=dot(n,KEY), nv=clamp(dot(n,v),0.,1.), nv0=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, b=mix(smoothstep(-.10,.20,d),smoothstep(-.45,.65,d),max(fuzz,ro*.35));
- vec3 sh=base*mix(vec3(.24,.20,.36),vec3(.34,.32,.44),up)+base*rim*.45*max(-n.z,0.), c=mix(sh,base*(.80+.30*max(d,0.)),b);
- vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=2./max(ro*ro*ro*ro,.0006), hot=min(pow(nh,g)*(g+8.)*.012,2.6)*b, F=.04+.55*pow(1.-nv,5.)*(1.-ro);
- vec3 E=hall(r,ro); c=mix(c+E*F*(1.-fuzz)+vec3(hot)*(1.-fuzz)*.55, base*E*(.75+.55*b)*1.25+(base*.6+.4)*hot*.9, met);
- if(coat>0.){ vec3 rc=reflect(-v,n0); c=c*(1.-.10*coat)+hall(rc,.06)*(.035+.60*pow(1.-nv0,4.))*coat; }
- c+=base*fuzz*pow(1.-nv0,2.5)*(.35+.5*up);
- float f=pow(1.-nv0,2.8); c+=rim*smoothstep(.34,.72,f*(.5+.6*up))*.62; return c; }
+ float d=dot(n,KEY), w=max(fwidth(d)*.8,.006), nv=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, l=dot(base,vec3(.3,.6,.1));
+ vec3 sh=mix(base*vec3(.46,.33,.60),vec3(.060,.028,.13),.22), dp=mix(sh*vec3(.52,.44,.66),vec3(.035,.015,.085),.3), hi=min(base*1.22+.035,vec3(1.)), c=mix(sh,base,smoothstep(-w,w,d-.10));
+ c=mix(dp,c,smoothstep(-w,w,d+.52)); c=mix(c,hi,smoothstep(-w,w,d-.80)*(1.-fuzz*.6));
+ float e=(d+.10)/.20, q=abs(fract(dot(vP,vec3(1.9,1.3,2.6))*1.7)-.5)*2., a=max(fwidth(q),.02); if(e>0.&&e<1.) c=mix(c,sh,smoothstep(a,-a,q-(1.-e)*.55)*.9*step(.02,l));
+ vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=dot(n,hv), s=max(fwidth(nh),.002);
+ if(met>.3){ float b=smoothstep(-.03,.03,r.z-.18)-smoothstep(-.03,.03,r.z-.42), g=smoothstep(-.02,.02,r.z-.86); c=mix(c,min(base*1.5+.10,vec3(1.1)),b*.85*met); c=mix(c,vec3(1.)*(.35+.65*l)+base*.5,g*met); c=mix(c,dp,(1.-smoothstep(-.05,.02,r.z+.45))*.6*met); }
+ if(coat>.3||met>.3) c=mix(c,vec3(1.),smoothstep(-s,s,nh-.972)*.85);
+ float f=(1.-nv)*(.35+.65*smoothstep(-.2,.5,dot(n0,vec3(.80,.35,.45)))), o=max(fwidth(f),.01); c=mix(c,mix(rim*1.7,vec3(.20,.75,.80),.55),smoothstep(-o,o,f-.66)*.8); return c; }
 vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
 const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
 ${DETAIL} ${LIGHT}
@@ -50,7 +70,7 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=
   else if(K==2.){ float z=(abs(vL.z)-vD.y)/max(vD.z,.001), e=smoothstep(.05,.35,z)*(1.-smoothstep(.80,.99,z)); t.y=1.+.30*e; if(skin>4.5&&skin<5.5&&metal<.5){ float q=(vL.x*.8+abs(vL.y)*1.1)*9., f=1.-smoothstep(.2,.6,fwidth(q)); t.y-=(.16*smoothstep(.3,.5,abs(fract(q)-.5)))*f; t.x=abs(fract(q)-.5)*.02*f; } else { float s=n2(vL.xy*vec2(1.3,9.)); t.y+=(s-.5)*.12; if(skin>5.5&&skin<6.5) t.y-=.16*smoothstep(.55,.62,n2(vL.xy*2.6)); } }
   else if(K==3.){ float a=atan(vL.y,vL.x), g=max(vD.y,.2), N=max(5.,floor(6.2832*g*2.6)); vec2 q=vec2(a*g,vL.z); t=hide(metal>.5?0.:skin,q,N/(6.2832*g)); if(metal>.5){ float s=n2(vec2(q.x*2.5,q.y*26.)); t=vec3(0.,.92+.16*s,.8); } }
  }
- vec3 n=t.x!=0.?bump(n0,t.x):n0, c=lit(B*t.y,n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+ vec3 n=n0, c=lit(B*mix(1.,t.y,.55),n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 // A sculpted fighter (tools/blender): one skin over all the joints, painted by the same five colours, with the light that reaches each fold worked out beforehand.
 const VM = `#include <common>
 #include <skinning_pars_vertex>
@@ -76,12 +96,54 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=cla
   else if(K==3.){ t=vec3(0.,1.,.9); ro=.32; coat=.7; }
   else if(K==5.){ t=hd; ro=.55; fuzz=.2; }
   else { float s=n2(q*2.2), w=n2(q*9.), h=n2(q*24.); t=vec3((h*.004+w*.009)*near,.80+.20*s-.10*(1.-w)*near-.08*(1.-h)*near,.45); ro=.46+.16*s; coat=K==6.?.6:0.; } }
- vec3 n=t.x!=0.?bump(n0,t.x):n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
- vec3 c=mat(B*t.y*(1.+.30*max(ed,0.)),n0,n,v,ro,met,coat,fuzz);
- c*=mix(vec3(.26,.19,.32),vec3(1.),smoothstep(.0,.85,ao)); c*=1.-.55*smoothstep(.10,.65,-ed); c+=B*g;
+ vec3 n=n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
+ vec3 c=mat(B*mix(1.,t.y,.5),n0,n,v,ro,met,coat,fuzz);
+ { float a=max(fwidth(ao),.02); c*=mix(vec3(.50,.40,.68),vec3(1.),smoothstep(-a,a,ao-.34)); } c*=1.-.75*smoothstep(.30,.42,-ed); c+=B*g;
  c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
-export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
+// the models are stored gzipped, which makes them well under half the size to fetch
+const unzip = async (b) =>
+  new Uint8Array(b, 0, 2)[0] === 31 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b;
+export async function fetchSculpt(look, url, Loader) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status + ' ' + url);
+  const g = await new Loader().parseAsync(await unzip(await r.arrayBuffer()), ''),
+    o = {};
+  g.scene.traverse((m) => {
+    if (m.isMesh) {
+      o[m.name] = m.geometry;
+      if (m.userData.rig) o.rig = m.userData.rig;
+    }
+  });
+  SCULPT[look] = o;
+}
+// Armour comes off in pieces. The model file lists where each piece's triangles are (rig.parts), so a fighter in half its armour is the same points with a
+// shorter list of triangles: nothing is loaded or copied. 'bare:arms' is what shows only when that piece is off (bare hands under the gauntlets).
+export const ARMOUR = ['head', 'shoulders', 'arms', 'legs'];
+const dressed = (geo, rig, on) => {
+  const P = rig.parts;
+  if (!P) return geo;
+  const key = ARMOUR.filter((n) => on.has(n)).join(),
+    C = (geo.userData.cuts ||= {});
+  if (C[key]) return C[key];
+  const I = geo.index.array,
+    L = Object.entries(P)
+      .filter(([n]) => n === 'body' || (n.startsWith('bare:') ? !on.has(n.slice(5)) : on.has(n)))
+      .map(([, [a, n]]) => I.subarray(a, a + n)),
+    out = new I.constructor(L.reduce((n, l) => n + l.length, 0));
+  let at = 0;
+  for (const l of L) {
+    out.set(l, at);
+    at += l.length;
+  }
+  const g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(new THREE.BufferAttribute(out, 1));
+  g.boundingSphere = geo.boundingSphere;
+  g.boundingBox = geo.boundingBox;
+  g.userData.kept = true;
+  return (C[key] = g);
+};
 const OV = `#include <common>
 #include <skinning_pars_vertex>
 uniform float w; void main(){ vec3 P=position,N=normal;
@@ -90,318 +152,3943 @@ uniform float w; void main(){ vec3 P=position,N=normal;
 #endif
  vec4 p=modelViewMatrix*vec4(P,1.); vec3 n=normalize(normalMatrix*N); p.xyz+=n*w*clamp(-p.z/34.,.5,1.6); gl_Position=projectionMatrix*p; }`;
 export class Kit {
-  constructor(colors, metal, skin = 0) { this.skin = { value: skin }; this.eye = { value: new V3(0, -40, 8) }; this.flash = { value: 0 }; this.ghost = { value: 0 }; this.rim = { value: C(colors[2]).multiplyScalar(.55) }; const m = (c, o = {}) => new THREE.ShaderMaterial({ uniforms: { base: { value: C(c) }, rim: this.rim, metal: { value: o.metal || 0 }, glow: { value: o.glow || 0 }, flash: this.flash, eye: this.eye, ghost: this.ghost, skin: this.skin }, vertexShader: VS, fragmentShader: FS, side: o.two ? THREE.DoubleSide : THREE.FrontSide });
-    this.make = m; const dk = C(colors[1]), lum = dk.r * .3 + dk.g * .6 + dk.b * .1; if (lum < .02) dk.lerp(C('#5a6490'), .16); this.main = m(colors[0]); this.dark = m(dk); this.acc = m(colors[2]); this.steel = m(metal || '#b8bfca', { metal: 1 }); this.glow = m(colors[2], { glow: 2.6 }); this.main2 = m(colors[0], { two: 1 }); this.dark2 = m(dk, { two: 1 }); this.acc2 = m(colors[2], { two: 1 }); this.ink = new THREE.ShaderMaterial({ uniforms: { w: { value: .085 } }, vertexShader: OV, fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }', side: THREE.BackSide }); this.C = colors; }
-  get clay() { return this.clay_ ||= new THREE.ShaderMaterial({ uniforms: { cM: this.main.uniforms.base, cD: this.dark.uniforms.base, cA: this.acc.uniforms.base, cS: this.steel.uniforms.base, rim: this.rim, eye: this.eye, flash: this.flash, ghost: this.ghost, skin: this.skin }, vertexShader: VM, fragmentShader: FM }); }
+  constructor(colors, metal, skin = 0) {
+    this.skin = { value: skin };
+    this.eye = { value: new V3(0, -40, 8) };
+    this.flash = { value: 0 };
+    this.ghost = { value: 0 };
+    this.rim = { value: C(colors[2]).multiplyScalar(0.55) };
+    const m = (c, o = {}) =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          base: { value: C(c) },
+          rim: this.rim,
+          metal: { value: o.metal || 0 },
+          glow: { value: o.glow || 0 },
+          flash: this.flash,
+          eye: this.eye,
+          ghost: this.ghost,
+          skin: this.skin,
+        },
+        vertexShader: VS,
+        fragmentShader: FS,
+        side: o.two ? THREE.DoubleSide : THREE.FrontSide,
+      });
+    this.make = m;
+    const dk = C(colors[1]),
+      lum = dk.r * 0.3 + dk.g * 0.6 + dk.b * 0.1;
+    if (lum < 0.02) dk.lerp(C('#5a6490'), 0.16);
+    this.main = m(colors[0]);
+    this.dark = m(dk);
+    this.acc = m(colors[2]);
+    this.steel = m(metal || '#b8bfca', { metal: 1 });
+    this.glow = m(colors[2], { glow: 2.6 });
+    this.main2 = m(colors[0], { two: 1 });
+    this.dark2 = m(dk, { two: 1 });
+    this.acc2 = m(colors[2], { two: 1 });
+    this.ink = new THREE.ShaderMaterial({
+      uniforms: { w: { value: 0.1 } },
+      vertexShader: OV,
+      fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }',
+      side: THREE.BackSide,
+    });
+    this.C = colors;
+  }
+  get clay() {
+    return (this.clay_ ||= new THREE.ShaderMaterial({
+      uniforms: {
+        cM: this.main.uniforms.base,
+        cD: this.dark.uniforms.base,
+        cA: this.acc.uniforms.base,
+        cS: this.steel.uniforms.base,
+        rim: this.rim,
+        eye: this.eye,
+        flash: this.flash,
+        ghost: this.ghost,
+        skin: this.skin,
+      },
+      vertexShader: VM,
+      fragmentShader: FM,
+    }));
+  }
 }
 // ---- shapes ----
 // The same shape is asked for many times over (scales, teeth, tail joints), so each is made once.
-const MADE = new Map(), once = f => (...a) => { const k = f.name + JSON.stringify(a); let g = MADE.get(k); if (!g) { if (MADE.size > 900) MADE.clear(); MADE.set(k, g = f(...a)); } return g; };
-const note = (g, f) => { const n = g.attributes.position.count, d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(f(i), i * 3); g.setAttribute('det', new THREE.BufferAttribute(d, 3)); return g; };
+const MADE = new Map(),
+  once =
+    (f) =>
+    (...a) => {
+      const k = f.name + JSON.stringify(a);
+      let g = MADE.get(k);
+      if (!g) {
+        if (MADE.size > 900) MADE.clear();
+        MADE.set(k, (g = f(...a)));
+      }
+      return g;
+    };
+const note = (g, f) => {
+  const n = g.attributes.position.count,
+    d = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) d.set(f(i), i * 3);
+  g.setAttribute('det', new THREE.BufferAttribute(d, 3));
+  return g;
+};
 // round off a profile: a curve through its points, eased into tight corners so lips and rims survive
-const flow = pts => { const P = pts.map(p => new THREE.Vector2(Math.max(p[0], .0001), p[1])), o = [], n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)], l = b.distanceTo(c), m = l > .9 ? 5 : l > .4 ? 4 : l > .15 ? 3 : 1, t = (p, q, r) => { const w = Math.min(1, l / Math.max(.001, p.distanceTo(q)), l / Math.max(.001, q.distanceTo(r))); return new THREE.Vector2().subVectors(r, p).multiplyScalar(.42 * w); }, u = t(a, b, c), v = t(b, c, d); if (!i) u.set(l * .9, 0); if (i === n - 2 && c.x < .01) v.set(-l * .9, 0); for (let j = 0; j < m; j++) { const q = j / m, q2 = q * q, q3 = q2 * q; o.push(new THREE.Vector2(Math.max(.0001, (2 * q3 - 3 * q2 + 1) * b.x + (q3 - 2 * q2 + q) * u.x + (3 * q2 - 2 * q3) * c.x + (q3 - q2) * v.x), (2 * q3 - 3 * q2 + 1) * b.y + (q3 - 2 * q2 + q) * u.y + (3 * q2 - 2 * q3) * c.y + (q3 - q2) * v.y)); } } o.push(P[n - 1]); return o; };
-const sides = r => Math.round(Math.min(38, 13 + r * 13)); export const lathe = once(function lathe(pts, n = 20) { if (pts.at(-1)[1] < pts[0][1]) pts = [...pts].reverse(); const g = new THREE.LatheGeometry(flow(pts), sides(Math.max(...pts.map(p => p[0])))); g.rotateX(Math.PI / 2); const R = Math.max(...pts.map(p => p[0])); return note(g, () => [3, R, 0]); });           // [radius, height], along +z
-export const limb = (r0, r1, l, bulge = 0) => lathe([[0, -r0 * .7], [r0 * .75, -r0 * .5], [r0, 0], [Math.max(r0, r1) * .5 + (r0 + r1) * .27 + bulge, l * .36], [(r0 + r1 * 2) / 3, l * .7], [r1, l * .92], [r1 * .7, l + r1 * .4], [0, l + r1 * .55]], 14);
-export const ball = once(function ball(r, n = 18) { n = sides(r) - 4; const g = new THREE.SphereGeometry(r, n, Math.ceil(n * .7)); g.rotateX(Math.PI / 2); return note(g, () => [3, r, 0]); }); export const cone = once(function cone(r, l, n = 12) { const m = 4, k = 9, g = new THREE.ConeGeometry(r, l, k, m); g.rotateX(Math.PI / 2); g.translate(0, 0, l / 2); const p = g.attributes.position; return note(g, i => [1, Math.max(0, p.getZ(i) / l), 0]); });
-// a flat piece with its corners eased and its bevel shaded round
-export const plate = once(function plate(pts, d, bev = .1) {
-  const n = pts.length, s = new THREE.Shape(), ease = n > 24 ? 0 : .22; pts.forEach((p, i) => { const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), t = Math.min(.24, la * ease, lb * ease), q = (z, l) => [p[0] + (z[0] - p[0]) * t / (l || 1), p[1] + (z[1] - p[1]) * t / (l || 1)], u = q(a, la), v = q(b, lb); i ? s.lineTo(...u) : s.moveTo(...u); if (t > .01) s.quadraticCurveTo(...p, ...v); }); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: d, curveSegments: 3, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: bev < .07 ? 1 : 2 }); g.translate(0, 0, -d / 2);
-  const P = g.attributes.position, N = g.attributes.normal, m = new Map(), key = i => `${Math.round(P.getX(i) * 500)},${Math.round(P.getY(i) * 500)},${Math.round(P.getZ(i) * 500)}`, v = new V3(), w = new V3(); for (let i = 0; i < P.count; i++) { const k = key(i); (m.get(k) || m.set(k, []).get(k)).push([N.getX(i), N.getY(i), N.getZ(i)]); }
-  const out = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.set(N.getX(i), N.getY(i), N.getZ(i)); w.set(0, 0, 0); for (const q of m.get(key(i))) if (q[0] * v.x + q[1] * v.y + q[2] * v.z > .45) w.add(a3.fromArray(q)); w.normalize().toArray(out, i * 3); } N.array.set(out); return note(g, () => [2, d / 2, bev]);
+const flow = (pts) => {
+  const P = pts.map((p) => new THREE.Vector2(Math.max(p[0], 0.0001), p[1])),
+    o = [],
+    n = P.length;
+  for (let i = 0; i < n - 1; i++) {
+    const a = P[Math.max(0, i - 1)],
+      b = P[i],
+      c = P[i + 1],
+      d = P[Math.min(n - 1, i + 2)],
+      l = b.distanceTo(c),
+      m = l > 0.9 ? 5 : l > 0.4 ? 4 : l > 0.15 ? 3 : 1,
+      t = (p, q, r) => {
+        const w = Math.min(1, l / Math.max(0.001, p.distanceTo(q)), l / Math.max(0.001, q.distanceTo(r)));
+        return new THREE.Vector2().subVectors(r, p).multiplyScalar(0.42 * w);
+      },
+      u = t(a, b, c),
+      v = t(b, c, d);
+    if (!i) u.set(l * 0.9, 0);
+    if (i === n - 2 && c.x < 0.01) v.set(-l * 0.9, 0);
+    for (let j = 0; j < m; j++) {
+      const q = j / m,
+        q2 = q * q,
+        q3 = q2 * q;
+      o.push(
+        new THREE.Vector2(
+          Math.max(0.0001, (2 * q3 - 3 * q2 + 1) * b.x + (q3 - 2 * q2 + q) * u.x + (3 * q2 - 2 * q3) * c.x + (q3 - q2) * v.x),
+          (2 * q3 - 3 * q2 + 1) * b.y + (q3 - 2 * q2 + q) * u.y + (3 * q2 - 2 * q3) * c.y + (q3 - q2) * v.y,
+        ),
+      );
+    }
+  }
+  o.push(P[n - 1]);
+  return o;
+};
+const sides = (r) => Math.round(Math.min(38, 13 + r * 13));
+export const lathe = once(function lathe(pts, n = 20) {
+  if (pts.at(-1)[1] < pts[0][1]) pts = [...pts].reverse();
+  const g = new THREE.LatheGeometry(flow(pts), sides(Math.max(...pts.map((p) => p[0]))));
+  g.rotateX(Math.PI / 2);
+  const R = Math.max(...pts.map((p) => p[0]));
+  return note(g, () => [3, R, 0]);
+}); // [radius, height], along +z
+export const limb = (r0, r1, l, bulge = 0) =>
+  lathe(
+    [
+      [0, -r0 * 0.7],
+      [r0 * 0.75, -r0 * 0.5],
+      [r0, 0],
+      [Math.max(r0, r1) * 0.5 + (r0 + r1) * 0.27 + bulge, l * 0.36],
+      [(r0 + r1 * 2) / 3, l * 0.7],
+      [r1, l * 0.92],
+      [r1 * 0.7, l + r1 * 0.4],
+      [0, l + r1 * 0.55],
+    ],
+    14,
+  );
+export const ball = once(function ball(r, n = 18) {
+  n = sides(r) - 4;
+  const g = new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7));
+  g.rotateX(Math.PI / 2);
+  return note(g, () => [3, r, 0]);
 });
-export const horn = once(function horn(pts, r, n = 20) { const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), J = r > .3 ? 14 : r > .15 ? 10 : 7, g = new THREE.TubeGeometry(c, n, r, J, false), P = g.attributes.position, q = new V3(); for (let i = 0; i <= n; i++) { c.getPointAt(i / n, q); const k = Math.max(.02, 1 - (i / n) ** 1.6); for (let j = 0; j <= J; j++) { const o = i * (J + 1) + j; P.setXYZ(o, q.x + (P.getX(o) - q.x) * k, q.y + (P.getY(o) - q.y) * k, q.z + (P.getZ(o) - q.z) * k); } } g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i <= n; i++) { const a = i * (J + 1), b = a + J; q.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, q.x, q.y, q.z); N.setXYZ(b, q.x, q.y, q.z); } return note(g, i => [1, Math.floor(i / (J + 1)) / n, 0]); });
-const ember = once(function ember() { const g = lathe([[0, -.24], [.11, -.17], [.165, -.02], [.13, .16], [.06, .38], [0, .62]], 14).clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) + .07 * Math.sin((P.getZ(i) + .24) * 7)); g.computeVertexNormals(); return g; });      // a lick of flame
-const put = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s); return o; };
+export const cone = once(function cone(r, l, n = 12) {
+  const m = 4,
+    k = 9,
+    g = new THREE.ConeGeometry(r, l, k, m);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, l / 2);
+  const p = g.attributes.position;
+  return note(g, (i) => [1, Math.max(0, p.getZ(i) / l), 0]);
+});
+// a flat piece with its corners eased and its bevel shaded round
+export const plate = once(function plate(pts, d, bev = 0.1) {
+  const n = pts.length,
+    s = new THREE.Shape(),
+    ease = n > 24 ? 0 : 0.22;
+  pts.forEach((p, i) => {
+    const a = pts[(i + n - 1) % n],
+      b = pts[(i + 1) % n],
+      la = Math.hypot(a[0] - p[0], a[1] - p[1]),
+      lb = Math.hypot(b[0] - p[0], b[1] - p[1]),
+      t = Math.min(0.24, la * ease, lb * ease),
+      q = (z, l) => [p[0] + ((z[0] - p[0]) * t) / (l || 1), p[1] + ((z[1] - p[1]) * t) / (l || 1)],
+      u = q(a, la),
+      v = q(b, lb);
+    i ? s.lineTo(...u) : s.moveTo(...u);
+    if (t > 0.01) s.quadraticCurveTo(...p, ...v);
+  });
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: d,
+    curveSegments: 3,
+    bevelEnabled: true,
+    bevelSize: bev,
+    bevelThickness: bev,
+    bevelSegments: bev < 0.07 ? 1 : 2,
+  });
+  g.translate(0, 0, -d / 2);
+  const P = g.attributes.position,
+    N = g.attributes.normal,
+    m = new Map(),
+    key = (i) => `${Math.round(P.getX(i) * 500)},${Math.round(P.getY(i) * 500)},${Math.round(P.getZ(i) * 500)}`,
+    v = new V3(),
+    w = new V3();
+  for (let i = 0; i < P.count; i++) {
+    const k = key(i);
+    (m.get(k) || m.set(k, []).get(k)).push([N.getX(i), N.getY(i), N.getZ(i)]);
+  }
+  const out = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    v.set(N.getX(i), N.getY(i), N.getZ(i));
+    w.set(0, 0, 0);
+    for (const q of m.get(key(i))) if (q[0] * v.x + q[1] * v.y + q[2] * v.z > 0.45) w.add(a3.fromArray(q));
+    w.normalize().toArray(out, i * 3);
+  }
+  N.array.set(out);
+  return note(g, () => [2, d / 2, bev]);
+});
+export const horn = once(function horn(pts, r, n = 20) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))),
+    J = r > 0.3 ? 14 : r > 0.15 ? 10 : 7,
+    g = new THREE.TubeGeometry(c, n, r, J, false),
+    P = g.attributes.position,
+    q = new V3();
+  for (let i = 0; i <= n; i++) {
+    c.getPointAt(i / n, q);
+    const k = Math.max(0.02, 1 - (i / n) ** 1.6);
+    for (let j = 0; j <= J; j++) {
+      const o = i * (J + 1) + j;
+      P.setXYZ(o, q.x + (P.getX(o) - q.x) * k, q.y + (P.getY(o) - q.y) * k, q.z + (P.getZ(o) - q.z) * k);
+    }
+  }
+  g.computeVertexNormals();
+  const N = g.attributes.normal;
+  for (let i = 0; i <= n; i++) {
+    const a = i * (J + 1),
+      b = a + J;
+    q.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+    N.setXYZ(a, q.x, q.y, q.z);
+    N.setXYZ(b, q.x, q.y, q.z);
+  }
+  return note(g, (i) => [1, Math.floor(i / (J + 1)) / n, 0]);
+});
+const ember = once(function ember() {
+  const g = lathe(
+      [
+        [0, -0.24],
+        [0.11, -0.17],
+        [0.165, -0.02],
+        [0.13, 0.16],
+        [0.06, 0.38],
+        [0, 0.62],
+      ],
+      14,
+    ).clone(),
+    P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) + 0.07 * Math.sin((P.getZ(i) + 0.24) * 7));
+  g.computeVertexNormals();
+  return g;
+}); // a lick of flame
+const put = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => {
+  o.position.set(x, y, z);
+  o.rotation.set(rx, ry, rz);
+  Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s);
+  return o;
+};
 
 // ---- poses: lean, twist, chest x, chest z, right hand xyz, left hand xyz, head pitch ----
 const P = (lean, twist, cx, cz, r, l, head = 0) => [lean, twist, cx, cz, ...r, ...l, head];
 const POSE = {
-  idle: P(.1, .25, .1, 6.3, [2.6, -2.1, 5.4], [3.3, 1.8, 6.0], -.08), walkF: P(.34, .2, .7, 6.1, [2.9, -1.6, 6.2], [3.5, 1.3, 6.9], -.1), walkB: P(-.12, .3, -.4, 6.4, [2.1, -1.4, 6.9], [2.6, 1.2, 7.5]), guard: P(-.05, .1, -.3, 5.9, [2.3, -.7, 7.9], [2.5, .8, 7.0], .15),
-  hurt: P(-.62, -.2, -1.2, 6.1, [1.2, -2.8, 7.4], [.4, 2.9, 8.2], -.55), stun: P(.35, 0, .2, 5.2, [1.1, -1.9, 3.6], [1.2, 1.9, 3.5], .55), ko: P(-1.25, -.4, -2.2, 3.9, [-2.6, -3, 5.6], [-3.4, 2.6, 5], -.7), dashF: P(.75, .1, 1.6, 5.3, [.2, -2.3, 5.2], [.4, 2.2, 5.6], -.4), dashB: P(-.45, .2, -1.6, 5.7, [1.9, -1.5, 6.4], [2.4, 1.4, 6.9], .2), win: P(-.12, .2, 0, 6.8, [.9, -1.9, 11.6], [1.1, 1.7, 5.2], -.35),
-  l1w: P(.05, -.35, 0, 6.3, [.4, -1.9, 6.3], [3, 1.1, 7.3]), l1: P(.32, .95, 1.1, 6.2, [6.9, -.1, 7.1], [1.3, 1.6, 6.8]), l2w: P(.15, .7, .5, 6.2, [2.6, -1.4, 6.8], [.5, 1.9, 6.5]), l2: P(.36, -.75, 1.3, 6.2, [1.5, -1.8, 6.6], [7.1, .1, 7.5]), l3w: P(.55, -.7, .5, 5.2, [.6, -2, 3], [2.6, 1.2, 6.6]), l3: P(-.1, .95, 1.7, 7.2, [5.7, -.2, 11.4], [.6, 2, 5.4], -.3),
-  hw: P(-.36, -1.15, -.9, 6.7, [-2.9, -2.6, 9.9], [3.5, .8, 7.4]), h: P(.72, 1.05, 2.4, 5.5, [7.2, .3, 4.9], [-.6, 2.4, 6.6], -.35),
-  charge: P(1.12, 0, 2.2, 4.9, [-.8, -2.6, 5.4], [-.8, 2.6, 5.4], -.5), spread: P(-.15, 0, 0, 7, [.6, -4.4, 9.2], [.6, 4.4, 9.2], -.2), sweep: P(.35, .2, 1.1, 6.7, [5.2, -2.8, 7.8], [5.2, 2.8, 8.2]), grip: P(-.04, -.62, .3, 6.5, [.4, -2.7, 4.6], [6.4, .9, 9.0], .06), raise: P(-.4, 0, -.4, 7.2, [1.2, -1.1, 12], [1.2, 1.1, 12], -.35), slam: P(.85, 0, 1.8, 4.7, [4.4, -.8, 2.2], [4.4, .8, 2.2], .2), claw: P(.42, 0, 1.2, 6.2, [5.6, -1.6, 7.9], [5.6, 1.6, 6.4], -.2), crouch: P(.62, .3, .6, 5.1, [2.2, -2, 4.4], [2.4, 1.9, 4.6], -.35),
+  idle: P(0.1, 0.25, 0.1, 6.3, [2.6, -2.1, 5.4], [3.3, 1.8, 6.0], -0.08),
+  walkF: P(0.34, 0.2, 0.7, 6.1, [2.9, -1.6, 6.2], [3.5, 1.3, 6.9], -0.1),
+  walkB: P(-0.12, 0.3, -0.4, 6.4, [2.1, -1.4, 6.9], [2.6, 1.2, 7.5]),
+  guard: P(-0.05, 0.1, -0.3, 5.9, [2.3, -0.7, 7.9], [2.5, 0.8, 7.0], 0.15),
+  hurt: P(-0.62, -0.2, -1.2, 6.1, [1.2, -2.8, 7.4], [0.4, 2.9, 8.2], -0.55),
+  stun: P(0.35, 0, 0.2, 5.2, [1.1, -1.9, 3.6], [1.2, 1.9, 3.5], 0.55),
+  ko: P(-1.25, -0.4, -2.2, 3.9, [-2.6, -3, 5.6], [-3.4, 2.6, 5], -0.7),
+  dashF: P(0.75, 0.1, 1.6, 5.3, [0.2, -2.3, 5.2], [0.4, 2.2, 5.6], -0.4),
+  dashB: P(-0.45, 0.2, -1.6, 5.7, [1.9, -1.5, 6.4], [2.4, 1.4, 6.9], 0.2),
+  win: P(-0.12, 0.2, 0, 6.8, [0.9, -1.9, 11.6], [1.1, 1.7, 5.2], -0.35),
+  l1w: P(0.05, -0.35, 0, 6.3, [0.4, -1.9, 6.3], [3, 1.1, 7.3]),
+  l1: P(0.32, 0.95, 1.1, 6.2, [6.9, -0.1, 7.1], [1.3, 1.6, 6.8]),
+  l2w: P(0.15, 0.7, 0.5, 6.2, [2.6, -1.4, 6.8], [0.5, 1.9, 6.5]),
+  l2: P(0.36, -0.75, 1.3, 6.2, [1.5, -1.8, 6.6], [7.1, 0.1, 7.5]),
+  l3w: P(0.55, -0.7, 0.5, 5.2, [0.6, -2, 3], [2.6, 1.2, 6.6]),
+  l3: P(-0.1, 0.95, 1.7, 7.2, [5.7, -0.2, 11.4], [0.6, 2, 5.4], -0.3),
+  hw: P(-0.36, -1.15, -0.9, 6.7, [-2.9, -2.6, 9.9], [3.5, 0.8, 7.4]),
+  h: P(0.72, 1.05, 2.4, 5.5, [7.2, 0.3, 4.9], [-0.6, 2.4, 6.6], -0.35),
+  charge: P(1.12, 0, 2.2, 4.9, [-0.8, -2.6, 5.4], [-0.8, 2.6, 5.4], -0.5),
+  spread: P(-0.15, 0, 0, 7, [0.6, -4.4, 9.2], [0.6, 4.4, 9.2], -0.2),
+  sweep: P(0.35, 0.2, 1.1, 6.7, [5.2, -2.8, 7.8], [5.2, 2.8, 8.2]),
+  grip: P(-0.04, -0.62, 0.3, 6.5, [0.4, -2.7, 4.6], [6.4, 0.9, 9.0], 0.06),
+  raise: P(-0.4, 0, -0.4, 7.2, [1.2, -1.1, 12], [1.2, 1.1, 12], -0.35),
+  slam: P(0.85, 0, 1.8, 4.7, [4.4, -0.8, 2.2], [4.4, 0.8, 2.2], 0.2),
+  claw: P(0.42, 0, 1.2, 6.2, [5.6, -1.6, 7.9], [5.6, 1.6, 6.4], -0.2),
+  crouch: P(0.62, 0.3, 0.6, 5.1, [2.2, -2, 4.4], [2.4, 1.9, 4.6], -0.35),
 };
-const REST = { bull: P(.16, .30, .2, 6.35, [2.7, -3.0, 5.0], [3.9, 2.7, 5.2], .04), dragon: P(.20, .16, .3, 6.5, [3.6, -2.6, 5.2], [4.0, 2.4, 5.7], -.02), wyrm: P(.26, .16, .4, 6.6, [3.6, -2.7, 5.4], [4.2, 2.4, 5.9], -.04) };      // who stands their own way
-const KEY = { l1: [['l1w', 3], ['l1', 9], ['idle', 99]], l2: [['l2w', 3], ['l2', 9], ['idle', 99]], l3: [['l3w', 6], ['l3', 18], ['idle', 99]], h: [['hw', 16], ['h', 30], ['idle', 99]] };
-const SPK = { vorhelm: [['grip', 60], ['sweep', 74], ['idle', 99]], cinderhorn: [['crouch', 14], ['charge', 46], ['idle', 99]], galewing: [['spread', 14], ['sweep', 40], ['idle', 99]], palisade: [['raise', 22], ['slam', 44], ['idle', 99]], tidecoil: [['spread', 14], ['claw', 48], ['idle', 99]], stingshade: [['crouch', 22], ['idle', 99]], duskmoth: [['raise', 12], ['spread', 34], ['idle', 99]], hollowking: [['raise', 26], ['spread', 98], ['idle', 200]], zephyrax: [['spread', 22], ['claw', 38], ['spread', 60], ['idle', 99]], longwei: [['raise', 18], ['claw', 62], ['idle', 99]], riverjaw: [['raise', 22], ['slam', 48], ['idle', 99]], emberskink: [['crouch', 13], ['claw', 52], ['idle', 99]], orchid: [['crouch', 9], ['l1', 16], ['l2', 23], ['l3', 30], ['l1', 40], ['idle', 99]], kabuto: [['crouch', 15], ['charge', 34], ['l3', 56], ['idle', 99]] };
+const SWING = [0.5, 1.3, -0.55, 1.9]; // how far what is in the right hand tips forward: at rest, striking, on guard, in the special
+const REST = {
+  wyrm: P(0.06, 0.16, 0.1, 7.3, [2.9, -2.9, 6.4], [3.5, 2.4, 7.2], -0.04),
+  king: P(0.03, 0.06, 0.0, 7.75, [2.35, -0.45, 6.75], [2.55, 0.55, 6.95], -0.03),
+  warlord: P(0.34, 0.2, -0.3, 6.7, [2.6, -3.8, 5.1], [2.4, 3.1, 3.7], -0.1),
+  serpent: P(0.06, 0.1, 0.0, 8.0, [2.6, -2.1, 5.4], [3.3, 1.8, 6.0], -0.02),
+  dragon: P(0.02, 0.14, 0.0, 7.9, [2.6, -2.9, 6.3], [3.8, 2.7, 7.9], 0.02),
+  moth: P(0.02, 0.12, 0.0, 7.8, [2.4, -3.3, 7.6], [2.8, 3.0, 8.6], 0.02),
+  scorpion: P(0.1, 0.14, 0.0, 5.45, [3.2, -3.0, 3.5], [3.9, 2.5, 3.9], -0.05),
+  mantis: P(0.02, 0.18, 0.0, 7.3, [3.1, -3.1, 4.6], [2.4, 2.0, 8.2], 0.0),
+  beetle: P(0.2, 0.2, -0.2, 6.6, [2.0, -4.3, 3.0], [3.1, 4.3, 3.3], -0.1),
+  knight: P(0.05, 0.16, 0.0, 7.15, [1.5, -3.55, 4.9], [3.0, 3.0, 5.7], -0.04),
+  raptor: P(0.1, 0.2, 0.0, 6.4, [0.8, -3.7, 5.6], [1.5, 3.6, 5.9], -0.06),
+  bull: P(0.42, 0.22, -0.5, 6.9, [1.7, -4.0, 3.6], [2.9, 3.9, 3.75], -0.16),
+}; // who stands their own way
+const KEY = {
+  l1: [
+    ['l1w', 3],
+    ['l1', 9],
+    ['idle', 99],
+  ],
+  l2: [
+    ['l2w', 3],
+    ['l2', 9],
+    ['idle', 99],
+  ],
+  l3: [
+    ['l3w', 6],
+    ['l3', 18],
+    ['idle', 99],
+  ],
+  h: [
+    ['hw', 16],
+    ['h', 30],
+    ['idle', 99],
+  ],
+};
+const SPK = {
+  vorhelm: [
+    ['grip', 60],
+    ['sweep', 74],
+    ['idle', 99],
+  ],
+  cinderhorn: [
+    ['crouch', 14],
+    ['charge', 46],
+    ['idle', 99],
+  ],
+  galewing: [
+    ['spread', 14],
+    ['sweep', 40],
+    ['idle', 99],
+  ],
+  palisade: [
+    ['raise', 22],
+    ['slam', 44],
+    ['idle', 99],
+  ],
+  tidecoil: [
+    ['spread', 14],
+    ['claw', 48],
+    ['idle', 99],
+  ],
+  stingshade: [
+    ['crouch', 22],
+    ['idle', 99],
+  ],
+  duskmoth: [
+    ['raise', 12],
+    ['spread', 34],
+    ['idle', 99],
+  ],
+  hollowking: [
+    ['raise', 26],
+    ['spread', 98],
+    ['idle', 200],
+  ],
+  zephyrax: [
+    ['spread', 22],
+    ['claw', 38],
+    ['spread', 60],
+    ['idle', 99],
+  ],
+  longwei: [
+    ['raise', 18],
+    ['claw', 62],
+    ['idle', 99],
+  ],
+  riverjaw: [
+    ['raise', 22],
+    ['slam', 48],
+    ['idle', 99],
+  ],
+  emberskink: [
+    ['crouch', 13],
+    ['claw', 52],
+    ['idle', 99],
+  ],
+  orchid: [
+    ['crouch', 9],
+    ['l1', 16],
+    ['l2', 23],
+    ['l3', 30],
+    ['l1', 40],
+    ['idle', 99],
+  ],
+  kabuto: [
+    ['crouch', 15],
+    ['charge', 34],
+    ['l3', 56],
+    ['idle', 99],
+  ],
+};
 
-const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), a1 = new V3(), a2 = new V3(), dir = new V3(), el = new V3();
-const BASE = { l1: 16, l2: 17, l3: 29, h: 43 };   // length in frames of the moves the poses were drawn for
+const q = new THREE.Quaternion(),
+  m4 = new THREE.Matrix4(),
+  a1 = new V3(),
+  a2 = new V3(),
+  dir = new V3(),
+  el = new V3();
+const BASE = { l1: 16, l2: 17, l3: 29, h: 43 }; // length in frames of the moves the poses were drawn for
 // three.js forgets a shader when the last material using it goes, and the next fighter would have to build it again. Keep one of each kind.
-const KEPT = new Map(), shed = (m, r) => { const k = [m.vertexShader, m.fragmentShader, m.side, m.transparent, m.blending].join('|'); if (!KEPT.has(k) && r.properties.get(m).currentProgram) KEPT.set(k, m); if (KEPT.get(k) !== m) m.dispose(); };
-const e1 = new THREE.Euler(), a4 = new V3(), a5 = new V3(), q2 = new THREE.Quaternion(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (v, m) => m * Math.tanh(v / m);
+const KEPT = new Map(),
+  shed = (m, r) => {
+    const k = [m.vertexShader, m.fragmentShader, m.side, m.transparent, m.blending].join('|');
+    if (!KEPT.has(k) && r.properties.get(m).currentProgram) KEPT.set(k, m);
+    if (KEPT.get(k) !== m) m.dispose();
+  };
+const e1 = new THREE.Euler(),
+  a4 = new V3(),
+  a5 = new V3(),
+  q2 = new THREE.Quaternion(),
+  clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
+  soft = (v, m) => m * Math.tanh(v / m);
 // Every part of the pose rides a spring of its own, so nothing starts, moves and stops together: the hips and chest go first, the shoulders turn after them, the hands
 // are thrown out behind and swing a little past, and the head settles last. [how quick, against the pose's own pace; how damped: 1 stops dead, less swings past]
 //             lean        twist       chest x     chest z      right hand x y z                       left hand x y z                        head
-const SPRING = [[1.12, .74], [1.18, .72], [1.05, .86], [1.0, .74], [.90, .80], [.80, .74], [.84, .72], [.84, .80], [.76, .74], [.79, .72], [.70, .62]];
+const SPRING = [
+  [1.12, 0.74],
+  [1.18, 0.72],
+  [1.05, 0.86],
+  [1.0, 0.74],
+  [0.9, 0.8],
+  [0.8, 0.74],
+  [0.84, 0.72],
+  [0.84, 0.8],
+  [0.76, 0.74],
+  [0.79, 0.72],
+  [0.7, 0.62],
+];
 // A spring remembers, so one bad number would stay in it for good and take the whole fighter with it: it starts again from rest instead.
-function spring(o, i, to, w, z, dt) { if (!Number.isFinite(to)) to = 0; if (!Number.isFinite(o.p[i] + o.v[i])) { o.p[i] = to; o.v[i] = 0; } const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let x = o.p[i], v = o.v[i]; for (let j = 0; j < n; j++) { v = (v + h * w * w * (to - x)) / (1 + 2 * z * w * h + h * h * w * w); x += h * v; } o.p[i] = x; o.v[i] = v; }
+function spring(o, i, to, w, z, dt) {
+  if (!Number.isFinite(to)) to = 0;
+  if (!Number.isFinite(o.p[i] + o.v[i])) {
+    o.p[i] = to;
+    o.v[i] = 0;
+  }
+  const n = Math.max(1, Math.ceil(dt * 240)),
+    h = dt / n;
+  let x = o.p[i],
+    v = o.v[i];
+  for (let j = 0; j < n; j++) {
+    v = (v + h * w * w * (to - x)) / (1 + 2 * z * w * h + h * h * w * w);
+    x += h * v;
+  }
+  o.p[i] = x;
+  o.v[i] = v;
+}
 // where a tail or a snake's body goes, from the waist out: control points in body space. t the clock, p the pose, h how hard it is lashing (0 to 1)
-// h: the tail thrown. It runs out straight behind, the tip late on the way in and past on the way out, and the turn of the body brings it round
-const sky = (t, p, h, A, s) => {
-  const w = (i, k) => Math.sin(t * 1.5 - i * .75) * k, o = [], late = 2.4 * h * Math.cos((A?.an?.u ?? .5) * Math.PI);
-  for (let i = 0; i < 9; i++) { const u = i / 8, a = 2.6 + u * 6.4, r = (1.5 + 1.5 * Math.min(1, u * 2.2)) * s; o.push([Math.cos(a) * r + p[2] * .3 * (1 - u) - .85 * Math.min(1, u * 2.5), Math.sin(a) * r, 5.3 - .75 * Math.min(1, u * 1.8) + .5 * u * u + w(i, .10)]); }
-  o.push([(-5.0 - h * 1.2) * s, 1.3 + w(9, .25) + late * .2, 5.7], [(-7.0 - h * 2.2) * s, .1 + w(10, .4) + late * .5, 7.2 - h * 1.0], [(-6.3 - h * 4.6) * s + w(11, .3), -1.3 + w(11, .6) + late * .8, 9.7 - h * 3.0], [(-4.9 - h * 7.6) * s + w(12, .4), -.4 + w(12, .8) + late, 11.6 - h * 4.6], [(-6.1 - h * 8.2) * s + w(13, .6), 1.0 + w(13, 1) + late * 1.2, 13.4 - h * 6.0]); return o;
-};
 const SPINE = {
   // down off the waist into a coil and a half that floats clear of the top, so the blade under it is always seen; tail tip up at the back.
   // Lashing, the tail runs out straight behind; the body's own turn brings it round, the tip late on the way in and past on the way out
-  coil: (t, p, h, f, A) => { const o = [[p[2] * .4 - .5, .1, 4.7]]; for (let i = 0; i < 10; i++) { const u = i / 9, a = Math.PI + u * 7.1 - Math.sin(t * 1.1) * .1, r = (1.15 + 1.25 * Math.min(1, u * 2.8)) * (1 + h * u * .25); o.push([Math.cos(a) * r, Math.sin(a) * r, 4.4 - Math.min(1, u * 2.2) * .4 + Math.max(0, u - .7) * 3.2 + Math.sin(t * 2.2 - i * .7) * .09 + h * u * .5]); } const late = 2.6 * h * Math.cos((A?.an?.u ?? .5) * Math.PI); o.push([-3.3 - h * 3.0, -1.9 + h * 1.0 + late * .35 + Math.sin(t * 1.9) * .3, 5.9 + h * .1], [-4.3 - h * 6.2, -1.2 + h * 1.2 + late + Math.sin(t * 1.9 - .8) * .5, 7.9 + Math.sin(t * 2.6) * .2 - h * 1.6]); return o; },
+  coil: (t, p, h, f, A) => {
+    const o = [[p[2] * 0.4 - 0.5, 0.1, 4.7]];
+    for (let i = 0; i < 10; i++) {
+      const u = i / 9,
+        a = Math.PI + u * 7.1 - Math.sin(t * 1.1) * 0.1,
+        r = (1.15 + 1.25 * Math.min(1, u * 2.8)) * (1 + h * u * 0.25);
+      o.push([
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        4.4 - Math.min(1, u * 2.2) * 0.4 + Math.max(0, u - 0.7) * 3.2 + Math.sin(t * 2.2 - i * 0.7) * 0.09 + h * u * 0.5,
+      ]);
+    }
+    const late = 2.6 * h * Math.cos((A?.an?.u ?? 0.5) * Math.PI);
+    o.push(
+      [-3.3 - h * 3.0, -1.9 + h * 1.0 + late * 0.35 + Math.sin(t * 1.9) * 0.3, 5.9 + h * 0.1],
+      [-4.3 - h * 6.2, -1.2 + h * 1.2 + late + Math.sin(t * 1.9 - 0.8) * 0.5, 7.9 + Math.sin(t * 2.6) * 0.2 - h * 1.6],
+    );
+    return o;
+  },
+  // three coils on the floor, each wider than the one above, and the tip of the tail free behind. Lashing, the loose end comes round
+  pile: (t, p, h, f, A) => {
+    const o = [[p[2] * 0.4 - 0.7, 0.1, 4.9]];
+    for (let i = 0; i < 17; i++) {
+      const u = i / 16,
+        a = Math.PI * 0.8 + u * 13.0 - Math.sin(t * 1.0) * 0.05,
+        r = 1.5 + 2.1 * u ** 0.9;
+      o.push([Math.cos(a) * r - 0.4, Math.sin(a) * r, 4.1 - 2.9 * u ** 0.92 + Math.sin(t * 1.9 - i * 0.6) * 0.05]);
+    }
+    const w = Math.sin(t * 1.7) * 0.3,
+      late = 2.6 * h * Math.cos((A?.an?.u ?? 0.5) * Math.PI);
+    o.push([-4.9 - h * 1.6, -1.6 + w + late * 0.5, 1.5 + h * 1.4], [-6.0 - h * 2.0, -2.9 + w * 1.6 + late, 2.7 + h * 1.2]);
+    return o;
+  },
   // a heavy tail behind, swaying, that comes round when it is swung
-  tail: (t, p, h) => [0, 1, 2, 3, 4].map(i => { const u = (i + 1) / 5, w = Math.sin(t * 2.1 - i * .8) * u; return [-1.2 - 5.2 * u + h * u * u * 11, w * (.9 + 1.2 * u) + h * Math.sin(u * 3) * 4, 3.5 - Math.sin(u * 2.5) * 1.1 + u * u * 2.6]; }),
+  tail: (t, p, h) =>
+    [0, 1, 2, 3, 4].map((i) => {
+      const u = (i + 1) / 5,
+        w = Math.sin(t * 2.1 - i * 0.8) * u;
+      return [-1.2 - 5.2 * u + h * u * u * 11, w * (0.9 + 1.2 * u) + h * Math.sin(u * 3) * 4, 3.5 - Math.sin(u * 2.5) * 1.1 + u * u * 2.6];
+    }),
   // the same, but the end stands up like a flame
-  brand: (t, p, h) => [0, 1, 2, 3, 4].map(i => { const u = (i + 1) / 5, w = Math.sin(t * 2.6 - i * .9) * u; return [-1.0 - 4.4 * u + u * u * .5 + h * u * u * 11, w * (.8 + .8 * u) + h * Math.sin(u * 3) * 4, 3.6 - Math.sin(u * 2.6) * 1.0 + u * u * 5.6]; }),
+  brand: (t, p, h) =>
+    [0, 1, 2, 3, 4].map((i) => {
+      const u = (i + 1) / 5,
+        w = Math.sin(t * 2.6 - i * 0.9) * u;
+      return [
+        -1.0 - 4.4 * u + u * u * 0.5 + h * u * u * 11,
+        w * (0.8 + 0.8 * u) + h * Math.sin(u * 3) * 4,
+        3.6 - Math.sin(u * 2.6) * 1.0 + u * u * 5.6,
+      ];
+    }),
   // over the shoulder and aimed; the last point goes where the sting goes
-  sting: (t, p, h, f, A) => { const T = A.tt || [2.8, 11.6]; return [[p[2] - 2.6, .1, 3.9], [-4.9, .1 + Math.sin(t * 1.4) * .15, 6.0], [-5.2, Math.sin(t * 1.4) * .3, 9.0], [-3.4 + (T[0] - 2.8) * .18, Math.sin(t * 1.4) * .3, 11.9 + (T[1] - 11.6) * .25], [T[0] * .5 - 1.2, Math.sin(t * 1.4) * .15, 12.7 + (T[1] - 11.6) * .55], [T[0], 0, T[1]]]; },
-  // the sky dragons: down off the arms, one wide turn hung in the air round the top, then away behind and up in an S, higher than the head
-  lung: (t, p, h, f, A) => sky(t, p, h, A, 1), sky: (t, p, h, f, A) => sky(t, p, h, A, 1.12),
+  sting: (t, p, h, f, A) => {
+    const T = A.tt || [2.8, 11.6],
+      b = A.rig.chain.back || 0;
+    return [
+      ...(b ? [] : [[p[2] - 2.6, 0.1, 3.9]]),
+      [-4.9 - b, 0.1 + Math.sin(t * 1.4) * 0.15, 6.0 + b * 0.2],
+      [-5.2 - b * 0.9, Math.sin(t * 1.4) * 0.3, 9.0],
+      [-3.4 - b * 0.5 + (T[0] - 2.8) * 0.18, Math.sin(t * 1.4) * 0.3, 11.9 + (T[1] - 11.6) * 0.25],
+      [T[0] * 0.5 - 1.2, Math.sin(t * 1.4) * 0.15, 12.7 + (T[1] - 11.6) * 0.55],
+      [T[0], 0, T[1]],
+    ];
+  },
+  // Zephyrax: from the chest one and a half slow turns round the whirl, then out behind and up over its own shoulder
+  sky: (t, p, h) => {
+    const o = [[p[2] * 0.6 - 0.35, 0.35, p[3] - 2.6]],
+      w = (i, k) => Math.sin(t * 1.5 - i * 0.75) * k;
+    for (let i = 0; i < 7; i++) {
+      const a = 2.5 + i * 1.32,
+        R = 2.1 + i * 0.22;
+      o.push([Math.cos(a) * R + p[2] * 0.3 * (1 - i / 7), Math.sin(a) * R, 5.0 - i * 0.3 + w(i, 0.1)]);
+    }
+    o.push(
+      [-4.9 + h * 4, 1.0 + w(9, 0.25), 3.6],
+      [-6.0 + h * 6 + w(10, 0.25), 0.4 + w(10, 0.5), 5.6],
+      [-4.4 + h * 8 + w(11, 0.5), -0.3 + w(11, 0.7), 8.6],
+      [-5.2 + h * 10 + w(12, 0.9), w(12, 1), 11.2 + w(12, 0.3)],
+    );
+    return o;
+  },
+  // a dragon's length: down behind, one great turn, and up over its own shoulder
+  lung: (t, p, h) => {
+    const s = (i, k) => Math.sin(t * 1.4 - i * 0.8) * k;
+    return [
+      [-1.7, 0.8, 4.3],
+      [-0.9, 2.3 + s(1, 0.15), 4.05],
+      [1.4, 1.8, 3.9],
+      [1.9, -0.7, 3.9 + s(2, 0.1)],
+      [0.2, -2.4, 4.0],
+      [-2.5, -2.0, 4.4 + s(3, 0.2)],
+      [-4.4 + h * 2, -0.2 + s(4, 0.3), 5.0],
+      [-5.4 + h * 4, 1.1 + s(5, 0.4), 7.4],
+      [-4.7 + h * 7, 0.8 + s(6, 0.6), 9.9],
+      [-5.6 + h * 10, -0.4 + s(7, 0.8), 11.9 - h * 3],
+    ];
+  },
 };
-const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: .95, hz: 2.15, r0: .95, r1: .8, r2: 1.1, tor: { w: 2.4, d: 1.8, h: 3 } } };
+const RIG = { bull: { u: 2.35, f: 2.4, sy: 2.75, sz: 1.0, hx: 0.95, hz: 2.15, r0: 0.95, r1: 0.8, r2: 1.1, tor: { w: 2.4, d: 1.8, h: 3 } } };
 export class Avatar {
   constructor(look, colors, metal, size = 1) {
-    this.look = look; this.k = new Kit(colors, metal, SKIN[look]); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.size = size; this.rest = REST[look] || POSE.idle; this.pose = [...this.rest]; this.vel = this.pose.map(() => 0); this.sway = { p: [0, 0, 0], v: [0, 0, 0] }; this.t = Math.random() * 9; this.chest = new THREE.Group(); this.head = new THREE.Group(); this.body.add(this.chest); this.chest.add(this.head); this.arms = []; this.parts = []; this.fl = 0; this.build(); this.whirl(colors); this.root.traverse(o => { o.frustumCulled = false; o.layers.set(0); });
+    this.look = look;
+    this.k = new Kit(colors, metal, SKIN[look]);
+    this.root = new THREE.Group();
+    this.body = new THREE.Group();
+    this.root.add(this.body);
+    this.size = size;
+    this.rest = REST[look] || POSE.idle;
+    this.pose = [...this.rest];
+    this.vel = this.pose.map(() => 0);
+    this.sway = { p: [0, 0, 0], v: [0, 0, 0] };
+    this.t = Math.random() * 9;
+    this.chest = new THREE.Group();
+    this.head = new THREE.Group();
+    this.body.add(this.chest);
+    this.chest.add(this.head);
+    this.arms = [];
+    this.parts = [];
+    this.fl = 0;
+    this.build();
+    this.whirl(colors);
+    this.root.traverse((o) => {
+      o.frustumCulled = false;
+      o.layers.set(0);
+    });
   }
-  add(p, g, m, ...x) { const o = put(new THREE.Mesh(g, m), ...x), e = new THREE.Mesh(g, this.k.ink); o.add(e); p.add(o); return o; }
+  add(p, g, m, ...x) {
+    const o = put(new THREE.Mesh(g, m), ...x),
+      e = new THREE.Mesh(g, this.k.ink);
+    o.add(e);
+    p.add(o);
+    return o;
+  }
   arm(side, o = {}) {
-    const { u = 2.5, f = 2.5, r0 = .72, r1 = .55, r2 = .82, up = 'dark', fore = 'main' } = o, A = { side, u, f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(o.sx || 0, side * (o.sy || 2), o.sz ?? 1.3), lag: o.lag || 0, off: o.off || [0, 0, 0], r0, r1, r2 }; this.body.add(A.up, A.fo, A.hand); this.add(A.up, limb(r0, r1, u, .06), this.k[up]); this.add(A.fo, limb(r1, r2, f * .92, .12), this.k[fore]); this.add(A.fo, ball(r1 * 1.12), this.k.steel); this.add(A.up, ball(r0 * 1.16), this.k[up], 0, 0, .05, 0, 0, 0, [1, 1, 1.25]); this.add(A.fo, lathe([[r1 * .9, -.16], [r1 * 1.22, -.08], [r1 * 1.24, .14], [r1 * 1.02, .3]], 18), this.k.acc, 0, 0, .12); this.add(A.fo, lathe([[r2 * .8, -.2], [r2 * 1.08, -.12], [r2 * 1.1, .1], [r2 * .84, .2]], 18), this.k.steel, 0, 0, f * .86); this.arms.push(A); return A;
+    const { u = 2.5, f = 2.5, r0 = 0.72, r1 = 0.55, r2 = 0.82, up = 'dark', fore = 'main' } = o,
+      A = {
+        side,
+        u,
+        f,
+        up: new THREE.Group(),
+        fo: new THREE.Group(),
+        hand: new THREE.Group(),
+        sh: new V3(o.sx || 0, side * (o.sy || 2), o.sz ?? 1.3),
+        lag: o.lag || 0,
+        off: o.off || [0, 0, 0],
+        r0,
+        r1,
+        r2,
+      };
+    this.body.add(A.up, A.fo, A.hand);
+    this.add(A.up, limb(r0, r1, u, 0.06), this.k[up]);
+    this.add(A.fo, limb(r1, r2, f * 0.92, 0.12), this.k[fore]);
+    this.add(A.fo, ball(r1 * 1.12), this.k.steel);
+    this.add(A.up, ball(r0 * 1.16), this.k[up], 0, 0, 0.05, 0, 0, 0, [1, 1, 1.25]);
+    this.add(
+      A.fo,
+      lathe(
+        [
+          [r1 * 0.9, -0.16],
+          [r1 * 1.22, -0.08],
+          [r1 * 1.24, 0.14],
+          [r1 * 1.02, 0.3],
+        ],
+        18,
+      ),
+      this.k.acc,
+      0,
+      0,
+      0.12,
+    );
+    this.add(
+      A.fo,
+      lathe(
+        [
+          [r2 * 0.8, -0.2],
+          [r2 * 1.08, -0.12],
+          [r2 * 1.1, 0.1],
+          [r2 * 0.84, 0.2],
+        ],
+        18,
+      ),
+      this.k.steel,
+      0,
+      0,
+      f * 0.86,
+    );
+    this.arms.push(A);
+    return A;
   }
-  fist(A, s = 1, spikes = 0) { const k = this.k; this.add(A.hand, ball(.78 * s), k.dark, .25 * s, 0, 0, 0, 0, 0, [1.05, 1, .95]); for (let i = 0; i < 4; i++) this.add(A.hand, limb(.23 * s, .2 * s, .42 * s), k.steel, .62 * s, (i - 1.5) * .37 * s, .22 * s, 0, Math.PI / 2 + .5, 0); this.add(A.hand, limb(.24 * s, .2 * s, .5 * s), k.steel, .3 * s, -A.side * .72 * s, .1 * s, 0, 1.2, 0); this.add(A.hand, lathe([[.62 * s, -.35 * s], [.95 * s, -.28 * s], [1.0 * s, .1 * s], [.8 * s, .28 * s]], 16), k.acc, -.55 * s, 0, 0, 0, Math.PI / 2, 0); for (let i = 0; i < spikes; i++) this.add(A.hand, cone(.2 * s, .75 * s, 6), k.steel, .75 * s, (i - (spikes - 1) / 2) * .5 * s, .35 * s, 0, 1.1, 0); }
-  claws(A, s = 1, n = 3, l = 1.8) { const k = this.k; this.add(A.hand, ball(.58 * s), k.dark, .1, 0, 0); for (let i = 0; i < n; i++) { const y = (i - (n - 1) / 2) * .42 * s; this.add(A.hand, horn([[0, 0, 0], [l * .5 * s, y * .35, .32 * s], [l * s, y * .5, -.12 * s]], .19 * s), k.steel, .3 * s, y, .05); } this.add(A.hand, horn([[0, 0, 0], [.5 * s, -A.side * .35 * s, -.1], [1 * s, -A.side * .25 * s, -.35]], .17 * s), k.steel, .1, -A.side * .4 * s, -.15); }
-  torso(w, d, h, o = {}) {        // V-shaped chest, belly plates, collar
-    this.tor = { w, d, h }; const k = this.k, c = this.chest; this.add(c, lathe([[0, -h * .62], [w * .46, -h * .6], [w * .55, -h * .35], [w * .86, h * .05], [w, h * .32], [w * .82, h * .55], [w * .36, h * .68], [0, h * .7]], 24), k.dark, 0, 0, 0, 0, 0, 0, [d / w, 1, 1]);
-    for (const s of [-1, 1]) this.add(c, plate([[0, -.75], [.95, -.55], [1.35, .1], [1.15, .72], [.1, .85]].map(p => [p[0] * w * .6, p[1] * h * .52]), .28, .14), k[o.plate || 'main'], d * .80, s * .1, h * .22, Math.PI / 2, Math.PI / 2 + s * .26, 0, [s, 1, 1]);
-    this.add(c, lathe([[w * .62, -.3], [w * .44, .1], [w * .34, .45], [w * .3, .95]], 20), k.dark, d * .12, 0, h * .56, 0, .22, 0, [d / w * 1.1, 1, 1]);      // neck and the slope of the shoulders
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.add(c, ball(w * (.2 - i * .02), 12), k.dark, d * (.62 - i * .10), s * w * (.44 - i * .03), -h * (.10 + i * .15), 0, 0, s * .3, [.75, 1, .62]);      // ribs
-    for (let i = 0; i < 3; i++) this.add(c, lathe([[.1, -.16], [w * (.5 - i * .05), -.12], [w * (.54 - i * .05), .06], [w * (.44 - i * .05), .2]], 20), k[i % 2 ? 'main' : 'steel'], .1, 0, -h * .58 - i * .42, 0, .08, 0, [d / w * 1.05, 1, 1]);
-    this.gem = this.add(c, new THREE.OctahedronGeometry(.42), k.glow, d * 1.03, 0, h * .24, 0, 0, 0, [.6, 1, 1.25]);
+  fist(A, s = 1, spikes = 0) {
+    const k = this.k;
+    this.add(A.hand, ball(0.78 * s), k.dark, 0.25 * s, 0, 0, 0, 0, 0, [1.05, 1, 0.95]);
+    for (let i = 0; i < 4; i++)
+      this.add(A.hand, limb(0.23 * s, 0.2 * s, 0.42 * s), k.steel, 0.62 * s, (i - 1.5) * 0.37 * s, 0.22 * s, 0, Math.PI / 2 + 0.5, 0);
+    this.add(A.hand, limb(0.24 * s, 0.2 * s, 0.5 * s), k.steel, 0.3 * s, -A.side * 0.72 * s, 0.1 * s, 0, 1.2, 0);
+    this.add(
+      A.hand,
+      lathe(
+        [
+          [0.62 * s, -0.35 * s],
+          [0.95 * s, -0.28 * s],
+          [1.0 * s, 0.1 * s],
+          [0.8 * s, 0.28 * s],
+        ],
+        16,
+      ),
+      k.acc,
+      -0.55 * s,
+      0,
+      0,
+      0,
+      Math.PI / 2,
+      0,
+    );
+    for (let i = 0; i < spikes; i++)
+      this.add(A.hand, cone(0.2 * s, 0.75 * s, 6), k.steel, 0.75 * s, (i - (spikes - 1) / 2) * 0.5 * s, 0.35 * s, 0, 1.1, 0);
+  }
+  claws(A, s = 1, n = 3, l = 1.8) {
+    const k = this.k;
+    this.add(A.hand, ball(0.58 * s), k.dark, 0.1, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const y = (i - (n - 1) / 2) * 0.42 * s;
+      this.add(
+        A.hand,
+        horn(
+          [
+            [0, 0, 0],
+            [l * 0.5 * s, y * 0.35, 0.32 * s],
+            [l * s, y * 0.5, -0.12 * s],
+          ],
+          0.19 * s,
+        ),
+        k.steel,
+        0.3 * s,
+        y,
+        0.05,
+      );
+    }
+    this.add(
+      A.hand,
+      horn(
+        [
+          [0, 0, 0],
+          [0.5 * s, -A.side * 0.35 * s, -0.1],
+          [1 * s, -A.side * 0.25 * s, -0.35],
+        ],
+        0.17 * s,
+      ),
+      k.steel,
+      0.1,
+      -A.side * 0.4 * s,
+      -0.15,
+    );
+  }
+  torso(w, d, h, o = {}) {
+    // V-shaped chest, belly plates, collar
+    this.tor = { w, d, h };
+    const k = this.k,
+      c = this.chest;
+    this.add(
+      c,
+      lathe(
+        [
+          [0, -h * 0.62],
+          [w * 0.46, -h * 0.6],
+          [w * 0.55, -h * 0.35],
+          [w * 0.86, h * 0.05],
+          [w, h * 0.32],
+          [w * 0.82, h * 0.55],
+          [w * 0.36, h * 0.68],
+          [0, h * 0.7],
+        ],
+        24,
+      ),
+      k.dark,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      [d / w, 1, 1],
+    );
+    for (const s of [-1, 1])
+      this.add(
+        c,
+        plate(
+          [
+            [0, -0.75],
+            [0.95, -0.55],
+            [1.35, 0.1],
+            [1.15, 0.72],
+            [0.1, 0.85],
+          ].map((p) => [p[0] * w * 0.6, p[1] * h * 0.52]),
+          0.28,
+          0.14,
+        ),
+        k[o.plate || 'main'],
+        d * 0.8,
+        s * 0.1,
+        h * 0.22,
+        Math.PI / 2,
+        Math.PI / 2 + s * 0.26,
+        0,
+        [s, 1, 1],
+      );
+    this.add(
+      c,
+      lathe(
+        [
+          [w * 0.62, -0.3],
+          [w * 0.44, 0.1],
+          [w * 0.34, 0.45],
+          [w * 0.3, 0.95],
+        ],
+        20,
+      ),
+      k.dark,
+      d * 0.12,
+      0,
+      h * 0.56,
+      0,
+      0.22,
+      0,
+      [(d / w) * 1.1, 1, 1],
+    ); // neck and the slope of the shoulders
+    for (const s of [-1, 1])
+      for (let i = 0; i < 3; i++)
+        this.add(
+          c,
+          ball(w * (0.2 - i * 0.02), 12),
+          k.dark,
+          d * (0.62 - i * 0.1),
+          s * w * (0.44 - i * 0.03),
+          -h * (0.1 + i * 0.15),
+          0,
+          0,
+          s * 0.3,
+          [0.75, 1, 0.62],
+        ); // ribs
+    for (let i = 0; i < 3; i++)
+      this.add(
+        c,
+        lathe(
+          [
+            [0.1, -0.16],
+            [w * (0.5 - i * 0.05), -0.12],
+            [w * (0.54 - i * 0.05), 0.06],
+            [w * (0.44 - i * 0.05), 0.2],
+          ],
+          20,
+        ),
+        k[i % 2 ? 'main' : 'steel'],
+        0.1,
+        0,
+        -h * 0.58 - i * 0.42,
+        0,
+        0.08,
+        0,
+        [(d / w) * 1.05, 1, 1],
+      );
+    this.gem = this.add(c, new THREE.OctahedronGeometry(0.42), k.glow, d * 1.03, 0, h * 0.24, 0, 0, 0, [0.6, 1, 1.25]);
   }
   shoulder(side, y, z, kind, s = 1) {
-    const k = this.k, g = put(new THREE.Group(), 0, side * y, z); this.chest.add(g); if (kind === 'dome') { for (let i = 0; i < 3; i++) this.add(g, lathe([[0, 1.05], [.6, .95], [1.05, .5], [1.22, 0], [1.1, -.12]], 20), k[['main', 'acc', 'dark'][i]], 0, side * i * .3, -i * .42 + .1, -side * (.45 + i * .22), 0, 0, s * (1.05 - i * .1)); }
-    if (kind === 'spike') { this.add(g, ball(1.15 * s), k.main, 0, 0, .1, 0, 0, 0, [1.05, 1, .85]); for (const a of [-.5, .3, 1.1]) this.add(g, cone(.3 * s, 1.3 * s, 8), k.steel, 0, side * Math.sin(a) * .8 * s, Math.cos(a) * .8 * s, -side * a, 0, 0); } if (kind === 'fin') for (let i = 0; i < 3; i++) this.add(g, plate([[-.5, -.2], [.9, -.35], [1.0, .15], [-1.3 - i * .35, 1.25 - i * .3]], .16, .08), k[i % 2 ? 'acc' : 'main'], 0, side * (.1 + i * .34), .35 - i * .36, Math.PI / 2, 0, 0, s * 1.05); return g;
+    const k = this.k,
+      g = put(new THREE.Group(), 0, side * y, z);
+    this.chest.add(g);
+    if (kind === 'dome') {
+      for (let i = 0; i < 3; i++)
+        this.add(
+          g,
+          lathe(
+            [
+              [0, 1.05],
+              [0.6, 0.95],
+              [1.05, 0.5],
+              [1.22, 0],
+              [1.1, -0.12],
+            ],
+            20,
+          ),
+          k[['main', 'acc', 'dark'][i]],
+          0,
+          side * i * 0.3,
+          -i * 0.42 + 0.1,
+          -side * (0.45 + i * 0.22),
+          0,
+          0,
+          s * (1.05 - i * 0.1),
+        );
+    }
+    if (kind === 'spike') {
+      this.add(g, ball(1.15 * s), k.main, 0, 0, 0.1, 0, 0, 0, [1.05, 1, 0.85]);
+      for (const a of [-0.5, 0.3, 1.1])
+        this.add(g, cone(0.3 * s, 1.3 * s, 8), k.steel, 0, side * Math.sin(a) * 0.8 * s, Math.cos(a) * 0.8 * s, -side * a, 0, 0);
+    }
+    if (kind === 'fin')
+      for (let i = 0; i < 3; i++)
+        this.add(
+          g,
+          plate(
+            [
+              [-0.5, -0.2],
+              [0.9, -0.35],
+              [1.0, 0.15],
+              [-1.3 - i * 0.35, 1.25 - i * 0.3],
+            ],
+            0.16,
+            0.08,
+          ),
+          k[i % 2 ? 'acc' : 'main'],
+          0,
+          side * (0.1 + i * 0.34),
+          0.35 - i * 0.36,
+          Math.PI / 2,
+          0,
+          0,
+          s * 1.05,
+        );
+    return g;
   }
-  eyes(x, y, z, w = .5, h = .16, tilt = .3) { for (const s of [-1, 1]) this.add(this.head, plate([[-w / 2, -h], [w / 2, -h * .4], [w / 2, h * .6], [-w / 2, h]], .08, .03), this.k.glow, x, s * y, z, Math.PI / 2, 0, Math.PI / 2 - s * .45, [s, 1, 1]).rotation.set(Math.PI / 2 + 0, s * tilt * 0 + Math.PI / 2 - s * .5, 0); }
+  eyes(x, y, z, w = 0.5, h = 0.16, tilt = 0.3) {
+    for (const s of [-1, 1])
+      this.add(
+        this.head,
+        plate(
+          [
+            [-w / 2, -h],
+            [w / 2, -h * 0.4],
+            [w / 2, h * 0.6],
+            [-w / 2, h],
+          ],
+          0.08,
+          0.03,
+        ),
+        this.k.glow,
+        x,
+        s * y,
+        z,
+        Math.PI / 2,
+        0,
+        Math.PI / 2 - s * 0.45,
+        [s, 1, 1],
+      ).rotation.set(Math.PI / 2 + 0, s * tilt * 0 + Math.PI / 2 - s * 0.5, 0);
+  }
   // a sculpted fighter hangs on the same joints as a built one, so every move still fits
   clay(o) {
-    const { u, f, sy, sz, hx, hz, fist = 1, r0, r1, r2, tor } = o.rig, G = o.geo, m = this.k.clay; this.tor = tor; put(this.head, hx, 0, hz); this.add(this.chest, G.chest, m); this.add(this.head, G.head, m);
-    for (const s of [-1, 1]) { const A = { side: s, u, f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(0, s * sy, sz), lag: 0, off: [0, 0, 0], r0, r1, r2 }; this.body.add(A.up, A.fo, A.hand); for (const [p, g] of [[A.up, G.upper], [A.fo, G.fore], [A.hand, G.hand]]) this.add(p, g, m, 0, 0, 0, 0, 0, 0, p === A.hand ? [fist, fist * s, fist] : [1, s, 1]); this.arms.push(A); }
+    const { u, f, sy, sz, hx, hz, fist = 1, r0, r1, r2, tor } = o.rig,
+      G = o.geo,
+      m = this.k.clay;
+    this.tor = tor;
+    put(this.head, hx, 0, hz);
+    this.add(this.chest, G.chest, m);
+    this.add(this.head, G.head, m);
+    for (const s of [-1, 1]) {
+      const A = {
+        side: s,
+        u,
+        f,
+        up: new THREE.Group(),
+        fo: new THREE.Group(),
+        hand: new THREE.Group(),
+        sh: new V3(0, s * sy, sz),
+        lag: 0,
+        off: [0, 0, 0],
+        r0,
+        r1,
+        r2,
+      };
+      this.body.add(A.up, A.fo, A.hand);
+      for (const [p, g] of [
+        [A.up, G.upper],
+        [A.fo, G.fore],
+        [A.hand, G.hand],
+      ])
+        this.add(p, g, m, 0, 0, 0, 0, 0, 0, p === A.hand ? [fist, fist * s, fist] : [1, s, 1]);
+      this.arms.push(A);
+    }
   }
   // One continuous skin (tools/blender), bound to the very joints the poses already drive, with helpers that take half the turn at the neck and shoulders so
   // nothing pinches there. Then whatever else the rig lists: a spine of joints for a tail or a snake's body, wings, and things that dangle.
   flesh(geo, rig) {
-    this.rig = rig; this.tor = rig.tor; const [hx, hz] = rig.head; put(this.head, hx, 0, hz); const J = () => { const o = new THREE.Group(); this.body.add(o); return o; }, B = [], I = [], bone = (o, m) => { B.push(o); I.push(m.clone().invert()); }, T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), one = new THREE.Matrix4();
-    bone(this.chest, one); this.neck = J(); bone(this.neck, T(hx, 0, hz)); bone(this.head, T(hx, 0, hz));
-    for (const R of [rig, rig.arms2]) if (R && !R.armless) for (const s of [-1, 1]) {
-      const A = { side: s, u: R.u, f: R.f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group(), sh: new V3(R.sh[0], s * R.sh[1], R.sh[2]), lag: R.lag || 0, off: R.off ? [R.off[0], s * R.off[1], R.off[2]] : [0, 0, 0], r0: R.r0, r1: R.r1, r2: R.r2, half: J() }; this.body.add(A.up, A.fo, A.hand); this.arms.push(A);
-      this.solve(A, A.sh.clone(), new V3(R.rest[0], s * R.rest[1], R.rest[2])); for (const g of [A.up, A.fo, A.hand]) g.updateMatrix(); A.q0 = A.up.quaternion.clone().invert(); bone(A.half, T(A.sh.x, A.sh.y, A.sh.z)); for (const g of [A.up, A.fo, A.hand]) bone(g, g.matrix);
+    this.rig = rig;
+    this.tor = rig.tor;
+    const [hx, hz] = rig.head;
+    put(this.head, hx, 0, hz);
+    const J = () => {
+        const o = new THREE.Group();
+        this.body.add(o);
+        return o;
+      },
+      B = [],
+      I = [],
+      bone = (o, m) => {
+        B.push(o);
+        I.push(m.clone().invert());
+      },
+      T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z),
+      one = new THREE.Matrix4();
+    bone(this.chest, one);
+    this.neck = J();
+    bone(this.neck, T(hx, 0, hz));
+    bone(this.head, T(hx, 0, hz));
+    for (const R of [rig, rig.arms2])
+      if (R && !R.armless)
+        for (const s of [-1, 1]) {
+          const A = {
+            side: s,
+            u: R.u,
+            f: R.f,
+            up: new THREE.Group(),
+            fo: new THREE.Group(),
+            hand: new THREE.Group(),
+            sh: new V3(R.sh[0], s * R.sh[1], R.sh[2]),
+            lag: R.lag || 0,
+            off: R.off ? [R.off[0], s * R.off[1], R.off[2]] : [0, 0, 0],
+            r0: R.r0,
+            r1: R.r1,
+            r2: R.r2,
+            half: J(),
+          };
+          this.body.add(A.up, A.fo, A.hand);
+          this.arms.push(A);
+          this.solve(A, A.sh.clone(), new V3(R.rest[0], s * R.rest[1], R.rest[2]));
+          for (const g of [A.up, A.fo, A.hand]) g.updateMatrix();
+          A.q0 = A.up.quaternion.clone().invert();
+          bone(A.half, T(A.sh.x, A.sh.y, A.sh.z));
+          for (const g of [A.up, A.fo, A.hand]) bone(g, g.matrix);
+        }
+    if (rig.chain) {
+      this.chain = rig.chain.m.map((m) => {
+        const o = J();
+        bone(o, new THREE.Matrix4().fromArray(m));
+        return o;
+      });
+      this.wp = { c: new THREE.CatmullRomCurve3([], false, 'centripetal'), n: new V3(), b: new V3(), t: new V3(), m: new THREE.Matrix4() };
     }
-    if (rig.chain) { this.chain = rig.chain.m.map(m => { const o = J(); bone(o, new THREE.Matrix4().fromArray(m)); return o; }); this.wp = { c: new THREE.CatmullRomCurve3([], false, 'centripetal'), n: new V3(), b: new V3(), t: new V3(), m: new THREE.Matrix4() }; }
     // no arms: what a run would bolt to them goes round the tail instead. armless: the joints of the tail that stand in for [upper arm, forearm], right then left, and how thick it is there
-    if (rig.armless) this.wear = [-1, 1].map((s, i) => { const [a, b, r0, r2] = rig.armless[i], g = n => { const o = new THREE.Group(); this.chain[n].add(o); return o; }; return { side: s, u: 1.5, f: 1.5, up: g(a), fo: g(b), hand: g(b), sh: new V3(rig.sh[0], s * rig.sh[1], rig.sh[2]), lag: 0, r0, r1: r2, r2 }; });
-    if (rig.wing) this.fan = [-1, 1].map(s => { const [h, e] = [rig.wing.hinge, rig.wing.tip].map(p => new V3(p[0], s * p[1], p[2])), a = new THREE.Group(), b = new THREE.Group(); a.position.copy(h); b.position.copy(e).sub(h); a.add(b); this.chest.add(a); bone(a, T(...h)); bone(b, T(...e)); return { s, a, b }; });
-    if (rig.sword) { const g = new THREE.Group(), i = 6, w = this.sword = new THREE.Group(), at = new V3(...rig.sword); g.position.copy(at).applyMatrix4(I[i]); B[i].add(g); g.add(w); bone(w, new THREE.Matrix4().copy(I[i]).invert().setPosition(at)); }      // in the right hand; it turns about its grip
+    if (rig.armless)
+      this.wear = [-1, 1].map((s, i) => {
+        const [a, b, r0, r2] = rig.armless[i],
+          g = (n) => {
+            const o = new THREE.Group();
+            this.chain[n].add(o);
+            return o;
+          };
+        return {
+          side: s,
+          u: 1.5,
+          f: 1.5,
+          up: g(a),
+          fo: g(b),
+          hand: g(b),
+          sh: new V3(rig.sh[0], s * rig.sh[1], rig.sh[2]),
+          lag: 0,
+          r0,
+          r1: r2,
+          r2,
+        };
+      });
+    if (rig.wing)
+      this.fan = [-1, 1].map((s) => {
+        const [h, e] = [rig.wing.hinge, rig.wing.tip].map((p) => new V3(p[0], s * p[1], p[2])),
+          a = new THREE.Group(),
+          b = new THREE.Group();
+        a.position.copy(h);
+        b.position.copy(e).sub(h);
+        a.add(b);
+        this.chest.add(a);
+        bone(a, T(...h));
+        bone(b, T(...e));
+        return { s, a, b };
+      });
+    if (rig.sword) {
+      const g = new THREE.Group(),
+        i = 6,
+        w = (this.sword = new THREE.Group()),
+        at = new V3(...rig.sword);
+      g.position.copy(at).applyMatrix4(I[i]);
+      B[i].add(g);
+      g.add(w);
+      bone(w, new THREE.Matrix4().copy(I[i]).invert().setPosition(at));
+    } // in the right hand; it turns about its grip
     // hung on the chest, the head, a hand or on one another: x, y and z say how far each may swing
-    this.hung = (rig.hang || []).map(h => { const o = new THREE.Group(), on = B[h.on], m = new THREE.Matrix4().makeTranslation(...h.at); new V3(...h.at).applyMatrix4(I[h.on]).toArray(h.p = []); o.position.fromArray(h.p); o.q0 = new THREE.Quaternion().setFromRotationMatrix(I[h.on]); o.quaternion.copy(o.q0); on.add(o); bone(o, m); return { ...h, o }; });
-    const m = this.sk = new THREE.SkinnedMesh(geo, this.k.clay), e = new THREE.SkinnedMesh(geo, this.k.ink); this.body.add(m, e); const S = new THREE.Skeleton(B, I); for (const q of [m, e]) q.bind(S, one); if (rig.motes) { this.motes = []; for (let i = 0; i < 9; i++) this.motes.push(rig.motes === 'fire' ? this.add(this.body, ember(), this.k.glow) : this.add(this.body, ball(.2, 10), this.k.glow)); this.rise = rig.motes === 'fire'; }
-    if (rig.pearl) this.pearl = this.add(this.body, ball(.62, 18), this.k.glow, 2.6, 0, 9.5);
+    this.hung = (rig.hang || []).map((h) => {
+      const o = new THREE.Group(),
+        on = B[h.on],
+        m = new THREE.Matrix4().makeTranslation(...h.at);
+      new V3(...h.at).applyMatrix4(I[h.on]).toArray((h.p = []));
+      o.position.fromArray(h.p);
+      o.q0 = new THREE.Quaternion().setFromRotationMatrix(I[h.on]);
+      o.quaternion.copy(o.q0);
+      on.add(o);
+      bone(o, m);
+      return { ...h, o };
+    });
+    this.geo = geo;
+    geo = dressed(geo, rig, (this.worn = new Set(rig.start || ARMOUR)));
+    const m = (this.sk = new THREE.SkinnedMesh(geo, this.k.clay)),
+      e = new THREE.SkinnedMesh(geo, this.k.ink);
+    this.ek = e;
+    this.body.add(m, e);
+    const S = new THREE.Skeleton(B, I);
+    for (const q of [m, e]) q.bind(S, one);
+    if (rig.motes) {
+      this.motes = [];
+      for (let i = 0; i < 9; i++)
+        this.motes.push(rig.motes === 'fire' ? this.add(this.body, ember(), this.k.glow) : this.add(this.body, ball(0.2, 10), this.k.glow));
+      this.rise = rig.motes === 'fire';
+    }
+    if (rig.pearl) this.pearl = this.add(this.body, ball(0.62, 18), this.k.glow, 2.6, 0, 9.5);
+  }
+  // which pieces of armour are on: any of ARMOUR. armour([]) is the fighter in plain clothes. Models without pieces take no notice
+  armour(list = ARMOUR) {
+    if (!this.sk || !this.rig?.parts) return this;
+    this.worn = new Set(list);
+    this.sk.geometry = this.ek.geometry = dressed(this.geo, this.rig, this.worn);
+    return this;
   }
   // the parts of a skinned fighter that move by themselves. Runs after the arms are solved
   drift(t, dt, f, p) {
-    const R = this.rig, c = this.chest, lh = this.lash || 0, act = f && f.st === 'sp', wild = this.an?.live || act; c.updateMatrix(); this.neck.position.copy(this.head.position).applyMatrix4(c.matrix); this.neck.quaternion.identity().slerp(this.head.quaternion, .5).premultiply(c.quaternion);
-    for (const A of this.arms) { A.half.position.copy(A.up.position); q.copy(A.up.quaternion).multiply(A.q0); A.half.quaternion.copy(c.quaternion).slerp(q, .5); }
-    if (this.fan) for (const { s, a, b } of this.fan) { const W = R.wing, w = Math.sin(t * (W.rate || 3.2) * (act ? 3 : 1)), w2 = Math.sin(t * (W.rate || 3.2) * (act ? 3 : 1) - .9), g = (W.amp || .18) * (act ? 1.8 : 1); a.rotation.set(s * w * g * .35, 0, s * (w * g + (act ? W.open || 0 : 0))); b.rotation.set(s * w2 * g * .3, 0, s * w2 * g * .8); }
-    for (const h of this.hung) { const w = Math.sin(t * (h.rate || 2.2) + (h.ph || 0)), drag = f ? Math.min(.7, Math.abs(f.v || 0) * 1.1) : 0; if (h.jaw) { const bite = this.an?.x?.bite; h.j = (h.j || 0) + ((bite ? this.an.jaw : wild ? 1 : f?.st === 'hurt' ? .7 : .08 + .06 * w) - (h.j || 0)) * (1 - Math.exp(-dt * (bite ? 32 : 16))); e1.set(0, h.jaw * h.j, 0); if (h.ax) { q.setFromAxisAngle(a1.set(...h.ax), h.jaw * h.j); h.o.quaternion.copy(h.o.q0).multiply(q); continue; } } else { h.s ||= { p: [0, 0], v: [0, 0] }; const g = h.drag || 0, V = this.vel; spring(h.s, 0, g * (drag + Math.max(0, p[0]) * .6 + (this.hop || 0) * .08 + soft(V[2] * .035 - V[0] * .05 + V[3] * .02, .5)), 9.5, .32, dt); spring(h.s, 1, soft(V[1] * .05 * g, .35), 8.5, .32, dt); e1.set((h.x || 0) * w + h.s.p[1], (h.y || 0) * w + h.s.p[0], (h.z || 0) * Math.sin(t * (h.rate || 2.2) * .8 + (h.ph || 0) + 1)); } q.setFromEuler(e1); h.o.quaternion.copy(h.o.q0).multiply(q); }
-    if (!this.chain) return; const W = this.wp, K = R.chain, base = v => v.set(...K.at).applyMatrix4(c.matrix), n = this.chain.length, P = W.c.points; W.l ||= K.len / (n - 1); const pts = SPINE[K.kind](t, p, lh, f, this); while (P.length < pts.length + 2) P.push(new V3()); P.length = pts.length + 2; base(P[0]); P[1].set(...K.dir).multiplyScalar(Math.min(.8, K.len * .1)).applyQuaternion(c.quaternion).add(P[0]); pts.forEach((v, i) => P[i + 2].set(...v));
-    W.c.updateArcLengths(); const len = W.c.getLength(), st = len / K.len; W.n.set(...K.up).applyQuaternion(c.quaternion); this.chain.forEach((g, i) => { const u = i / (n - 1); W.c.getPointAt(u, g.position); W.c.getTangentAt(u, W.t); if (K.kind !== 'sting') W.n.z += .3 * Math.min(1, u * 8); else { const k = Math.min(1, u * 2.5); W.n.multiplyScalar(1 - k); W.n.x -= W.t.z * k; W.n.z += W.t.x * k; }      /* the sting's tail unrolls as it goes, so its back is always up and the needle hangs true */ W.n.addScaledVector(W.t, -W.n.dot(W.t)).normalize(); W.b.crossVectors(W.t, W.n); W.m.makeBasis(W.n, W.b, W.t); g.quaternion.setFromRotationMatrix(W.m); g.scale.set(1, 1, st); });
+    const R = this.rig,
+      c = this.chest,
+      lh = this.lash || 0,
+      act = f && f.st === 'sp',
+      wild = this.an?.live || act;
+    c.updateMatrix();
+    this.neck.position.copy(this.head.position).applyMatrix4(c.matrix);
+    this.neck.quaternion.identity().slerp(this.head.quaternion, 0.5).premultiply(c.quaternion);
+    for (const A of this.arms) {
+      A.half.position.copy(A.up.position);
+      q.copy(A.up.quaternion).multiply(A.q0);
+      A.half.quaternion.copy(c.quaternion).slerp(q, 0.5);
+    }
+    if (this.fan)
+      for (const { s, a, b } of this.fan) {
+        const W = R.wing,
+          w = Math.sin(t * (W.rate || 3.2) * (act ? 3 : 1)),
+          w2 = Math.sin(t * (W.rate || 3.2) * (act ? 3 : 1) - 0.9),
+          g = (W.amp || 0.18) * (act ? 1.8 : 1);
+        a.rotation.set(s * w * g * 0.35, 0, s * (w * g + (act ? W.open || 0 : 0)));
+        b.rotation.set(s * w2 * g * 0.3, 0, s * w2 * g * 0.8);
+      }
+    for (const h of this.hung) {
+      const w = Math.sin(t * (h.rate || 2.2) + (h.ph || 0)),
+        drag = f ? Math.min(0.7, Math.abs(f.v || 0) * 1.1) : 0;
+      if (h.jaw) {
+        const bite = this.an?.x?.bite;
+        h.j =
+          (h.j || 0) +
+          ((bite ? this.an.jaw : wild ? 1 : f?.st === 'hurt' ? 0.7 : 0.08 + 0.06 * w) - (h.j || 0)) *
+            (1 - Math.exp(-dt * (bite ? 32 : 16)));
+        e1.set(0, h.jaw * h.j, 0);
+        if (h.ax) {
+          q.setFromAxisAngle(a1.set(...h.ax), h.jaw * h.j);
+          h.o.quaternion.copy(h.o.q0).multiply(q);
+          continue;
+        }
+      } else {
+        h.s ||= { p: [0, 0], v: [0, 0] };
+        const g = h.drag || 0,
+          V = this.vel;
+        spring(
+          h.s,
+          0,
+          g * (drag + Math.max(0, p[0]) * 0.6 + (this.hop || 0) * 0.08 + soft(V[2] * 0.035 - V[0] * 0.05 + V[3] * 0.02, 0.5)),
+          9.5,
+          0.32,
+          dt,
+        );
+        spring(h.s, 1, soft(V[1] * 0.05 * g, 0.35), 8.5, 0.32, dt);
+        e1.set((h.x || 0) * w + h.s.p[1], (h.y || 0) * w + h.s.p[0], (h.z || 0) * Math.sin(t * (h.rate || 2.2) * 0.8 + (h.ph || 0) + 1));
+      }
+      q.setFromEuler(e1);
+      h.o.quaternion.copy(h.o.q0).multiply(q);
+    }
+    if (!this.chain) return;
+    const W = this.wp,
+      K = R.chain,
+      base = (v) => v.set(...K.at).applyMatrix4(c.matrix),
+      n = this.chain.length,
+      P = W.c.points;
+    W.l ||= K.len / (n - 1);
+    const pts = SPINE[K.kind](t, p, lh, f, this);
+    while (P.length < pts.length + 2) P.push(new V3());
+    P.length = pts.length + 2;
+    base(P[0]);
+    P[1]
+      .set(...K.dir)
+      .multiplyScalar(Math.min(0.8, K.len * 0.1))
+      .applyQuaternion(c.quaternion)
+      .add(P[0]);
+    pts.forEach((v, i) => P[i + 2].set(...v));
+    W.c.updateArcLengths();
+    const len = W.c.getLength(),
+      st = len / K.len;
+    W.n.set(...K.up).applyQuaternion(c.quaternion);
+    this.chain.forEach((g, i) => {
+      const u = i / (n - 1);
+      W.c.getPointAt(u, g.position);
+      W.c.getTangentAt(u, W.t);
+      if (K.kind !== 'sting') W.n.z += 0.3 * Math.min(1, u * 8);
+      else {
+        const k = Math.min(1, u * 2.5);
+        W.n.multiplyScalar(1 - k);
+        W.n.x -= W.t.z * k;
+        W.n.z += W.t.x * k;
+      }
+      /* the sting's tail unrolls as it goes, so its back is always up and the needle hangs true */ W.n
+        .addScaledVector(W.t, -W.n.dot(W.t))
+        .normalize();
+      W.b.crossVectors(W.t, W.n);
+      W.m.makeBasis(W.n, W.b, W.t);
+      g.quaternion.setFromRotationMatrix(W.m);
+      g.scale.set(1, 1, st);
+    });
   }
   build() {
-    const k = this.k, H = this.head, L = this.look;
-    if (SCULPT[L]?.rig) { this.flesh(SCULPT[L].skin, SCULPT[L].rig); return; } if (SCULPT[L]) { this.clay({ geo: SCULPT[L], rig: RIG[L] }); return; }
+    const k = this.k,
+      H = this.head,
+      L = this.look;
+    if (SCULPT[L]?.rig) {
+      this.flesh(SCULPT[L].skin, SCULPT[L].rig);
+      return;
+    }
+    if (SCULPT[L]) {
+      this.clay({ geo: SCULPT[L], rig: RIG[L] });
+      return;
+    }
     if (L === 'bull') {
-      this.torso(2.35, 1.75, 3); put(H, .95, 0, 2.15); this.add(H, lathe([[0, -.9], [.6, -.85], [.82, -.3], [.95, .45], [.6, 1.0], [0, 1.1]], 16), k.main, 0, 0, .1, 0, .25, 0, [1.1, .92, 1]); this.add(H, lathe([[0, 0], [.62, .05], [.66, .5], [.5, .95], [0, 1]], 14), k.dark, .5, 0, -.35, 0, Math.PI / 2 + .35, 0, [.85, 1, 1]); this.add(H, new THREE.TorusGeometry(.3, .08, 8, 18), k.steel, 1.42, 0, -.95, .2, Math.PI / 2, 0);
-      for (const s of [-1, 1]) { this.add(H, horn([[0, 0, 0], [.1, s * 1.3, .1], [.5, s * 2.0, .9], [1.3, s * 1.9, 1.9]], .42), k.steel, -.05, s * .6, .72); this.add(H, lathe([[.4, 0], [.52, .1], [.5, .35], [.4, .45]], 14), k.acc, 0, s * .85, .74, -s * 1.5, 0, 0); this.shoulder(s, 2.75, 1.35, 'dome', 1.28); const A = this.arm(s, { sy: 2.75, sz: 1.0, r0: .92, r1: .75, r2: 1.18, u: 2.35, f: 2.4 }); this.fist(A, 1.5); } this.eyes(.86, .42, .32, .55, .15); this.add(H, plate([[-.5, 0], [.4, -.1], [.1, 1.2], [-1.3, 1.1]], .22, .1), k.acc, -.25, 0, .95, Math.PI / 2, 0, 0); this.mantle(2.2, 6, 'dark2', 1.6);
+      this.torso(2.35, 1.75, 3);
+      put(H, 0.95, 0, 2.15);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.9],
+            [0.6, -0.85],
+            [0.82, -0.3],
+            [0.95, 0.45],
+            [0.6, 1.0],
+            [0, 1.1],
+          ],
+          16,
+        ),
+        k.main,
+        0,
+        0,
+        0.1,
+        0,
+        0.25,
+        0,
+        [1.1, 0.92, 1],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, 0],
+            [0.62, 0.05],
+            [0.66, 0.5],
+            [0.5, 0.95],
+            [0, 1],
+          ],
+          14,
+        ),
+        k.dark,
+        0.5,
+        0,
+        -0.35,
+        0,
+        Math.PI / 2 + 0.35,
+        0,
+        [0.85, 1, 1],
+      );
+      this.add(H, new THREE.TorusGeometry(0.3, 0.08, 8, 18), k.steel, 1.42, 0, -0.95, 0.2, Math.PI / 2, 0);
+      for (const s of [-1, 1]) {
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.1, s * 1.3, 0.1],
+              [0.5, s * 2.0, 0.9],
+              [1.3, s * 1.9, 1.9],
+            ],
+            0.42,
+          ),
+          k.steel,
+          -0.05,
+          s * 0.6,
+          0.72,
+        );
+        this.add(
+          H,
+          lathe(
+            [
+              [0.4, 0],
+              [0.52, 0.1],
+              [0.5, 0.35],
+              [0.4, 0.45],
+            ],
+            14,
+          ),
+          k.acc,
+          0,
+          s * 0.85,
+          0.74,
+          -s * 1.5,
+          0,
+          0,
+        );
+        this.shoulder(s, 2.75, 1.35, 'dome', 1.28);
+        const A = this.arm(s, { sy: 2.75, sz: 1.0, r0: 0.92, r1: 0.75, r2: 1.18, u: 2.35, f: 2.4 });
+        this.fist(A, 1.5);
+      }
+      this.eyes(0.86, 0.42, 0.32, 0.55, 0.15);
+      this.add(
+        H,
+        plate(
+          [
+            [-0.5, 0],
+            [0.4, -0.1],
+            [0.1, 1.2],
+            [-1.3, 1.1],
+          ],
+          0.22,
+          0.1,
+        ),
+        k.acc,
+        -0.25,
+        0,
+        0.95,
+        Math.PI / 2,
+        0,
+        0,
+      );
+      this.mantle(2.2, 6, 'dark2', 1.6);
     }
     if (L === 'raptor') {
-      this.torso(1.6, 1.25, 2.7); put(H, .55, 0, 2.15); this.add(H, ball(.78), k.main, 0, 0, .25, 0, 0, 0, [1.15, .9, 1]); this.add(H, horn([[0, 0, 0], [.75, 0, .08], [1.35, 0, -.35], [1.45, 0, -.8]], .42), k.acc, .45, 0, .2); this.add(H, plate([[-.1, -.2], [.85, .15], [.4, .55], [-2.3, 1.7], [-1.0, .55], [-2.0, .75], [-.7, .1]], .2, .08), k.dark, -.05, 0, .55, Math.PI / 2, 0, 0); this.eyes(.62, .46, .42, .5, .13);
-      this.wings = []; for (const s of [-1, 1]) { this.shoulder(s, 1.75, 1.1, 'fin', .95); const A = this.arm(s, { sy: 1.8, sz: .95, r0: .52, r1: .42, r2: .6, u: 2.6, f: 2.6 }); this.claws(A, 1, 3, 1.7); for (let i = 0; i < 4; i++) this.add(A.fo, plate([[0, 0], [.42, .3], [.3, 1.9 - i * .25], [-.05, 2.4 - i * .3]], .1, .05), k[i % 2 ? 'acc' : 'main'], -.35, 0, .5 + i * .55, 0, -2.2, 0); const W = put(new THREE.Group(), -.9, s * .8, 1.1); this.chest.add(W); for (let i = 0; i < 6; i++) this.add(W, plate([[0, -.16], [2.2, -.42], [5.2 - i * .45, 0], [2.4, .34], [0, .2]], .1, .05), k[['main', 'dark', 'main', 'acc', 'main', 'dark'][i]], 0, s * i * .06, -i * .22, Math.PI / 2, Math.PI + (.95 - i * .32), 0); this.wings.push({ W, s }); }
+      this.torso(1.6, 1.25, 2.7);
+      put(H, 0.55, 0, 2.15);
+      this.add(H, ball(0.78), k.main, 0, 0, 0.25, 0, 0, 0, [1.15, 0.9, 1]);
+      this.add(
+        H,
+        horn(
+          [
+            [0, 0, 0],
+            [0.75, 0, 0.08],
+            [1.35, 0, -0.35],
+            [1.45, 0, -0.8],
+          ],
+          0.42,
+        ),
+        k.acc,
+        0.45,
+        0,
+        0.2,
+      );
+      this.add(
+        H,
+        plate(
+          [
+            [-0.1, -0.2],
+            [0.85, 0.15],
+            [0.4, 0.55],
+            [-2.3, 1.7],
+            [-1.0, 0.55],
+            [-2.0, 0.75],
+            [-0.7, 0.1],
+          ],
+          0.2,
+          0.08,
+        ),
+        k.dark,
+        -0.05,
+        0,
+        0.55,
+        Math.PI / 2,
+        0,
+        0,
+      );
+      this.eyes(0.62, 0.46, 0.42, 0.5, 0.13);
+      this.wings = [];
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 1.75, 1.1, 'fin', 0.95);
+        const A = this.arm(s, { sy: 1.8, sz: 0.95, r0: 0.52, r1: 0.42, r2: 0.6, u: 2.6, f: 2.6 });
+        this.claws(A, 1, 3, 1.7);
+        for (let i = 0; i < 4; i++)
+          this.add(
+            A.fo,
+            plate(
+              [
+                [0, 0],
+                [0.42, 0.3],
+                [0.3, 1.9 - i * 0.25],
+                [-0.05, 2.4 - i * 0.3],
+              ],
+              0.1,
+              0.05,
+            ),
+            k[i % 2 ? 'acc' : 'main'],
+            -0.35,
+            0,
+            0.5 + i * 0.55,
+            0,
+            -2.2,
+            0,
+          );
+        const W = put(new THREE.Group(), -0.9, s * 0.8, 1.1);
+        this.chest.add(W);
+        for (let i = 0; i < 6; i++)
+          this.add(
+            W,
+            plate(
+              [
+                [0, -0.16],
+                [2.2, -0.42],
+                [5.2 - i * 0.45, 0],
+                [2.4, 0.34],
+                [0, 0.2],
+              ],
+              0.1,
+              0.05,
+            ),
+            k[['main', 'dark', 'main', 'acc', 'main', 'dark'][i]],
+            0,
+            s * i * 0.06,
+            -i * 0.22,
+            Math.PI / 2,
+            Math.PI + (0.95 - i * 0.32),
+            0,
+          );
+        this.wings.push({ W, s });
+      }
     }
     if (L === 'knight') {
-      this.torso(2.05, 1.6, 2.9, { plate: 'main' }); put(H, .35, 0, 2.2); this.add(H, lathe([[0, -.6], [.78, -.55], [.88, .1], [.82, .75], [.5, 1.15], [0, 1.25]], 20), k.steel, 0, 0, .2); this.add(H, plate([[-.95, -.75], [0, -1.0], [.95, -.75], [.95, .1], [.35, .3], [0, .75], [-.35, .3], [-.95, .1]], .3, .1), k.main, .72, 0, .12, Math.PI / 2, Math.PI / 2, 0, .82); this.add(H, plate([[-.62, -.07], [.62, -.07], [.62, .09], [-.62, .09]], .12, .03), k.glow, .96, 0, .42, Math.PI / 2, Math.PI / 2, 0); this.plume = this.add(H, plate([[0, 0], [.7, .75], [.1, 1.5], [-1.6, 1.7], [-3.1, .5], [-1.9, .75], [-.7, .55]], .26, .1), k.acc, .15, 0, 1.15, Math.PI / 2, 0, 0);
-      for (const s of [-1, 1]) { this.shoulder(s, 2.35, 1.25, 'dome', 1.12); const A = this.arm(s, { sy: 2.35, sz: 1.0, r0: .7, r1: .6, r2: .88, fore: 'steel', u: 2.4, f: 2.4 }); if (s < 0) { this.fist(A, 1.1); this.add(A.fo, plate([[-.2, 0], [.5, .4], [.2, 3.1], [-.3, 2.5]], .3, .1), k.acc, -.8, 0, .1); } else { this.fist(A, .9); const S = put(new THREE.Group(), .9, .15, 0, 0, 0, -.22); A.hand.add(S); this.shield = S; const sh = [[-1.75, 1.9], [0, 2.4], [1.75, 1.9], [1.7, -.4], [0, -3.0], [-1.7, -.4]]; this.add(S, plate(sh, .3, .2), k.steel, 0, 0, 0, Math.PI / 2, Math.PI / 2, 0, 1.08); this.add(S, plate(sh, .3, .12), k.main, .26, 0, 0, Math.PI / 2, Math.PI / 2, 0, .86); this.add(S, plate([[-.22, 1.9], [.22, 1.9], [.22, .5], [1.2, .5], [1.2, .08], [.22, .08], [.22, -2.1], [-.22, -2.1], [-.22, .08], [-1.2, .08], [-1.2, .5], [-.22, .5]], .2, .06), k.acc, .48, 0, 0, Math.PI / 2, Math.PI / 2, 0); } } this.mantle(2.0, 6, 'acc2', 2.4);
+      this.torso(2.05, 1.6, 2.9, { plate: 'main' });
+      put(H, 0.35, 0, 2.2);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.6],
+            [0.78, -0.55],
+            [0.88, 0.1],
+            [0.82, 0.75],
+            [0.5, 1.15],
+            [0, 1.25],
+          ],
+          20,
+        ),
+        k.steel,
+        0,
+        0,
+        0.2,
+      );
+      this.add(
+        H,
+        plate(
+          [
+            [-0.95, -0.75],
+            [0, -1.0],
+            [0.95, -0.75],
+            [0.95, 0.1],
+            [0.35, 0.3],
+            [0, 0.75],
+            [-0.35, 0.3],
+            [-0.95, 0.1],
+          ],
+          0.3,
+          0.1,
+        ),
+        k.main,
+        0.72,
+        0,
+        0.12,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+        0.82,
+      );
+      this.add(
+        H,
+        plate(
+          [
+            [-0.62, -0.07],
+            [0.62, -0.07],
+            [0.62, 0.09],
+            [-0.62, 0.09],
+          ],
+          0.12,
+          0.03,
+        ),
+        k.glow,
+        0.96,
+        0,
+        0.42,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+      );
+      this.plume = this.add(
+        H,
+        plate(
+          [
+            [0, 0],
+            [0.7, 0.75],
+            [0.1, 1.5],
+            [-1.6, 1.7],
+            [-3.1, 0.5],
+            [-1.9, 0.75],
+            [-0.7, 0.55],
+          ],
+          0.26,
+          0.1,
+        ),
+        k.acc,
+        0.15,
+        0,
+        1.15,
+        Math.PI / 2,
+        0,
+        0,
+      );
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 2.35, 1.25, 'dome', 1.12);
+        const A = this.arm(s, { sy: 2.35, sz: 1.0, r0: 0.7, r1: 0.6, r2: 0.88, fore: 'steel', u: 2.4, f: 2.4 });
+        if (s < 0) {
+          this.fist(A, 1.1);
+          this.add(
+            A.fo,
+            plate(
+              [
+                [-0.2, 0],
+                [0.5, 0.4],
+                [0.2, 3.1],
+                [-0.3, 2.5],
+              ],
+              0.3,
+              0.1,
+            ),
+            k.acc,
+            -0.8,
+            0,
+            0.1,
+          );
+        } else {
+          this.fist(A, 0.9);
+          const S = put(new THREE.Group(), 0.9, 0.15, 0, 0, 0, -0.22);
+          A.hand.add(S);
+          this.shield = S;
+          const sh = [
+            [-1.75, 1.9],
+            [0, 2.4],
+            [1.75, 1.9],
+            [1.7, -0.4],
+            [0, -3.0],
+            [-1.7, -0.4],
+          ];
+          this.add(S, plate(sh, 0.3, 0.2), k.steel, 0, 0, 0, Math.PI / 2, Math.PI / 2, 0, 1.08);
+          this.add(S, plate(sh, 0.3, 0.12), k.main, 0.26, 0, 0, Math.PI / 2, Math.PI / 2, 0, 0.86);
+          this.add(
+            S,
+            plate(
+              [
+                [-0.22, 1.9],
+                [0.22, 1.9],
+                [0.22, 0.5],
+                [1.2, 0.5],
+                [1.2, 0.08],
+                [0.22, 0.08],
+                [0.22, -2.1],
+                [-0.22, -2.1],
+                [-0.22, 0.08],
+                [-1.2, 0.08],
+                [-1.2, 0.5],
+                [-0.22, 0.5],
+              ],
+              0.2,
+              0.06,
+            ),
+            k.acc,
+            0.48,
+            0,
+            0,
+            Math.PI / 2,
+            Math.PI / 2,
+            0,
+          );
+        }
+      }
+      this.mantle(2.0, 6, 'acc2', 2.4);
     }
     if (L === 'serpent') {
-      this.torso(1.6, 1.3, 2.8); put(H, .7, 0, 2.2); this.add(H, lathe([[0, 0], [.55, .1], [.85, .7], [.7, 1.5], [.35, 2.1], [0, 2.2]], 16), k.main, -.7, 0, .15, 0, Math.PI / 2 + .12, 0, [.62, 1, 1]); this.add(H, lathe([[0, 0], [.6, .2], [.5, 1.1], [0, 1.6]], 14), k.dark, -.3, 0, -.28, 0, Math.PI / 2 + .35, 0, [.4, 1, 1]); for (const s of [-1, 1]) { this.add(H, cone(.09, .55, 8), k.steel, 1.05, s * .3, -.08, Math.PI, 0, 0); this.add(H, plate([[0, -1.6], [1.5, -.9], [2.0, .7], [1.1, 2.0], [0, 1.4]], .16, .1), k.main, -.75, s * .15, -.25, Math.PI / 2, Math.PI / 2 - .25 * s, 0, [s, 1, 1]); this.add(H, plate([[.2, -1.1], [1.1, -.6], [1.45, .6], [.8, 1.4], [.2, .9]], .12, .05), k.acc, -.62, s * .15, -.25, Math.PI / 2, Math.PI / 2 - .25 * s, 0, [s, 1, 1]); } this.eyes(.55, .52, .34, .55, .14);
-      for (const s of [-1, 1]) { this.shoulder(s, 1.75, 1.05, 'fin', .85); const A = this.arm(s, { sy: 1.75, sz: .9, r0: .5, r1: .42, r2: .55, u: 2.7, f: 2.8, up: 'main', fore: 'dark' }); this.claws(A, 1.05, 4, 1.5); } this.coil = []; for (let i = 0; i < 40; i++) { const o = this.add(this.body, ball(.88 - i * .016, 14), i % 5 === 2 ? k.acc : i % 5 === 4 ? k.dark : k.main); this.coil.push(o); }
+      this.torso(1.6, 1.3, 2.8);
+      put(H, 0.7, 0, 2.2);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, 0],
+            [0.55, 0.1],
+            [0.85, 0.7],
+            [0.7, 1.5],
+            [0.35, 2.1],
+            [0, 2.2],
+          ],
+          16,
+        ),
+        k.main,
+        -0.7,
+        0,
+        0.15,
+        0,
+        Math.PI / 2 + 0.12,
+        0,
+        [0.62, 1, 1],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, 0],
+            [0.6, 0.2],
+            [0.5, 1.1],
+            [0, 1.6],
+          ],
+          14,
+        ),
+        k.dark,
+        -0.3,
+        0,
+        -0.28,
+        0,
+        Math.PI / 2 + 0.35,
+        0,
+        [0.4, 1, 1],
+      );
+      for (const s of [-1, 1]) {
+        this.add(H, cone(0.09, 0.55, 8), k.steel, 1.05, s * 0.3, -0.08, Math.PI, 0, 0);
+        this.add(
+          H,
+          plate(
+            [
+              [0, -1.6],
+              [1.5, -0.9],
+              [2.0, 0.7],
+              [1.1, 2.0],
+              [0, 1.4],
+            ],
+            0.16,
+            0.1,
+          ),
+          k.main,
+          -0.75,
+          s * 0.15,
+          -0.25,
+          Math.PI / 2,
+          Math.PI / 2 - 0.25 * s,
+          0,
+          [s, 1, 1],
+        );
+        this.add(
+          H,
+          plate(
+            [
+              [0.2, -1.1],
+              [1.1, -0.6],
+              [1.45, 0.6],
+              [0.8, 1.4],
+              [0.2, 0.9],
+            ],
+            0.12,
+            0.05,
+          ),
+          k.acc,
+          -0.62,
+          s * 0.15,
+          -0.25,
+          Math.PI / 2,
+          Math.PI / 2 - 0.25 * s,
+          0,
+          [s, 1, 1],
+        );
+      }
+      this.eyes(0.55, 0.52, 0.34, 0.55, 0.14);
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 1.75, 1.05, 'fin', 0.85);
+        const A = this.arm(s, { sy: 1.75, sz: 0.9, r0: 0.5, r1: 0.42, r2: 0.55, u: 2.7, f: 2.8, up: 'main', fore: 'dark' });
+        this.claws(A, 1.05, 4, 1.5);
+      }
+      this.coil = [];
+      for (let i = 0; i < 40; i++) {
+        const o = this.add(this.body, ball(0.88 - i * 0.016, 14), i % 5 === 2 ? k.acc : i % 5 === 4 ? k.dark : k.main);
+        this.coil.push(o);
+      }
     }
     if (L === 'scorpion') {
-      this.torso(1.75, 1.4, 2.6); put(H, .8, 0, 1.75); this.add(H, lathe([[0, -.5], [.7, -.4], [1.0, .1], [.75, .6], [0, .8]], 14), k.main, 0, 0, .15, 0, .3, 0, [1.15, 1, 1]); for (const s of [-1, 1]) { this.add(H, horn([[0, 0, 0], [.6, s * .5, -.1], [1.15, s * .15, -.45]], .2), k.steel, .55, s * .35, -.25); this.add(H, ball(.12, 8), k.glow, .72, s * .62, .5); } this.eyes(.88, .36, .3, .5, .14);
-      for (const s of [-1, 1]) { this.shoulder(s, 1.95, .95, 'spike', .92); const A = this.arm(s, { sy: 2, sz: .85, r0: .55, r1: .48, r2: .72, u: 2.5, f: 2.5 }); this.add(A.hand, lathe([[0, -.5], [.7, -.3], [.95, .5], [.6, 1.2], [0, 1.3]], 14), k.main, -.2, 0, 0, 0, Math.PI / 2, 0, [.75, 1, 1]); this.add(A.hand, horn([[0, 0, 0], [.9, s * .75, .1], [1.9, s * .15, 0]], .42), k.steel, .6, s * .35, .05); this.add(A.hand, horn([[0, 0, 0], [.8, -s * .55, 0], [1.6, -s * .05, 0]], .3), k.steel, .6, -s * .35, 0); } this.tail = []; for (let i = 0; i < 13; i++) { const g = new THREE.Group(); this.add(g, lathe([[0, -.95], [.6, -.8], [.78, -.1], [.62, .75], [0, .95]], 14), i % 2 ? k.dark : k.main, 0, 0, 0, 0, 0, 0, 1.08 - i * .032); if (i < 12) this.add(g, cone(.16, .6, 6), k.acc, -.5, 0, .1, 0, -1.4, 0); this.body.add(g); this.tail.push(g); } const st = this.tail[12]; this.add(st, ball(.72, 14), k.acc, 0, 0, .3); this.add(st, horn([[0, 0, 0], [.35, 0, 1], [1.15, 0, 1.55]], .34), k.steel, 0, 0, .7);
+      this.torso(1.75, 1.4, 2.6);
+      put(H, 0.8, 0, 1.75);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.5],
+            [0.7, -0.4],
+            [1.0, 0.1],
+            [0.75, 0.6],
+            [0, 0.8],
+          ],
+          14,
+        ),
+        k.main,
+        0,
+        0,
+        0.15,
+        0,
+        0.3,
+        0,
+        [1.15, 1, 1],
+      );
+      for (const s of [-1, 1]) {
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.6, s * 0.5, -0.1],
+              [1.15, s * 0.15, -0.45],
+            ],
+            0.2,
+          ),
+          k.steel,
+          0.55,
+          s * 0.35,
+          -0.25,
+        );
+        this.add(H, ball(0.12, 8), k.glow, 0.72, s * 0.62, 0.5);
+      }
+      this.eyes(0.88, 0.36, 0.3, 0.5, 0.14);
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 1.95, 0.95, 'spike', 0.92);
+        const A = this.arm(s, { sy: 2, sz: 0.85, r0: 0.55, r1: 0.48, r2: 0.72, u: 2.5, f: 2.5 });
+        this.add(
+          A.hand,
+          lathe(
+            [
+              [0, -0.5],
+              [0.7, -0.3],
+              [0.95, 0.5],
+              [0.6, 1.2],
+              [0, 1.3],
+            ],
+            14,
+          ),
+          k.main,
+          -0.2,
+          0,
+          0,
+          0,
+          Math.PI / 2,
+          0,
+          [0.75, 1, 1],
+        );
+        this.add(
+          A.hand,
+          horn(
+            [
+              [0, 0, 0],
+              [0.9, s * 0.75, 0.1],
+              [1.9, s * 0.15, 0],
+            ],
+            0.42,
+          ),
+          k.steel,
+          0.6,
+          s * 0.35,
+          0.05,
+        );
+        this.add(
+          A.hand,
+          horn(
+            [
+              [0, 0, 0],
+              [0.8, -s * 0.55, 0],
+              [1.6, -s * 0.05, 0],
+            ],
+            0.3,
+          ),
+          k.steel,
+          0.6,
+          -s * 0.35,
+          0,
+        );
+      }
+      this.tail = [];
+      for (let i = 0; i < 13; i++) {
+        const g = new THREE.Group();
+        this.add(
+          g,
+          lathe(
+            [
+              [0, -0.95],
+              [0.6, -0.8],
+              [0.78, -0.1],
+              [0.62, 0.75],
+              [0, 0.95],
+            ],
+            14,
+          ),
+          i % 2 ? k.dark : k.main,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1.08 - i * 0.032,
+        );
+        if (i < 12) this.add(g, cone(0.16, 0.6, 6), k.acc, -0.5, 0, 0.1, 0, -1.4, 0);
+        this.body.add(g);
+        this.tail.push(g);
+      }
+      const st = this.tail[12];
+      this.add(st, ball(0.72, 14), k.acc, 0, 0, 0.3);
+      this.add(
+        st,
+        horn(
+          [
+            [0, 0, 0],
+            [0.35, 0, 1],
+            [1.15, 0, 1.55],
+          ],
+          0.34,
+        ),
+        k.steel,
+        0,
+        0,
+        0.7,
+      );
     }
     if (L === 'moth') {
-      this.torso(1.45, 1.2, 2.6); put(H, .5, 0, 2.1); this.add(H, ball(.82), k.main, 0, 0, .15, 0, 0, 0, [1, .95, 1]); for (const s of [-1, 1]) { this.add(H, ball(.4, 14), k.glow, .5, s * .42, .25, 0, 0, 0, [.7, .9, 1.2]); this.add(H, horn([[0, 0, 0], [.2, s * .5, 1], [-.2, s * 1.2, 1.9], [.2, s * 1.9, 2.3]], .11), k.dark, .1, s * .3, .8); for (let i = 0; i < 5; i++) this.add(H, plate([[0, -.05], [.75 - i * .1, .12], [0, .1]], .05, .02), k.acc, .1 - i * .06, s * (.62 + i * .24), 1.35 + i * .32, Math.PI / 2, -.3, 0); } for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; this.add(this.chest, ball(.52, 10), k.acc, Math.cos(a) * .82 + .1, Math.sin(a) * 1.05, 1.55 + .1 * Math.cos(a * 3)); }
-      for (const s of [-1, 1]) { const A = this.arm(s, { sy: 1.55, sz: .75, r0: .42, r1: .36, r2: .46, u: 2.6, f: 2.7, up: 'dark', fore: 'main' }); this.claws(A, .85, 3, 1.3); } this.wings = []; const W1 = [[0, 0], [1.2, 1.8], [3.4, 3.6], [5.6, 4.1], [6.0, 3.0], [5.0, 1.2], [3.0, -.4], [.8, -.5]], W2 = [[0, 0], [2.6, -.3], [3.9, -1.6], [3.6, -3.2], [2.4, -3.9], [1.2, -2.6]]; const sm = l => new THREE.CatmullRomCurve3(l.map(p => new V3(p[0], p[1], 0)), true, 'centripetal').getPoints(40).map(p => [p.x, p.y]);
-      for (const s of [-1, 1]) { const W = put(new THREE.Group(), -.8, s * .5, .8); this.chest.add(W); for (const [pp, c, z] of [[W1, 'main2', 0], [W2, 'dark2', -.05]]) this.add(W, plate(sm(pp), .06, .05), k[c], 0, 0, 0, Math.PI / 2, 0, 0).position.y = z * s; const sp = (x, z, r) => { for (const y of [-.12, .12]) { this.add(W, new THREE.CylinderGeometry(r, r, .05, 24), k.acc, x, y, z); this.add(W, new THREE.CylinderGeometry(r * .5, r * .5, .06, 20), k.dark, x, y * 1.4, z); } }; sp(4.0, 2.5, .8); sp(2.6, -2.2, .55); this.wings.push({ W, s, moth: 1 }); }
+      this.torso(1.45, 1.2, 2.6);
+      put(H, 0.5, 0, 2.1);
+      this.add(H, ball(0.82), k.main, 0, 0, 0.15, 0, 0, 0, [1, 0.95, 1]);
+      for (const s of [-1, 1]) {
+        this.add(H, ball(0.4, 14), k.glow, 0.5, s * 0.42, 0.25, 0, 0, 0, [0.7, 0.9, 1.2]);
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.2, s * 0.5, 1],
+              [-0.2, s * 1.2, 1.9],
+              [0.2, s * 1.9, 2.3],
+            ],
+            0.11,
+          ),
+          k.dark,
+          0.1,
+          s * 0.3,
+          0.8,
+        );
+        for (let i = 0; i < 5; i++)
+          this.add(
+            H,
+            plate(
+              [
+                [0, -0.05],
+                [0.75 - i * 0.1, 0.12],
+                [0, 0.1],
+              ],
+              0.05,
+              0.02,
+            ),
+            k.acc,
+            0.1 - i * 0.06,
+            s * (0.62 + i * 0.24),
+            1.35 + i * 0.32,
+            Math.PI / 2,
+            -0.3,
+            0,
+          );
+      }
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * TAU;
+        this.add(this.chest, ball(0.52, 10), k.acc, Math.cos(a) * 0.82 + 0.1, Math.sin(a) * 1.05, 1.55 + 0.1 * Math.cos(a * 3));
+      }
+      for (const s of [-1, 1]) {
+        const A = this.arm(s, { sy: 1.55, sz: 0.75, r0: 0.42, r1: 0.36, r2: 0.46, u: 2.6, f: 2.7, up: 'dark', fore: 'main' });
+        this.claws(A, 0.85, 3, 1.3);
+      }
+      this.wings = [];
+      const W1 = [
+          [0, 0],
+          [1.2, 1.8],
+          [3.4, 3.6],
+          [5.6, 4.1],
+          [6.0, 3.0],
+          [5.0, 1.2],
+          [3.0, -0.4],
+          [0.8, -0.5],
+        ],
+        W2 = [
+          [0, 0],
+          [2.6, -0.3],
+          [3.9, -1.6],
+          [3.6, -3.2],
+          [2.4, -3.9],
+          [1.2, -2.6],
+        ];
+      const sm = (l) =>
+        new THREE.CatmullRomCurve3(
+          l.map((p) => new V3(p[0], p[1], 0)),
+          true,
+          'centripetal',
+        )
+          .getPoints(40)
+          .map((p) => [p.x, p.y]);
+      for (const s of [-1, 1]) {
+        const W = put(new THREE.Group(), -0.8, s * 0.5, 0.8);
+        this.chest.add(W);
+        for (const [pp, c, z] of [
+          [W1, 'main2', 0],
+          [W2, 'dark2', -0.05],
+        ])
+          this.add(W, plate(sm(pp), 0.06, 0.05), k[c], 0, 0, 0, Math.PI / 2, 0, 0).position.y = z * s;
+        const sp = (x, z, r) => {
+          for (const y of [-0.12, 0.12]) {
+            this.add(W, new THREE.CylinderGeometry(r, r, 0.05, 24), k.acc, x, y, z);
+            this.add(W, new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.06, 20), k.dark, x, y * 1.4, z);
+          }
+        };
+        sp(4.0, 2.5, 0.8);
+        sp(2.6, -2.2, 0.55);
+        this.wings.push({ W, s, moth: 1 });
+      }
     }
     if (L === 'dragon') {
-      this.torso(1.7, 1.35, 2.8, { plate: 'acc' }); put(H, .75, 0, 2.3);
-      this.add(H, lathe([[0, -.8], [.7, -.65], [.95, 0], [.8, .7], [.3, 1.05], [0, 1.1]], 18), k.main, 0, 0, .15, 0, 0, 0, [1.05, .95, .95]);
-      this.add(H, lathe([[0, 0], [.55, .1], [.58, .7], [.46, 1.35], [.28, 1.6], [0, 1.65]], 14), k.main, .3, 0, .0, 0, Math.PI / 2 + .1, 0, [.62, 1.05, 1]);
-      this.add(H, lathe([[0, 0], [.45, .1], [.4, 1.0], [.15, 1.35], [0, 1.38]], 12), k.acc, .2, 0, -.55, 0, Math.PI / 2 + .42, 0, [.42, .95, 1]);
-      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) this.add(H, cone(.09, .34 - i * .05, 6), k.steel, 1.0 + i * .3, s * (.42 - i * .07), -.28, Math.PI, 0, 0); this.add(H, ball(.11, 8), k.dark, 1.9, s * .24, .22);
-        this.add(H, horn([[0, 0, 0], [-.5, s * .35, .9], [-1.5, s * .7, 1.45], [-2.4, s * .65, 1.5]], .24), k.acc, -.1, s * .42, .7); this.add(H, horn([[0, 0, 0], [.05, s * .45, .5], [-.3, s * .7, 1.0]], .14), k.acc, -.75, s * .72, 1.55);
-        this.add(H, horn([[0, 0, 0], [.7, s * .7, -.1], [.45, s * 1.6, .25], [-.5, s * 2.3, -.15]], .085), k.acc, 1.55, s * .3, -.05);
-        for (let i = 0; i < 4; i++) this.add(H, horn([[0, 0, 0], [-.7, s * .4, .1], [-1.4 + i * .12, s * .5, -.35 - i * .1]], .3 - i * .03), k[i % 2 ? 'acc' : 'dark'], -.35, s * (.55 + i * .06), .55 - i * .4); }
-      for (let i = 0; i < 6; i++) this.add(H, horn([[0, 0, 0], [-.5, 0, .55], [-1.25, 0, .5]], .24 - i * .02), k.acc, .25 - i * .26, 0, 1.0 - i * .1);
-      this.eyes(.95, .48, .45, .52, .14);
-      for (const s of [-1, 1]) { this.shoulder(s, 1.9, 1.1, 'fin', .9); const A = this.arm(s, { sy: 1.95, sz: .9, r0: .6, r1: .5, r2: .68, u: 2.55, f: 2.6, up: 'main', fore: 'main' }); this.claws(A, 1.15, 4, 1.45); for (let i = 0; i < 3; i++) this.add(A.fo, horn([[0, 0, 0], [-.45, 0, .35], [-.8, 0, 1.0]], .16), k.acc, -.4, 0, .6 + i * .55); }
-      this.coil = []; this.coilShape = 'dragon'; for (let i = 0; i < 34; i++) { const g = new THREE.Group(), r = 1.0 - i * .02; this.add(g, ball(r, 14), k.main); this.add(g, ball(r * .72, 10), k.acc, r * .42, 0, -r * .12); if (i % 2 === 0) this.add(g, horn([[0, 0, 0], [-.35, 0, .5], [-.9, 0, .75]], .24 * r), k.dark, -r * .45, 0, r * .6); this.body.add(g); this.coil.push(g); }
-      const tip = this.coil.at(-1); for (let i = -2; i <= 2; i++) this.add(tip, horn([[0, 0, 0], [-.6, i * .3, .25], [-1.6, i * .55, .1]], .2), k.acc, -.1, 0, 0);
-      this.pearl = this.add(this.body, ball(.62, 18), k.glow, 2.6, 0, 9.5);
+      this.torso(1.7, 1.35, 2.8, { plate: 'acc' });
+      put(H, 0.75, 0, 2.3);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.8],
+            [0.7, -0.65],
+            [0.95, 0],
+            [0.8, 0.7],
+            [0.3, 1.05],
+            [0, 1.1],
+          ],
+          18,
+        ),
+        k.main,
+        0,
+        0,
+        0.15,
+        0,
+        0,
+        0,
+        [1.05, 0.95, 0.95],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, 0],
+            [0.55, 0.1],
+            [0.58, 0.7],
+            [0.46, 1.35],
+            [0.28, 1.6],
+            [0, 1.65],
+          ],
+          14,
+        ),
+        k.main,
+        0.3,
+        0,
+        0.0,
+        0,
+        Math.PI / 2 + 0.1,
+        0,
+        [0.62, 1.05, 1],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, 0],
+            [0.45, 0.1],
+            [0.4, 1.0],
+            [0.15, 1.35],
+            [0, 1.38],
+          ],
+          12,
+        ),
+        k.acc,
+        0.2,
+        0,
+        -0.55,
+        0,
+        Math.PI / 2 + 0.42,
+        0,
+        [0.42, 0.95, 1],
+      );
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i++)
+          this.add(H, cone(0.09, 0.34 - i * 0.05, 6), k.steel, 1.0 + i * 0.3, s * (0.42 - i * 0.07), -0.28, Math.PI, 0, 0);
+        this.add(H, ball(0.11, 8), k.dark, 1.9, s * 0.24, 0.22);
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.5, s * 0.35, 0.9],
+              [-1.5, s * 0.7, 1.45],
+              [-2.4, s * 0.65, 1.5],
+            ],
+            0.24,
+          ),
+          k.acc,
+          -0.1,
+          s * 0.42,
+          0.7,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.05, s * 0.45, 0.5],
+              [-0.3, s * 0.7, 1.0],
+            ],
+            0.14,
+          ),
+          k.acc,
+          -0.75,
+          s * 0.72,
+          1.55,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.7, s * 0.7, -0.1],
+              [0.45, s * 1.6, 0.25],
+              [-0.5, s * 2.3, -0.15],
+            ],
+            0.085,
+          ),
+          k.acc,
+          1.55,
+          s * 0.3,
+          -0.05,
+        );
+        for (let i = 0; i < 4; i++)
+          this.add(
+            H,
+            horn(
+              [
+                [0, 0, 0],
+                [-0.7, s * 0.4, 0.1],
+                [-1.4 + i * 0.12, s * 0.5, -0.35 - i * 0.1],
+              ],
+              0.3 - i * 0.03,
+            ),
+            k[i % 2 ? 'acc' : 'dark'],
+            -0.35,
+            s * (0.55 + i * 0.06),
+            0.55 - i * 0.4,
+          );
+      }
+      for (let i = 0; i < 6; i++)
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.5, 0, 0.55],
+              [-1.25, 0, 0.5],
+            ],
+            0.24 - i * 0.02,
+          ),
+          k.acc,
+          0.25 - i * 0.26,
+          0,
+          1.0 - i * 0.1,
+        );
+      this.eyes(0.95, 0.48, 0.45, 0.52, 0.14);
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 1.9, 1.1, 'fin', 0.9);
+        const A = this.arm(s, { sy: 1.95, sz: 0.9, r0: 0.6, r1: 0.5, r2: 0.68, u: 2.55, f: 2.6, up: 'main', fore: 'main' });
+        this.claws(A, 1.15, 4, 1.45);
+        for (let i = 0; i < 3; i++)
+          this.add(
+            A.fo,
+            horn(
+              [
+                [0, 0, 0],
+                [-0.45, 0, 0.35],
+                [-0.8, 0, 1.0],
+              ],
+              0.16,
+            ),
+            k.acc,
+            -0.4,
+            0,
+            0.6 + i * 0.55,
+          );
+      }
+      this.coil = [];
+      this.coilShape = 'dragon';
+      for (let i = 0; i < 34; i++) {
+        const g = new THREE.Group(),
+          r = 1.0 - i * 0.02;
+        this.add(g, ball(r, 14), k.main);
+        this.add(g, ball(r * 0.72, 10), k.acc, r * 0.42, 0, -r * 0.12);
+        if (i % 2 === 0)
+          this.add(
+            g,
+            horn(
+              [
+                [0, 0, 0],
+                [-0.35, 0, 0.5],
+                [-0.9, 0, 0.75],
+              ],
+              0.24 * r,
+            ),
+            k.dark,
+            -r * 0.45,
+            0,
+            r * 0.6,
+          );
+        this.body.add(g);
+        this.coil.push(g);
+      }
+      const tip = this.coil.at(-1);
+      for (let i = -2; i <= 2; i++)
+        this.add(
+          tip,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.6, i * 0.3, 0.25],
+              [-1.6, i * 0.55, 0.1],
+            ],
+            0.2,
+          ),
+          k.acc,
+          -0.1,
+          0,
+          0,
+        );
+      this.pearl = this.add(this.body, ball(0.62, 18), k.glow, 2.6, 0, 9.5);
     }
     if (L === 'hellbender' || L === 'salamander') {
-      const fire = L === 'salamander'; this.torso(fire ? 1.5 : 1.95, fire ? 1.25 : 1.6, 2.6, { plate: fire ? 'dark' : 'main' }); put(H, .85, 0, 1.95);
-      this.add(H, lathe([[0, -.55], [1.0, -.42], [1.35, .05], [1.05, .5], [.4, .72], [0, .75]], 22), k.main, .1, 0, .15, 0, 0, 0, fire ? [1.02, .86, 1] : [1.1, 1.14, .82]);
-      this.add(H, lathe([[0, -.3], [.95, -.2], [1.18, .05], [.9, .2], [0, .22]], 20), k[fire ? 'acc' : 'dark'], .28, 0, -.32, 0, .12, 0, fire ? [1.0, .8, 1] : [1.1, 1.08, 1]);
-      for (const s of [-1, 1]) this.add(H, horn([[fire ? 1.3 : 1.42, 0, -.2], [fire ? 1.2 : 1.32, s * .5, -.17], [fire ? .9 : 1.0, s * (fire ? .82 : 1.05), .06]], .085), k.dark);
-      this.eyes(.95, fire ? .55 : .72, .52, fire ? .55 : .46, .14);
+      const fire = L === 'salamander';
+      this.torso(fire ? 1.5 : 1.95, fire ? 1.25 : 1.6, 2.6, { plate: fire ? 'dark' : 'main' });
+      put(H, 0.85, 0, 1.95);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.55],
+            [1.0, -0.42],
+            [1.35, 0.05],
+            [1.05, 0.5],
+            [0.4, 0.72],
+            [0, 0.75],
+          ],
+          22,
+        ),
+        k.main,
+        0.1,
+        0,
+        0.15,
+        0,
+        0,
+        0,
+        fire ? [1.02, 0.86, 1] : [1.1, 1.14, 0.82],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.3],
+            [0.95, -0.2],
+            [1.18, 0.05],
+            [0.9, 0.2],
+            [0, 0.22],
+          ],
+          20,
+        ),
+        k[fire ? 'acc' : 'dark'],
+        0.28,
+        0,
+        -0.32,
+        0,
+        0.12,
+        0,
+        fire ? [1.0, 0.8, 1] : [1.1, 1.08, 1],
+      );
+      for (const s of [-1, 1])
+        this.add(
+          H,
+          horn(
+            [
+              [fire ? 1.3 : 1.42, 0, -0.2],
+              [fire ? 1.2 : 1.32, s * 0.5, -0.17],
+              [fire ? 0.9 : 1.0, s * (fire ? 0.82 : 1.05), 0.06],
+            ],
+            0.085,
+          ),
+          k.dark,
+        );
+      this.eyes(0.95, fire ? 0.55 : 0.72, 0.52, fire ? 0.55 : 0.46, 0.14);
       for (const s of [-1, 1]) {
-        if (fire) { for (let i = 0; i < 3; i++) this.add(H, horn([[0, 0, 0], [-.4, s * .35, .5], [-.55 - i * .1, s * .5, 1.5 - i * .2]], .26 - i * .04), k[i % 2 ? 'main' : 'acc'], -.45 - i * .25, s * (.55 + i * .1), .45 - i * .12); this.add(H, ball(.3, 10), k.acc, -.2, s * .78, .42, 0, 0, 0, [1.2, .9, .6]); }
-        else for (let i = 0; i < 4; i++) this.add(H, horn([[0, 0, 0], [-.35, s * .65, .28 - i * .2], [-1.0, s * .95, .15 - i * .35]], .2), k[i % 2 ? 'acc' : 'main'], -.35 - i * .2, s * 1.15, .1 - i * .08);
-        this.shoulder(s, fire ? 1.75 : 2.15, .95, fire ? 'spike' : 'dome', fire ? .78 : .92);
-        const A = this.arm(s, { sy: fire ? 1.8 : 2.2, sz: .8, r0: fire ? .52 : .74, r1: fire ? .45 : .6, r2: fire ? .6 : .9, u: 2.4, f: 2.4, up: 'main', fore: fire ? 'dark' : 'main' });
-        this.add(A.hand, ball(fire ? .6 : .82), k.main, .1, 0, 0, 0, 0, 0, [1.1, 1, .6]); for (let i = 0; i < 4; i++) { const y = (i - 1.5) * (fire ? .42 : .55); this.add(A.hand, limb(.17, .12, .85), k.main, .45, y * .7, 0, -y * .5, Math.PI / 2, 0); this.add(A.hand, ball(fire ? .2 : .25, 10), k.acc, 1.4, y * 1.1, 0); }
+        if (fire) {
+          for (let i = 0; i < 3; i++)
+            this.add(
+              H,
+              horn(
+                [
+                  [0, 0, 0],
+                  [-0.4, s * 0.35, 0.5],
+                  [-0.55 - i * 0.1, s * 0.5, 1.5 - i * 0.2],
+                ],
+                0.26 - i * 0.04,
+              ),
+              k[i % 2 ? 'main' : 'acc'],
+              -0.45 - i * 0.25,
+              s * (0.55 + i * 0.1),
+              0.45 - i * 0.12,
+            );
+          this.add(H, ball(0.3, 10), k.acc, -0.2, s * 0.78, 0.42, 0, 0, 0, [1.2, 0.9, 0.6]);
+        } else
+          for (let i = 0; i < 4; i++)
+            this.add(
+              H,
+              horn(
+                [
+                  [0, 0, 0],
+                  [-0.35, s * 0.65, 0.28 - i * 0.2],
+                  [-1.0, s * 0.95, 0.15 - i * 0.35],
+                ],
+                0.2,
+              ),
+              k[i % 2 ? 'acc' : 'main'],
+              -0.35 - i * 0.2,
+              s * 1.15,
+              0.1 - i * 0.08,
+            );
+        this.shoulder(s, fire ? 1.75 : 2.15, 0.95, fire ? 'spike' : 'dome', fire ? 0.78 : 0.92);
+        const A = this.arm(s, {
+          sy: fire ? 1.8 : 2.2,
+          sz: 0.8,
+          r0: fire ? 0.52 : 0.74,
+          r1: fire ? 0.45 : 0.6,
+          r2: fire ? 0.6 : 0.9,
+          u: 2.4,
+          f: 2.4,
+          up: 'main',
+          fore: fire ? 'dark' : 'main',
+        });
+        this.add(A.hand, ball(fire ? 0.6 : 0.82), k.main, 0.1, 0, 0, 0, 0, 0, [1.1, 1, 0.6]);
+        for (let i = 0; i < 4; i++) {
+          const y = (i - 1.5) * (fire ? 0.42 : 0.55);
+          this.add(A.hand, limb(0.17, 0.12, 0.85), k.main, 0.45, y * 0.7, 0, -y * 0.5, Math.PI / 2, 0);
+          this.add(A.hand, ball(fire ? 0.2 : 0.25, 10), k.acc, 1.4, y * 1.1, 0);
+        }
       }
-      for (let i = 0; i < 9; i++) { const a = i * 2.39996, z = 1.0 - (i / 9) * 2.3; this.add(this.chest, ball(.34 - (i % 3) * .06, 10), k[fire ? 'acc' : 'dark'], Math.cos(a) * .35 - (fire ? .9 : 1.15), Math.sin(a) * (fire ? 1.15 : 1.5), z + .2, 0, 0, 0, [.55, 1, 1.15]); }
-      this.coil = []; this.coilShape = fire ? 'fire' : 'water'; for (let i = 0; i < 22; i++) { const g = new THREE.Group(), r = (fire ? .92 : 1.08) - i * (fire ? .027 : .031); this.add(g, ball(r, 14), k.main, 0, 0, 0, 0, 0, 0, [1.45, 1, 1]); if (fire && i % 3 === 1) this.add(g, ball(r * .55, 10), k.acc, 0, 0, r * .62); if (i > 3 && i % 2 === 0) this.add(g, fire ? horn([[0, 0, 0], [-.2, 0, .7], [-.55, 0, 1.3]], .26 * r + .06) : plate([[-.55, 0], [.55, 0], [.25, .95 * r + .2], [-.45, .75 * r + .2]], .12, .05), fire ? k.glow : k.acc, 0, 0, r * .55, fire ? 0 : Math.PI / 2, 0, 0); this.body.add(g); this.coil.push(g); }
-      this.motes = []; for (let i = 0; i < 9; i++) { const o = fire ? this.add(this.body, cone(.24, .85, 6), k.glow) : this.add(this.body, ball(.26, 10), k.glow); this.motes.push(o); } this.rise = fire;
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.39996,
+          z = 1.0 - (i / 9) * 2.3;
+        this.add(
+          this.chest,
+          ball(0.34 - (i % 3) * 0.06, 10),
+          k[fire ? 'acc' : 'dark'],
+          Math.cos(a) * 0.35 - (fire ? 0.9 : 1.15),
+          Math.sin(a) * (fire ? 1.15 : 1.5),
+          z + 0.2,
+          0,
+          0,
+          0,
+          [0.55, 1, 1.15],
+        );
+      }
+      this.coil = [];
+      this.coilShape = fire ? 'fire' : 'water';
+      for (let i = 0; i < 22; i++) {
+        const g = new THREE.Group(),
+          r = (fire ? 0.92 : 1.08) - i * (fire ? 0.027 : 0.031);
+        this.add(g, ball(r, 14), k.main, 0, 0, 0, 0, 0, 0, [1.45, 1, 1]);
+        if (fire && i % 3 === 1) this.add(g, ball(r * 0.55, 10), k.acc, 0, 0, r * 0.62);
+        if (i > 3 && i % 2 === 0)
+          this.add(
+            g,
+            fire
+              ? horn(
+                  [
+                    [0, 0, 0],
+                    [-0.2, 0, 0.7],
+                    [-0.55, 0, 1.3],
+                  ],
+                  0.26 * r + 0.06,
+                )
+              : plate(
+                  [
+                    [-0.55, 0],
+                    [0.55, 0],
+                    [0.25, 0.95 * r + 0.2],
+                    [-0.45, 0.75 * r + 0.2],
+                  ],
+                  0.12,
+                  0.05,
+                ),
+            fire ? k.glow : k.acc,
+            0,
+            0,
+            r * 0.55,
+            fire ? 0 : Math.PI / 2,
+            0,
+            0,
+          );
+        this.body.add(g);
+        this.coil.push(g);
+      }
+      this.motes = [];
+      for (let i = 0; i < 9; i++) {
+        const o = fire ? this.add(this.body, cone(0.24, 0.85, 6), k.glow) : this.add(this.body, ball(0.26, 10), k.glow);
+        this.motes.push(o);
+      }
+      this.rise = fire;
     }
     if (L === 'mantis') {
-      this.torso(1.15, .95, 2.8); put(H, .65, 0, 2.55);
-      this.add(H, lathe([[0, -.95], [.3, -.7], [.75, -.1], [1.0, .42], [.55, .72], [0, .8]], 16), k.dark, 0, 0, .1, 0, 0, 0, [.72, 1.05, 1]);
-      for (const s of [-1, 1]) { this.add(H, ball(.5, 16), k.main, .02, s * .92, .55, 0, 0, 0, [.85, .85, 1.15]); this.add(H, horn([[0, 0, 0], [.35, s * .3, 1.0], [-.1, s * .9, 1.9], [-.9, s * 1.2, 2.1]], .065), k.acc, .2, s * .25, .75);
-        for (let i = 0; i < 5; i++) this.add(H, plate([[-.2, 0], [.2, 0], [.34, .65], [0, 1.1], [-.34, .65]], .07, .04), k[i % 2 ? 'main' : 'acc'], -.55, s * (.35 + i * .06), .5 - i * .1, Math.PI / 2, -Math.PI / 2 + s * (.2 + i * .42), 0); }
-      this.eyes(.64, .42, .28, .48, .15);
-      for (const s of [-1, 1]) { this.shoulder(s, 1.35, 1.05, 'fin', .72); const A = this.arm(s, { sy: 1.45, sz: .85, r0: .36, r1: .34, r2: .5, u: 2.7, f: 2.9, up: 'dark', fore: 'main' });
-        this.add(A.hand, horn([[0, 0, 0], [1.2, 0, 1.0], [2.9, 0, .75], [4.0, 0, -.65]], .34), k.main, -.1, 0, 0); this.add(A.hand, horn([[0, 0, 0], [1.15, 0, .82], [2.65, 0, .52], [3.55, 0, -.62]], .2), k.acc, 0, 0, -.16); for (let i = 0; i < 4; i++) this.add(A.hand, cone(.09, .42, 6), k.steel, .9 + i * .55, 0, .55 - i * .05, Math.PI, 0, 0);
-        for (let i = 0; i < 3; i++) this.add(A.fo, plate([[0, 0], [.42, .35], [.5, 1.2], [.1, 1.9], [-.35, 1.0]], .09, .05), k[i % 2 ? 'acc' : 'main'], -.25, s * .25, .35 + i * .65, 0, -1.9, s * .5); }
-      this.petals = []; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, g = put(new THREE.Group(), Math.cos(a) * .5, Math.sin(a) * .5, 5.0, 0, 0, a); this.add(g, plate([[0, -.3], [1.0, -.85], [2.3, -.6], [3.1, 0], [2.3, .6], [1.0, .85], [0, .3]], .09, .05), k[i % 3 === 0 ? 'acc2' : i % 3 === 1 ? 'main2' : 'dark2']); this.body.add(g); this.petals.push(g); }
-      this.wings = []; for (const s of [-1, 1]) { const W = put(new THREE.Group(), -.8, s * .4, .9); this.chest.add(W); for (let i = 0; i < 3; i++) this.add(W, plate([[0, -.2], [1.8, -.75], [4.4 - i * .7, -.35], [4.8 - i * .8, .25], [2.0, .65], [0, .25]], .06, .04), k[['main2', 'acc2', 'dark2'][i]], 0, s * i * .1, -i * .5, Math.PI / 2, Math.PI + (.85 - i * .42), 0); this.wings.push({ W, s }); }
+      this.torso(1.15, 0.95, 2.8);
+      put(H, 0.65, 0, 2.55);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.95],
+            [0.3, -0.7],
+            [0.75, -0.1],
+            [1.0, 0.42],
+            [0.55, 0.72],
+            [0, 0.8],
+          ],
+          16,
+        ),
+        k.dark,
+        0,
+        0,
+        0.1,
+        0,
+        0,
+        0,
+        [0.72, 1.05, 1],
+      );
+      for (const s of [-1, 1]) {
+        this.add(H, ball(0.5, 16), k.main, 0.02, s * 0.92, 0.55, 0, 0, 0, [0.85, 0.85, 1.15]);
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.35, s * 0.3, 1.0],
+              [-0.1, s * 0.9, 1.9],
+              [-0.9, s * 1.2, 2.1],
+            ],
+            0.065,
+          ),
+          k.acc,
+          0.2,
+          s * 0.25,
+          0.75,
+        );
+        for (let i = 0; i < 5; i++)
+          this.add(
+            H,
+            plate(
+              [
+                [-0.2, 0],
+                [0.2, 0],
+                [0.34, 0.65],
+                [0, 1.1],
+                [-0.34, 0.65],
+              ],
+              0.07,
+              0.04,
+            ),
+            k[i % 2 ? 'main' : 'acc'],
+            -0.55,
+            s * (0.35 + i * 0.06),
+            0.5 - i * 0.1,
+            Math.PI / 2,
+            -Math.PI / 2 + s * (0.2 + i * 0.42),
+            0,
+          );
+      }
+      this.eyes(0.64, 0.42, 0.28, 0.48, 0.15);
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 1.35, 1.05, 'fin', 0.72);
+        const A = this.arm(s, { sy: 1.45, sz: 0.85, r0: 0.36, r1: 0.34, r2: 0.5, u: 2.7, f: 2.9, up: 'dark', fore: 'main' });
+        this.add(
+          A.hand,
+          horn(
+            [
+              [0, 0, 0],
+              [1.2, 0, 1.0],
+              [2.9, 0, 0.75],
+              [4.0, 0, -0.65],
+            ],
+            0.34,
+          ),
+          k.main,
+          -0.1,
+          0,
+          0,
+        );
+        this.add(
+          A.hand,
+          horn(
+            [
+              [0, 0, 0],
+              [1.15, 0, 0.82],
+              [2.65, 0, 0.52],
+              [3.55, 0, -0.62],
+            ],
+            0.2,
+          ),
+          k.acc,
+          0,
+          0,
+          -0.16,
+        );
+        for (let i = 0; i < 4; i++) this.add(A.hand, cone(0.09, 0.42, 6), k.steel, 0.9 + i * 0.55, 0, 0.55 - i * 0.05, Math.PI, 0, 0);
+        for (let i = 0; i < 3; i++)
+          this.add(
+            A.fo,
+            plate(
+              [
+                [0, 0],
+                [0.42, 0.35],
+                [0.5, 1.2],
+                [0.1, 1.9],
+                [-0.35, 1.0],
+              ],
+              0.09,
+              0.05,
+            ),
+            k[i % 2 ? 'acc' : 'main'],
+            -0.25,
+            s * 0.25,
+            0.35 + i * 0.65,
+            0,
+            -1.9,
+            s * 0.5,
+          );
+      }
+      this.petals = [];
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU,
+          g = put(new THREE.Group(), Math.cos(a) * 0.5, Math.sin(a) * 0.5, 5.0, 0, 0, a);
+        this.add(
+          g,
+          plate(
+            [
+              [0, -0.3],
+              [1.0, -0.85],
+              [2.3, -0.6],
+              [3.1, 0],
+              [2.3, 0.6],
+              [1.0, 0.85],
+              [0, 0.3],
+            ],
+            0.09,
+            0.05,
+          ),
+          k[i % 3 === 0 ? 'acc2' : i % 3 === 1 ? 'main2' : 'dark2'],
+        );
+        this.body.add(g);
+        this.petals.push(g);
+      }
+      this.wings = [];
+      for (const s of [-1, 1]) {
+        const W = put(new THREE.Group(), -0.8, s * 0.4, 0.9);
+        this.chest.add(W);
+        for (let i = 0; i < 3; i++)
+          this.add(
+            W,
+            plate(
+              [
+                [0, -0.2],
+                [1.8, -0.75],
+                [4.4 - i * 0.7, -0.35],
+                [4.8 - i * 0.8, 0.25],
+                [2.0, 0.65],
+                [0, 0.25],
+              ],
+              0.06,
+              0.04,
+            ),
+            k[['main2', 'acc2', 'dark2'][i]],
+            0,
+            s * i * 0.1,
+            -i * 0.5,
+            Math.PI / 2,
+            Math.PI + (0.85 - i * 0.42),
+            0,
+          );
+        this.wings.push({ W, s });
+      }
     }
     if (L === 'beetle') {
-      this.torso(2.4, 1.85, 3.0, { plate: 'main' }); put(H, 1.2, 0, 1.95);
-      this.add(H, lathe([[0, -.65], [.75, -.55], [1.02, 0], [.85, .55], [.4, .85], [0, .9]], 18), k.dark, 0, 0, .1, 0, 0, 0, [1.05, 1.1, .9]);
-      this.add(H, horn([[0, 0, 0], [1.4, 0, .15], [2.2, 0, 1.5], [1.85, 0, 3.3]], .62), k.main, .5, 0, .15);
-      for (const s of [-1, 1]) { this.add(H, horn([[0, 0, 0], [.25, s * .55, .5], [.05, s * .75, 1.05]], .27), k.acc, 2.15, 0, 2.7); this.add(H, horn([[0, 0, 0], [.65, s * .4, -.25], [1.15, s * .05, -.15]], .2), k.steel, .55, s * .55, -.45); }
-      this.add(this.chest, horn([[0, 0, 0], [.9, 0, .7], [1.7, 0, .6]], .42), k.acc, .9, 0, 1.6);
-      this.eyes(1.0, .5, .25, .46, .13);
-      for (const s of [-1, 1]) { const shell = plate([[0, 1.9], [1.2, 1.4], [1.7, .1], [1.3, -2.1], [0, -3.4], [0, 1.9]], .5, .28); this.add(this.chest, shell, k.main, -1.6, s * .2, .4, Math.PI / 2, -.12, Math.PI / 2 + s * .28, [s, 1, 1]); this.add(this.chest, plate([[.35, 1.2], [.6, 1.0], [.75, -1.4], [.45, -2.2]], .7, .05), k.acc, -1.66, s * .24, .4, Math.PI / 2, -.12, Math.PI / 2 + s * .28, [s, 1, 1]);
-        this.shoulder(s, 2.75, 1.25, 'dome', 1.3); const A = this.arm(s, { sy: 2.8, sz: .95, r0: .82, r1: .7, r2: 1.05, u: 2.4, f: 2.45, up: 'dark', fore: 'main' }); this.fist(A, 1.3, 2); this.add(A.hand, horn([[0, 0, 0], [.9, s * .5, .1], [1.7, s * .1, -.3]], .3), k.acc, .55, 0, .25); for (let i = 0; i < 3; i++) this.add(A.fo, cone(.2, .7, 6), k.steel, -.75, 0, .6 + i * .65, 0, -1.2, 0); }
-    }
-    if (L === 'wyrm') {                                     // a storm dragon: a long banded body that winds round its top and climbs up behind, a horned head on a tall neck
-      this.torso(1.5, 1.25, 2.5); const at = [[-.2, 0, 1.1], [-.95, 0, 1.9], [-.75, 0, 2.9], [.25, 0, 3.6]], nk = new THREE.CatmullRomCurve3(at.map(p => new V3(...p))), n0 = new V3(), n1 = new V3(), seg = lathe([[0, -.55], [.8, -.5], [1, -.05], [.92, .38], [.6, .6], [0, .64]], 16), ring = new THREE.TorusGeometry(1, .11, 8, 22); this.nk = []; put(H, .55, 0, 3.75);
-      for (let i = 0; i < 7; i++) { const u = i / 6; nk.getPointAt(u, n0); nk.getTangentAt(u, n1); const g = put(new THREE.Group(), n0.x, 0, n0.z, 0, Math.atan2(n1.x, n1.z), 0); this.chest.add(g); const w = .92 - u * .2; this.add(g, seg, i % 3 === 1 ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, .85]); if (i % 3 === 1) this.add(g, ring, k.glow, 0, 0, 0, 0, 0, 0, w * 1.02); this.add(g, plate([[0, -.3], [1.0, .55], [.2, .4]], .1, .05), k.acc, -w * .85, 0, 0, Math.PI / 2, 0, Math.PI); }
-      this.add(H, lathe([[0, -1], [.6, -.8], [.86, -.15], [.7, .45], [.46, 1.2], [.38, 1.9], [.2, 2.2], [0, 2.25]], 18), k.main, 0, 0, .12, 0, Math.PI / 2 + .06, 0, [.7, 1, 1]); this.jaw = put(new THREE.Group(), -.1, 0, -.28, 0, .34, 0); H.add(this.jaw); this.add(this.jaw, lathe([[0, -.2], [.55, 0], [.42, .9], [.3, 1.6], [0, 1.8]], 16), k.dark, 0, 0, 0, 0, Math.PI / 2, 0, [.36, 1, 1]); this.add(H, ball(.34, 12), k.glow, .75, 0, -.22, 0, 0, 0, [1.7, .8, .5]);
+      this.torso(2.4, 1.85, 3.0, { plate: 'main' });
+      put(H, 1.2, 0, 1.95);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.65],
+            [0.75, -0.55],
+            [1.02, 0],
+            [0.85, 0.55],
+            [0.4, 0.85],
+            [0, 0.9],
+          ],
+          18,
+        ),
+        k.dark,
+        0,
+        0,
+        0.1,
+        0,
+        0,
+        0,
+        [1.05, 1.1, 0.9],
+      );
+      this.add(
+        H,
+        horn(
+          [
+            [0, 0, 0],
+            [1.4, 0, 0.15],
+            [2.2, 0, 1.5],
+            [1.85, 0, 3.3],
+          ],
+          0.62,
+        ),
+        k.main,
+        0.5,
+        0,
+        0.15,
+      );
       for (const s of [-1, 1]) {
-        for (const [x, y, l] of [[1.85, .2, .5], [1.35, .32, .32], [.95, .42, .26]]) { this.add(H, cone(.09, l, 7), k.steel, x, s * y, -.1, Math.PI, 0, 0); } this.add(this.jaw, cone(.08, .4, 7), k.steel, 1.45, s * .2, .08); this.add(H, ball(.09, 8), k.glow, 2.02, s * .2, .2);
-        this.add(H, horn([[0, 0, 0], [-1.1, s * .45, .55], [-2.4, s * 1.05, .9], [-3.5, s * 1.0, 2.2]], .3), k.acc, -.2, s * .48, .5); this.add(H, horn([[0, 0, 0], [-.25, s * .5, .8], [.1, s * .8, 1.6]], .17, 12), k.acc, -1.35, s * .98, 1.0); this.add(H, horn([[0, 0, 0], [-.7, s * .45, .35], [-1.2, s * .8, 1.2]], .14, 12), k.acc, -2.1, s * 1.4, 1.3);
-        this.add(H, horn([[0, 0, 0], [-.5, s * .12, .28], [-1.3, s * .3, .3]], .2, 10), k.dark, 1.05, s * .36, .42); for (let i = 0; i < 3; i++) this.add(H, plate([[.3, -.18], [-1.5 + i * .25, -.35], [-2.2 + i * .35, .15], [-.9, .3], [.2, .28]], .1, .06), k[i % 2 ? 'acc' : 'main'], -.35, s * (.66 + i * .05), .05 - i * .34, Math.PI / 2, i * .22, -s * (.55 + i * .12));
-        const w = put(new THREE.Group(), 1.7, s * .32, .02); H.add(w); this.add(w, horn([[0, 0, 0], [.5, s * .8, .1], [-.2, s * 1.8, -.7], [-1.5, s * 2.1, -.5], [-2.7, s * 2.9, -1.5]], .085, 26), k.acc); (this.whisk ||= []).push({ w, s });
-        this.shoulder(s, 1.6, .95, 'fin', .85); const A = this.arm(s, { sy: 1.65, sz: .8, r0: .5, r1: .4, r2: .56, u: 2.6, f: 2.7, up: 'main', fore: 'dark' }); this.claws(A, 1.1, 3, 1.9); this.add(A.fo, plate([[0, 0], [.55, .5], [.2, 2.1], [-.05, 1.6]], .1, .05), k.acc, -.4, 0, .4, 0, -2.2, 0);
-      } this.eyes(.66, .5, .36, .62, .15); for (let i = 0; i < 4; i++) this.add(H, plate([[.35, -.1], [-.9, .75 - i * .08], [-.35, -.1]], .1, .05), k.acc, .25 - i * .42, 0, .62 - i * .06, Math.PI / 2, 0, 0);
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.25, s * 0.55, 0.5],
+              [0.05, s * 0.75, 1.05],
+            ],
+            0.27,
+          ),
+          k.acc,
+          2.15,
+          0,
+          2.7,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [0.65, s * 0.4, -0.25],
+              [1.15, s * 0.05, -0.15],
+            ],
+            0.2,
+          ),
+          k.steel,
+          0.55,
+          s * 0.55,
+          -0.45,
+        );
+      }
+      this.add(
+        this.chest,
+        horn(
+          [
+            [0, 0, 0],
+            [0.9, 0, 0.7],
+            [1.7, 0, 0.6],
+          ],
+          0.42,
+        ),
+        k.acc,
+        0.9,
+        0,
+        1.6,
+      );
+      this.eyes(1.0, 0.5, 0.25, 0.46, 0.13);
+      for (const s of [-1, 1]) {
+        const shell = plate(
+          [
+            [0, 1.9],
+            [1.2, 1.4],
+            [1.7, 0.1],
+            [1.3, -2.1],
+            [0, -3.4],
+            [0, 1.9],
+          ],
+          0.5,
+          0.28,
+        );
+        this.add(this.chest, shell, k.main, -1.6, s * 0.2, 0.4, Math.PI / 2, -0.12, Math.PI / 2 + s * 0.28, [s, 1, 1]);
+        this.add(
+          this.chest,
+          plate(
+            [
+              [0.35, 1.2],
+              [0.6, 1.0],
+              [0.75, -1.4],
+              [0.45, -2.2],
+            ],
+            0.7,
+            0.05,
+          ),
+          k.acc,
+          -1.66,
+          s * 0.24,
+          0.4,
+          Math.PI / 2,
+          -0.12,
+          Math.PI / 2 + s * 0.28,
+          [s, 1, 1],
+        );
+        this.shoulder(s, 2.75, 1.25, 'dome', 1.3);
+        const A = this.arm(s, { sy: 2.8, sz: 0.95, r0: 0.82, r1: 0.7, r2: 1.05, u: 2.4, f: 2.45, up: 'dark', fore: 'main' });
+        this.fist(A, 1.3, 2);
+        this.add(
+          A.hand,
+          horn(
+            [
+              [0, 0, 0],
+              [0.9, s * 0.5, 0.1],
+              [1.7, s * 0.1, -0.3],
+            ],
+            0.3,
+          ),
+          k.acc,
+          0.55,
+          0,
+          0.25,
+        );
+        for (let i = 0; i < 3; i++) this.add(A.fo, cone(0.2, 0.7, 6), k.steel, -0.75, 0, 0.6 + i * 0.65, 0, -1.2, 0);
+      }
+    }
+    if (L === 'wyrm') {
+      // a storm dragon: a long banded body that winds round its top and climbs up behind, a horned head on a tall neck
+      this.torso(1.5, 1.25, 2.5);
+      const at = [
+          [-0.2, 0, 1.1],
+          [-0.95, 0, 1.9],
+          [-0.75, 0, 2.9],
+          [0.25, 0, 3.6],
+        ],
+        nk = new THREE.CatmullRomCurve3(at.map((p) => new V3(...p))),
+        n0 = new V3(),
+        n1 = new V3(),
+        seg = lathe(
+          [
+            [0, -0.55],
+            [0.8, -0.5],
+            [1, -0.05],
+            [0.92, 0.38],
+            [0.6, 0.6],
+            [0, 0.64],
+          ],
+          16,
+        ),
+        ring = new THREE.TorusGeometry(1, 0.11, 8, 22);
+      this.nk = [];
+      put(H, 0.55, 0, 3.75);
+      for (let i = 0; i < 7; i++) {
+        const u = i / 6;
+        nk.getPointAt(u, n0);
+        nk.getTangentAt(u, n1);
+        const g = put(new THREE.Group(), n0.x, 0, n0.z, 0, Math.atan2(n1.x, n1.z), 0);
+        this.chest.add(g);
+        const w = 0.92 - u * 0.2;
+        this.add(g, seg, i % 3 === 1 ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, 0.85]);
+        if (i % 3 === 1) this.add(g, ring, k.glow, 0, 0, 0, 0, 0, 0, w * 1.02);
+        this.add(
+          g,
+          plate(
+            [
+              [0, -0.3],
+              [1.0, 0.55],
+              [0.2, 0.4],
+            ],
+            0.1,
+            0.05,
+          ),
+          k.acc,
+          -w * 0.85,
+          0,
+          0,
+          Math.PI / 2,
+          0,
+          Math.PI,
+        );
+      }
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -1],
+            [0.6, -0.8],
+            [0.86, -0.15],
+            [0.7, 0.45],
+            [0.46, 1.2],
+            [0.38, 1.9],
+            [0.2, 2.2],
+            [0, 2.25],
+          ],
+          18,
+        ),
+        k.main,
+        0,
+        0,
+        0.12,
+        0,
+        Math.PI / 2 + 0.06,
+        0,
+        [0.7, 1, 1],
+      );
+      this.jaw = put(new THREE.Group(), -0.1, 0, -0.28, 0, 0.34, 0);
+      H.add(this.jaw);
+      this.add(
+        this.jaw,
+        lathe(
+          [
+            [0, -0.2],
+            [0.55, 0],
+            [0.42, 0.9],
+            [0.3, 1.6],
+            [0, 1.8],
+          ],
+          16,
+        ),
+        k.dark,
+        0,
+        0,
+        0,
+        0,
+        Math.PI / 2,
+        0,
+        [0.36, 1, 1],
+      );
+      this.add(H, ball(0.34, 12), k.glow, 0.75, 0, -0.22, 0, 0, 0, [1.7, 0.8, 0.5]);
+      for (const s of [-1, 1]) {
+        for (const [x, y, l] of [
+          [1.85, 0.2, 0.5],
+          [1.35, 0.32, 0.32],
+          [0.95, 0.42, 0.26],
+        ]) {
+          this.add(H, cone(0.09, l, 7), k.steel, x, s * y, -0.1, Math.PI, 0, 0);
+        }
+        this.add(this.jaw, cone(0.08, 0.4, 7), k.steel, 1.45, s * 0.2, 0.08);
+        this.add(H, ball(0.09, 8), k.glow, 2.02, s * 0.2, 0.2);
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-1.1, s * 0.45, 0.55],
+              [-2.4, s * 1.05, 0.9],
+              [-3.5, s * 1.0, 2.2],
+            ],
+            0.3,
+          ),
+          k.acc,
+          -0.2,
+          s * 0.48,
+          0.5,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.25, s * 0.5, 0.8],
+              [0.1, s * 0.8, 1.6],
+            ],
+            0.17,
+            12,
+          ),
+          k.acc,
+          -1.35,
+          s * 0.98,
+          1.0,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.7, s * 0.45, 0.35],
+              [-1.2, s * 0.8, 1.2],
+            ],
+            0.14,
+            12,
+          ),
+          k.acc,
+          -2.1,
+          s * 1.4,
+          1.3,
+        );
+        this.add(
+          H,
+          horn(
+            [
+              [0, 0, 0],
+              [-0.5, s * 0.12, 0.28],
+              [-1.3, s * 0.3, 0.3],
+            ],
+            0.2,
+            10,
+          ),
+          k.dark,
+          1.05,
+          s * 0.36,
+          0.42,
+        );
+        for (let i = 0; i < 3; i++)
+          this.add(
+            H,
+            plate(
+              [
+                [0.3, -0.18],
+                [-1.5 + i * 0.25, -0.35],
+                [-2.2 + i * 0.35, 0.15],
+                [-0.9, 0.3],
+                [0.2, 0.28],
+              ],
+              0.1,
+              0.06,
+            ),
+            k[i % 2 ? 'acc' : 'main'],
+            -0.35,
+            s * (0.66 + i * 0.05),
+            0.05 - i * 0.34,
+            Math.PI / 2,
+            i * 0.22,
+            -s * (0.55 + i * 0.12),
+          );
+        const w = put(new THREE.Group(), 1.7, s * 0.32, 0.02);
+        H.add(w);
+        this.add(
+          w,
+          horn(
+            [
+              [0, 0, 0],
+              [0.5, s * 0.8, 0.1],
+              [-0.2, s * 1.8, -0.7],
+              [-1.5, s * 2.1, -0.5],
+              [-2.7, s * 2.9, -1.5],
+            ],
+            0.085,
+            26,
+          ),
+          k.acc,
+        );
+        (this.whisk ||= []).push({ w, s });
+        this.shoulder(s, 1.6, 0.95, 'fin', 0.85);
+        const A = this.arm(s, { sy: 1.65, sz: 0.8, r0: 0.5, r1: 0.4, r2: 0.56, u: 2.6, f: 2.7, up: 'main', fore: 'dark' });
+        this.claws(A, 1.1, 3, 1.9);
+        this.add(
+          A.fo,
+          plate(
+            [
+              [0, 0],
+              [0.55, 0.5],
+              [0.2, 2.1],
+              [-0.05, 1.6],
+            ],
+            0.1,
+            0.05,
+          ),
+          k.acc,
+          -0.4,
+          0,
+          0.4,
+          0,
+          -2.2,
+          0,
+        );
+      }
+      this.eyes(0.66, 0.5, 0.36, 0.62, 0.15);
+      for (let i = 0; i < 4; i++)
+        this.add(
+          H,
+          plate(
+            [
+              [0.35, -0.1],
+              [-0.9, 0.75 - i * 0.08],
+              [-0.35, -0.1],
+            ],
+            0.1,
+            0.05,
+          ),
+          k.acc,
+          0.25 - i * 0.42,
+          0,
+          0.62 - i * 0.06,
+          Math.PI / 2,
+          0,
+          0,
+        );
       // the long body, tail last: rings of scales, every sixth one a glowing band, sails down the spine
-      this.wyrm = []; const NW = 50; for (let i = 0; i < NW; i++) { const u = i / (NW - 1), g = new THREE.Group(), w = u < .55 ? .98 - .1 * u : Math.max(.16, .925 * Math.pow((1 - u) / .45, .75)), b = i % 6 === 3; this.body.add(g); this.add(g, seg, b ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, .8]); if (b && i < NW - 3) this.add(g, ring, k.glow, 0, 0, .02, 0, 0, 0, w * 1.03); else if (i % 3 === 1) this.add(g, plate([[0, -.35], [.75, -.75], [1.25, -1.0], [.55, .1], [0, .4]], .1, .05), k.acc, w * .82, 0, 0, Math.PI / 2, 0, 0, .55 + w * .65); this.wyrm.push(g); }
-      const end = this.wyrm[NW - 1]; for (const a of [-.75, -.25, .25, .75]) this.add(end, plate([[-.18, 0], [.18, 0], [.34, 1.3], [0, 2.5 - Math.abs(a) * .9], [-.3, 1.3]], .08, .05), Math.abs(a) > .5 ? k.acc : k.main, 0, 0, .1, Math.PI / 2, a, 0);
+      this.wyrm = [];
+      const NW = 50;
+      for (let i = 0; i < NW; i++) {
+        const u = i / (NW - 1),
+          g = new THREE.Group(),
+          w = u < 0.55 ? 0.98 - 0.1 * u : Math.max(0.16, 0.925 * Math.pow((1 - u) / 0.45, 0.75)),
+          b = i % 6 === 3;
+        this.body.add(g);
+        this.add(g, seg, b ? k.dark : k.main, 0, 0, 0, 0, 0, 0, [w, w, 0.8]);
+        if (b && i < NW - 3) this.add(g, ring, k.glow, 0, 0, 0.02, 0, 0, 0, w * 1.03);
+        else if (i % 3 === 1)
+          this.add(
+            g,
+            plate(
+              [
+                [0, -0.35],
+                [0.75, -0.75],
+                [1.25, -1.0],
+                [0.55, 0.1],
+                [0, 0.4],
+              ],
+              0.1,
+              0.05,
+            ),
+            k.acc,
+            w * 0.82,
+            0,
+            0,
+            Math.PI / 2,
+            0,
+            0,
+            0.55 + w * 0.65,
+          );
+        this.wyrm.push(g);
+      }
+      const end = this.wyrm[NW - 1];
+      for (const a of [-0.75, -0.25, 0.25, 0.75])
+        this.add(
+          end,
+          plate(
+            [
+              [-0.18, 0],
+              [0.18, 0],
+              [0.34, 1.3],
+              [0, 2.5 - Math.abs(a) * 0.9],
+              [-0.3, 1.3],
+            ],
+            0.08,
+            0.05,
+          ),
+          Math.abs(a) > 0.5 ? k.acc : k.main,
+          0,
+          0,
+          0.1,
+          Math.PI / 2,
+          a,
+          0,
+        );
     }
-    if (L === 'warlord') {                                  // a tyrant in black plate: flared helm, breathing mask, long cape, a blade that glows
-      this.torso(2.15, 1.6, 3.1, { plate: 'main' }); put(H, .5, 0, 3.0, 0, 0, 0, 1.14); this.chest.remove(this.gem); this.gem = null;
-      const fl = [[.98, .28], [1.05, -.15], [1.24, -.55], [1.66, -1.02], [1.8, -1.1], [1.74, -1.2], [1.54, -1.12], [1.12, -.65], [.9, -.15], [.86, .28], [.98, .28]].map(p => new THREE.Vector2(...p)), gap = .8, sk = new THREE.LatheGeometry(fl, 40, Math.PI / 2 + gap, TAU - gap * 2); sk.rotateX(Math.PI / 2); this.add(H, sk, k.main2, 0, 0, .3, 0, 0, 0, [1.06, 1, 1]);      // the skirt of the helm, open at the face
-      this.add(H, lathe([[.86, -.2], [1.0, -.12], [1.04, .12], [.98, .5], [.76, .9], [.4, 1.14], [0, 1.22]], 28), k.main, 0, 0, .42, 0, 0, 0, [1.08, 1, 1]); this.add(H, lathe([[0, -1.0], [.5, -.95], [.72, -.4], [.8, .3], [0, .5]], 20), k.dark, .1, 0, .1);
-      this.add(H, plate([[.95, 0], [.98, .5], [.7, .98], [.2, 1.26], [-.6, 1.12], [-.6, 1.0], [.2, 1.1], [.62, .86], [.86, .46], [.84, 0]], .16, .05), k.dark, .1, 0, .42, Math.PI / 2, 0, 0);      // ridge over the crown
+    if (L === 'warlord') {
+      // a tyrant in black plate: flared helm, breathing mask, long cape, a blade that glows
+      this.torso(2.15, 1.6, 3.1, { plate: 'main' });
+      put(H, 0.5, 0, 3.0, 0, 0, 0, 1.14);
+      this.chest.remove(this.gem);
+      this.gem = null;
+      const fl = [
+          [0.98, 0.28],
+          [1.05, -0.15],
+          [1.24, -0.55],
+          [1.66, -1.02],
+          [1.8, -1.1],
+          [1.74, -1.2],
+          [1.54, -1.12],
+          [1.12, -0.65],
+          [0.9, -0.15],
+          [0.86, 0.28],
+          [0.98, 0.28],
+        ].map((p) => new THREE.Vector2(...p)),
+        gap = 0.8,
+        sk = new THREE.LatheGeometry(fl, 40, Math.PI / 2 + gap, TAU - gap * 2);
+      sk.rotateX(Math.PI / 2);
+      this.add(H, sk, k.main2, 0, 0, 0.3, 0, 0, 0, [1.06, 1, 1]); // the skirt of the helm, open at the face
+      this.add(
+        H,
+        lathe(
+          [
+            [0.86, -0.2],
+            [1.0, -0.12],
+            [1.04, 0.12],
+            [0.98, 0.5],
+            [0.76, 0.9],
+            [0.4, 1.14],
+            [0, 1.22],
+          ],
+          28,
+        ),
+        k.main,
+        0,
+        0,
+        0.42,
+        0,
+        0,
+        0,
+        [1.08, 1, 1],
+      );
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -1.0],
+            [0.5, -0.95],
+            [0.72, -0.4],
+            [0.8, 0.3],
+            [0, 0.5],
+          ],
+          20,
+        ),
+        k.dark,
+        0.1,
+        0,
+        0.1,
+      );
+      this.add(
+        H,
+        plate(
+          [
+            [0.95, 0],
+            [0.98, 0.5],
+            [0.7, 0.98],
+            [0.2, 1.26],
+            [-0.6, 1.12],
+            [-0.6, 1.0],
+            [0.2, 1.1],
+            [0.62, 0.86],
+            [0.86, 0.46],
+            [0.84, 0],
+          ],
+          0.16,
+          0.05,
+        ),
+        k.dark,
+        0.1,
+        0,
+        0.42,
+        Math.PI / 2,
+        0,
+        0,
+      ); // ridge over the crown
       for (const s of [-1, 1]) {
-        this.add(H, plate([[-.08, -.14], [.86, .1], [.98, .34], [.1, .22], [-.08, .1]], .34, .08), k.main, .84, s * .04, .36, Math.PI / 2, Math.PI / 2 + s * .34, 0, [s, 1, 1]);      // brow
-        this.add(H, plate([[.12, -.2], [.62, -.12], [.66, .16], [.2, .08]], .1, .05), k.glow, .98, s * .02, .16, Math.PI / 2, Math.PI / 2 + s * .34, 0, [s, 1, 1]);
-        this.add(H, plate([[.1, .1], [.74, .1], [.72, -.36], [.36, -.92], [.2, -.8]], .26, .1), k.main, .86, s * .02, .0, Math.PI / 2, Math.PI / 2 + s * .4, 0, [s, 1, 1]); this.add(H, limb(.11, .11, .5), k.steel, .86, s * .5, -.78, 0, .9, -s * .5);      // cheeks, breathing tubes
+        this.add(
+          H,
+          plate(
+            [
+              [-0.08, -0.14],
+              [0.86, 0.1],
+              [0.98, 0.34],
+              [0.1, 0.22],
+              [-0.08, 0.1],
+            ],
+            0.34,
+            0.08,
+          ),
+          k.main,
+          0.84,
+          s * 0.04,
+          0.36,
+          Math.PI / 2,
+          Math.PI / 2 + s * 0.34,
+          0,
+          [s, 1, 1],
+        ); // brow
+        this.add(
+          H,
+          plate(
+            [
+              [0.12, -0.2],
+              [0.62, -0.12],
+              [0.66, 0.16],
+              [0.2, 0.08],
+            ],
+            0.1,
+            0.05,
+          ),
+          k.glow,
+          0.98,
+          s * 0.02,
+          0.16,
+          Math.PI / 2,
+          Math.PI / 2 + s * 0.34,
+          0,
+          [s, 1, 1],
+        );
+        this.add(
+          H,
+          plate(
+            [
+              [0.1, 0.1],
+              [0.74, 0.1],
+              [0.72, -0.36],
+              [0.36, -0.92],
+              [0.2, -0.8],
+            ],
+            0.26,
+            0.1,
+          ),
+          k.main,
+          0.86,
+          s * 0.02,
+          0.0,
+          Math.PI / 2,
+          Math.PI / 2 + s * 0.4,
+          0,
+          [s, 1, 1],
+        );
+        this.add(H, limb(0.11, 0.11, 0.5), k.steel, 0.86, s * 0.5, -0.78, 0, 0.9, -s * 0.5); // cheeks, breathing tubes
       }
-      this.add(H, plate([[0, .26], [.42, -.62], [.26, -.78], [-.26, -.78], [-.42, -.62]], .3, .07), k.dark, 1.1, 0, -.12, Math.PI / 2, Math.PI / 2 - 0, 0); for (let i = 0; i < 4; i++) { const w = .1 + i * .075; this.add(H, plate([[-w, 0], [w, 0], [w + .03, -.07], [-w - .03, -.07]], .08, .02), k.steel, 1.36, 0, -.24 - i * .15, Math.PI / 2, Math.PI / 2, 0); }
-      const bx = put(new THREE.Group(), 1.62, 0, -.12, 0, .1, 0); this.chest.add(bx); this.add(bx, plate([[-.85, -.5], [.85, -.5], [.85, .5], [-.85, .5]], .3, .1), k.dark, 0, 0, 0, Math.PI / 2, Math.PI / 2, 0); for (let i = 0; i < 3; i++) this.add(bx, plate([[-.16, -.13], [.16, -.13], [.16, .13], [-.16, .13]], .1, .03), i === 1 ? k.steel : k.glow, .26, (i - 1) * .5, .18, Math.PI / 2, Math.PI / 2, 0); this.add(bx, plate([[-.62, -.07], [.62, -.07], [.62, .07], [-.62, .07]], .1, .03), k.steel, .26, 0, -.2, Math.PI / 2, Math.PI / 2, 0);
-      this.add(this.chest, lathe([[1.2, -.24], [1.32, -.18], [1.32, .18], [1.2, .24]], 28), k.main, .08, 0, -1.9, 0, .06, 0, [.8, 1, 1]); this.add(this.chest, plate([[-.34, -.3], [.34, -.3], [.34, .3], [-.34, .3]], .2, .07), k.steel, 1.16, 0, -1.96, Math.PI / 2, Math.PI / 2, 0); for (const s of [-1, 1]) this.add(this.chest, plate([[-.2, -.24], [.2, -.24], [.2, .24], [-.2, .24]], .18, .06), k.dark, 1.0, s * .72, -1.94, Math.PI / 2, Math.PI / 2 - s * .5, 0);
-      this.add(this.chest, lathe([[1.12, -.16], [1.3, -.1], [1.2, .2], [.96, .3]], 24), k.dark, 0, 0, 1.72, 0, .16, 0, [.86, 1, 1]);      // collar
-      const red = k.acc; k.acc = k.dark;      // no trim on the arms
+      this.add(
+        H,
+        plate(
+          [
+            [0, 0.26],
+            [0.42, -0.62],
+            [0.26, -0.78],
+            [-0.26, -0.78],
+            [-0.42, -0.62],
+          ],
+          0.3,
+          0.07,
+        ),
+        k.dark,
+        1.1,
+        0,
+        -0.12,
+        Math.PI / 2,
+        Math.PI / 2 - 0,
+        0,
+      );
+      for (let i = 0; i < 4; i++) {
+        const w = 0.1 + i * 0.075;
+        this.add(
+          H,
+          plate(
+            [
+              [-w, 0],
+              [w, 0],
+              [w + 0.03, -0.07],
+              [-w - 0.03, -0.07],
+            ],
+            0.08,
+            0.02,
+          ),
+          k.steel,
+          1.36,
+          0,
+          -0.24 - i * 0.15,
+          Math.PI / 2,
+          Math.PI / 2,
+          0,
+        );
+      }
+      const bx = put(new THREE.Group(), 1.62, 0, -0.12, 0, 0.1, 0);
+      this.chest.add(bx);
+      this.add(
+        bx,
+        plate(
+          [
+            [-0.85, -0.5],
+            [0.85, -0.5],
+            [0.85, 0.5],
+            [-0.85, 0.5],
+          ],
+          0.3,
+          0.1,
+        ),
+        k.dark,
+        0,
+        0,
+        0,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+      );
+      for (let i = 0; i < 3; i++)
+        this.add(
+          bx,
+          plate(
+            [
+              [-0.16, -0.13],
+              [0.16, -0.13],
+              [0.16, 0.13],
+              [-0.16, 0.13],
+            ],
+            0.1,
+            0.03,
+          ),
+          i === 1 ? k.steel : k.glow,
+          0.26,
+          (i - 1) * 0.5,
+          0.18,
+          Math.PI / 2,
+          Math.PI / 2,
+          0,
+        );
+      this.add(
+        bx,
+        plate(
+          [
+            [-0.62, -0.07],
+            [0.62, -0.07],
+            [0.62, 0.07],
+            [-0.62, 0.07],
+          ],
+          0.1,
+          0.03,
+        ),
+        k.steel,
+        0.26,
+        0,
+        -0.2,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+      );
+      this.add(
+        this.chest,
+        lathe(
+          [
+            [1.2, -0.24],
+            [1.32, -0.18],
+            [1.32, 0.18],
+            [1.2, 0.24],
+          ],
+          28,
+        ),
+        k.main,
+        0.08,
+        0,
+        -1.9,
+        0,
+        0.06,
+        0,
+        [0.8, 1, 1],
+      );
+      this.add(
+        this.chest,
+        plate(
+          [
+            [-0.34, -0.3],
+            [0.34, -0.3],
+            [0.34, 0.3],
+            [-0.34, 0.3],
+          ],
+          0.2,
+          0.07,
+        ),
+        k.steel,
+        1.16,
+        0,
+        -1.96,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+      );
+      for (const s of [-1, 1])
+        this.add(
+          this.chest,
+          plate(
+            [
+              [-0.2, -0.24],
+              [0.2, -0.24],
+              [0.2, 0.24],
+              [-0.2, 0.24],
+            ],
+            0.18,
+            0.06,
+          ),
+          k.dark,
+          1.0,
+          s * 0.72,
+          -1.94,
+          Math.PI / 2,
+          Math.PI / 2 - s * 0.5,
+          0,
+        );
+      this.add(
+        this.chest,
+        lathe(
+          [
+            [1.12, -0.16],
+            [1.3, -0.1],
+            [1.2, 0.2],
+            [0.96, 0.3],
+          ],
+          24,
+        ),
+        k.dark,
+        0,
+        0,
+        1.72,
+        0,
+        0.16,
+        0,
+        [0.86, 1, 1],
+      ); // collar
+      const red = k.acc;
+      k.acc = k.dark; // no trim on the arms
       for (const s of [-1, 1]) {
-        const g = put(new THREE.Group(), 0, s * 2.35, 1.35); this.chest.add(g); for (let i = 0; i < 3; i++) this.add(g, lathe([[0, .9], [.6, .8], [1.05, .42], [1.24, 0], [1.12, -.14]], 20), i === 1 ? k.dark : k.main, 0, s * i * .3, -i * .4 + .1, -s * (.45 + i * .22), 0, 0, 1.14 - i * .1);
-        const A = this.arm(s, { sy: 2.35, sz: 1.05, r0: .7, r1: .58, r2: .84, up: 'dark', fore: 'main', u: 2.45, f: 2.5 });
-        if (s < 0) { this.fist(A, 1.05); const S = this.sword = put(new THREE.Group(), .3, 0, .1); A.hand.add(S); this.add(S, limb(.22, .22, 1.5), k.steel, 0, 0, -.95); for (const z of [-.6, -.3, .55]) this.add(S, lathe([[.22, -.08], [.33, -.05], [.33, .05], [.22, .08]], 14), k.dark, 0, 0, z); this.add(S, lathe([[0, 0], [.2, .02], [.21, .5], [.2, 4.7], [.12, 5.05], [0, 5.15]], 14), k.glow, 0, 0, .7); this.lamp = this.add(S, lathe([[0, 0], [.09, .05], [.09, 4.8], [0, 4.95]], 10), k.glow, 0, 0, .75); }
-        else { this.add(A.hand, ball(.7), k.dark, .2, 0, 0, 0, 0, 0, [1.1, 1.05, .75]); for (let i = 0; i < 4; i++) { const y = (i - 1.5) * .36; this.add(A.hand, horn([[0, 0, 0], [.55, y * .35, .2], [1.15 - Math.abs(i - 1.4) * .1, y * .5, -.12]], .2), k.dark, .55, y, .06); } this.add(A.hand, horn([[0, 0, 0], [.4, -.4, .02], [.85, -.45, -.25]], .22), k.dark, .1, -.5, -.05); this.add(A.hand, lathe([[.66, -.4], [.98, -.32], [1.02, .1], [.84, .3]], 16), k.main, -.55, 0, 0, 0, Math.PI / 2, 0); }
+        const g = put(new THREE.Group(), 0, s * 2.35, 1.35);
+        this.chest.add(g);
+        for (let i = 0; i < 3; i++)
+          this.add(
+            g,
+            lathe(
+              [
+                [0, 0.9],
+                [0.6, 0.8],
+                [1.05, 0.42],
+                [1.24, 0],
+                [1.12, -0.14],
+              ],
+              20,
+            ),
+            i === 1 ? k.dark : k.main,
+            0,
+            s * i * 0.3,
+            -i * 0.4 + 0.1,
+            -s * (0.45 + i * 0.22),
+            0,
+            0,
+            1.14 - i * 0.1,
+          );
+        const A = this.arm(s, { sy: 2.35, sz: 1.05, r0: 0.7, r1: 0.58, r2: 0.84, up: 'dark', fore: 'main', u: 2.45, f: 2.5 });
+        if (s < 0) {
+          this.fist(A, 1.05);
+          const S = (this.sword = put(new THREE.Group(), 0.3, 0, 0.1));
+          A.hand.add(S);
+          this.add(S, limb(0.22, 0.22, 1.5), k.steel, 0, 0, -0.95);
+          for (const z of [-0.6, -0.3, 0.55])
+            this.add(
+              S,
+              lathe(
+                [
+                  [0.22, -0.08],
+                  [0.33, -0.05],
+                  [0.33, 0.05],
+                  [0.22, 0.08],
+                ],
+                14,
+              ),
+              k.dark,
+              0,
+              0,
+              z,
+            );
+          this.add(
+            S,
+            lathe(
+              [
+                [0, 0],
+                [0.2, 0.02],
+                [0.21, 0.5],
+                [0.2, 4.7],
+                [0.12, 5.05],
+                [0, 5.15],
+              ],
+              14,
+            ),
+            k.glow,
+            0,
+            0,
+            0.7,
+          );
+          this.lamp = this.add(
+            S,
+            lathe(
+              [
+                [0, 0],
+                [0.09, 0.05],
+                [0.09, 4.8],
+                [0, 4.95],
+              ],
+              10,
+            ),
+            k.glow,
+            0,
+            0,
+            0.75,
+          );
+        } else {
+          this.add(A.hand, ball(0.7), k.dark, 0.2, 0, 0, 0, 0, 0, [1.1, 1.05, 0.75]);
+          for (let i = 0; i < 4; i++) {
+            const y = (i - 1.5) * 0.36;
+            this.add(
+              A.hand,
+              horn(
+                [
+                  [0, 0, 0],
+                  [0.55, y * 0.35, 0.2],
+                  [1.15 - Math.abs(i - 1.4) * 0.1, y * 0.5, -0.12],
+                ],
+                0.2,
+              ),
+              k.dark,
+              0.55,
+              y,
+              0.06,
+            );
+          }
+          this.add(
+            A.hand,
+            horn(
+              [
+                [0, 0, 0],
+                [0.4, -0.4, 0.02],
+                [0.85, -0.45, -0.25],
+              ],
+              0.22,
+            ),
+            k.dark,
+            0.1,
+            -0.5,
+            -0.05,
+          );
+          this.add(
+            A.hand,
+            lathe(
+              [
+                [0.66, -0.4],
+                [0.98, -0.32],
+                [1.02, 0.1],
+                [0.84, 0.3],
+              ],
+              16,
+            ),
+            k.main,
+            -0.55,
+            0,
+            0,
+            0,
+            Math.PI / 2,
+            0,
+          );
+        }
       }
-      k.acc = red; this.mantle(2.5, 9, 'main2', 4.6);
+      k.acc = red;
+      this.mantle(2.5, 9, 'main2', 4.6);
     }
     if (L === 'king') {
-      this.torso(2.15, 1.6, 3.1, { plate: 'dark' }); put(H, .45, 0, 2.35); this.add(H, lathe([[0, -.75], [.5, -.7], [.78, -.1], [.82, .6], [.5, 1.05], [0, 1.1]], 18), k.dark, 0, 0, .2); this.add(H, plate([[-.55, -.9], [0, -1.25], [.55, -.9], [.75, .2], [.6, .75], [-.6, .75], [-.75, .2]], .2, .08), k.main, .66, 0, .2, Math.PI / 2, Math.PI / 2, 0); this.eyes(.88, .3, .32, .42, .11); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, l = i % 2 ? 1.1 : 1.9; this.add(H, plate([[-.3, 0], [.3, 0], [0, l]], .12, .05), k.acc, Math.cos(a) * .86, Math.sin(a) * .86, 1.0, Math.PI / 2, a + Math.PI / 2, 0); } this.add(H, lathe([[.84, 0], [.98, .05], [.98, .35], [.84, .4]], 24), k.acc, 0, 0, .8);
-      for (const s of [-1, 1]) { this.shoulder(s, 2.5, 1.45, 'spike', 1.15); const A = this.arm(s, { sy: 2.5, sz: 1.2, r0: .66, r1: .55, r2: .82, fore: 'acc', u: 2.5, f: 2.6 }); this.fist(A, 1.15, 3); const B2 = this.arm(s, { sy: 1.9, sz: -.2, r0: .5, r1: .42, r2: .6, u: 2.4, f: 2.4, lag: 9, off: [-.6, s * 1.5, -2.1] }); this.claws(B2, .95, 3, 1.5); } this.mantle(2.4, 8, 'main2', 3.4);
+      this.torso(2.15, 1.6, 3.1, { plate: 'dark' });
+      put(H, 0.45, 0, 2.35);
+      this.add(
+        H,
+        lathe(
+          [
+            [0, -0.75],
+            [0.5, -0.7],
+            [0.78, -0.1],
+            [0.82, 0.6],
+            [0.5, 1.05],
+            [0, 1.1],
+          ],
+          18,
+        ),
+        k.dark,
+        0,
+        0,
+        0.2,
+      );
+      this.add(
+        H,
+        plate(
+          [
+            [-0.55, -0.9],
+            [0, -1.25],
+            [0.55, -0.9],
+            [0.75, 0.2],
+            [0.6, 0.75],
+            [-0.6, 0.75],
+            [-0.75, 0.2],
+          ],
+          0.2,
+          0.08,
+        ),
+        k.main,
+        0.66,
+        0,
+        0.2,
+        Math.PI / 2,
+        Math.PI / 2,
+        0,
+      );
+      this.eyes(0.88, 0.3, 0.32, 0.42, 0.11);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU,
+          l = i % 2 ? 1.1 : 1.9;
+        this.add(
+          H,
+          plate(
+            [
+              [-0.3, 0],
+              [0.3, 0],
+              [0, l],
+            ],
+            0.12,
+            0.05,
+          ),
+          k.acc,
+          Math.cos(a) * 0.86,
+          Math.sin(a) * 0.86,
+          1.0,
+          Math.PI / 2,
+          a + Math.PI / 2,
+          0,
+        );
+      }
+      this.add(
+        H,
+        lathe(
+          [
+            [0.84, 0],
+            [0.98, 0.05],
+            [0.98, 0.35],
+            [0.84, 0.4],
+          ],
+          24,
+        ),
+        k.acc,
+        0,
+        0,
+        0.8,
+      );
+      for (const s of [-1, 1]) {
+        this.shoulder(s, 2.5, 1.45, 'spike', 1.15);
+        const A = this.arm(s, { sy: 2.5, sz: 1.2, r0: 0.66, r1: 0.55, r2: 0.82, fore: 'acc', u: 2.5, f: 2.6 });
+        this.fist(A, 1.15, 3);
+        const B2 = this.arm(s, { sy: 1.9, sz: -0.2, r0: 0.5, r1: 0.42, r2: 0.6, u: 2.4, f: 2.4, lag: 9, off: [-0.6, s * 1.5, -2.1] });
+        this.claws(B2, 0.95, 3, 1.5);
+      }
+      this.mantle(2.4, 8, 'main2', 3.4);
     }
   }
-  mantle(w, n, m, len) { this.cape = []; for (let i = 0; i < n; i++) { const y = (i / (n - 1) - .5) * w * 1.9, g = put(new THREE.Group(), -.9 - .25 * Math.cos(y) - i % 2 * .1, y, 1.2); this.add(g, plate([[-.36, 0], [.36, 0], [.46, -len], [0, -len - .8], [-.46, -len]], .06, .04), this.k[m], 0, 0, 0, Math.PI / 2, -Math.PI / 2, 0); this.chest.add(g); this.cape.push(g); } }
+  mantle(w, n, m, len) {
+    this.cape = [];
+    for (let i = 0; i < n; i++) {
+      const y = (i / (n - 1) - 0.5) * w * 1.9,
+        g = put(new THREE.Group(), -0.9 - 0.25 * Math.cos(y) - (i % 2) * 0.1, y, 1.2);
+      this.add(
+        g,
+        plate(
+          [
+            [-0.36, 0],
+            [0.36, 0],
+            [0.46, -len],
+            [0, -len - 0.8],
+            [-0.46, -len],
+          ],
+          0.06,
+          0.04,
+        ),
+        this.k[m],
+        0,
+        0,
+        0,
+        Math.PI / 2,
+        -Math.PI / 2,
+        0,
+      );
+      this.chest.add(g);
+      this.cape.push(g);
+    }
+  }
   whirl(c) {
-    const g = lathe([[.35, 0], [1.75, .25], [1.5, .9], [.85, 1.9], [.75, 2.7], [1.1, 3.6]], 40); this.wh = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, a: { value: C(c[2]) }, b: { value: C(c[0]) }, k: { value: 1 } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 p; uniform float t,k; uniform vec3 a,b; void main(){ float an=atan(p.y,p.x), h=p.z/3.6; float s=sin(an*3.+h*9.-t*17.), q=sin(an*5.-h*14.-t*23.); float al=smoothstep(.1,.35,s)*.85+smoothstep(.55,.7,q)*.6; al*=smoothstep(0.,.08,h)*(1.-smoothstep(.72,1.,h)); vec3 c=mix(b,a,smoothstep(.3,.8,s))*1.15+a*.9*step(.85,s); gl_FragColor=vec4(c,min(al,1.)*k); }` }); this.vortex = new THREE.Mesh(g, this.wh); this.vortex.position.z = 1.7; this.vortex.renderOrder = 3; this.body.add(this.vortex);
+    const g = lathe(
+      [
+        [0.35, 0],
+        [1.75, 0.25],
+        [1.5, 0.9],
+        [0.85, 1.9],
+        [0.75, 2.7],
+        [1.1, 3.6],
+      ],
+      40,
+    );
+    this.wh = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { t: { value: 0 }, a: { value: C(c[2]) }, b: { value: C(c[0]) }, k: { value: 1 } },
+      vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec3 p; uniform float t,k; uniform vec3 a,b; void main(){ float an=atan(p.y,p.x), h=p.z/3.6; float s=sin(an*3.+h*9.-t*17.), q=sin(an*5.-h*14.-t*23.); float al=smoothstep(.1,.35,s)*.85+smoothstep(.55,.7,q)*.6; al*=smoothstep(0.,.08,h)*(1.-smoothstep(.72,1.,h)); vec3 c=mix(b,a,smoothstep(.3,.8,s))*1.15+a*.9*step(.85,s); gl_FragColor=vec4(c,min(al,1.)*k); }`,
+    });
+    this.vortex = new THREE.Mesh(g, this.wh);
+    this.vortex.position.z = 1.7;
+    if (this.rig?.feet != null) this.vortex.visible = false;
+    if (this.rig?.whirl) this.vortex.scale.set(1.12, 1.12, this.rig.whirl);
+    this.vortex.renderOrder = 3;
+    this.body.add(this.vortex);
   }
   // which pose a fighter's state calls for right now
   target(f) {
-    const s = f.st, mv = f.M?.[s], pose = mv?.pose, an = this.an = mv ? animOf(f, mv) : null; if (an) return [an.pose || this.rest, an.pose ? an.k : 15]; if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : this.rest, 24]; if (pose || s === 'sp') { const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose], B = BASE[pose], at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f; for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40]; } if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13]; if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26]; if (s === 'blocked') return [POSE.guard, 30]; return [POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest, s === 'hurt' ? 38 : s === 'ko' ? 9 : 20];
+    const s = f.st === 'held' ? 'hurt' : f.st,
+      mv = f.M?.[s],
+      pose = mv?.pose,
+      an = (this.an = mv ? animOf(f, mv) : null);
+    if (an) return [an.pose || this.rest, an.pose ? an.k : 15];
+    if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : this.rest, 24];
+    if (pose || s === 'sp') {
+      const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose],
+        B = BASE[pose],
+        at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f;
+      for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40];
+    }
+    if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13];
+    if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26];
+    if (s === 'blocked') return [POSE.guard, 30];
+    return [
+      POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest,
+      s === 'hurt' ? 38 : s === 'ko' ? 9 : 20,
+    ];
   }
   update(dt, f, eye) {
-    this.t += dt; const t = this.t, p = this.pose, [T, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
+    this.t += dt;
+    const t = this.t,
+      p = this.pose,
+      [T0, k] = f ? this.target(f) : ((this.an = null), [this.show || this.rest, 10]),
+      T =
+        this.rig?.stoop && T0[0] > this.rig.stoop
+          ? [this.rig.stoop, ...T0.slice(1)]
+          : this.rig?.tall && T0 !== this.rest
+            ? this.raised(T0)
+            : T0,
+      br = Math.sin(t * 2.6),
+      live = !!this.an?.live,
+      S = { p, v: this.vel };
     // a pose that has lost its numbers would hide the fighter for good: start it again from rest
-    if (![...p, ...this.vel, ...this.sway.p, ...this.sway.v].every(Number.isFinite)) { for (let i = 0; i < p.length; i++) { p[i] = this.rest[i] ?? 0; this.vel[i] = 0; } this.sway.p.fill(0); this.sway.v.fill(0); }
-    for (let i = 0; i < 11; i++) { const [w, z] = SPRING[i]; spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? .9 : z, dt); }
+    if (![...p, ...this.vel, ...this.sway.p, ...this.sway.v].every(Number.isFinite)) {
+      for (let i = 0; i < p.length; i++) {
+        p[i] = this.rest[i] ?? 0;
+        this.vel[i] = 0;
+      }
+      this.sway.p.fill(0);
+      this.sway.v.fill(0);
+    }
+    for (let i = 0; i < 11; i++) {
+      const [w, z] = SPRING[i];
+      spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? 0.9 : z, dt);
+    }
     // at ease nobody stands still: the weight rolls from side to side, the shoulders follow it and the hands follow the shoulders, each a little later. A move takes over from it
-    const V = this.vel, ease = this.ease = (this.ease ?? 1) + ((!f || !this.an && !['sp', 'ko', 'hurt'].includes(f.st) ? 1 : .15) - (this.ease ?? 1)) * (1 - Math.exp(-dt * 7)), roll = Math.sin(t * 1.25) * ease, roll2 = Math.sin(t * 1.25 - .7) * ease, gv = f ? (f.v || 0) * f.dir + (f.st === 'move' ? (f.mv || 0) * f.dir * .22 : 0) : 0;
-    spring(this.sway, 0, soft(gv * .32, .24), 8, .5, dt); spring(this.sway, 1, soft(V[1] * .035, .16), 11, .5, dt); spring(this.sway, 2, soft((V[7] - V[4]) * .006, .14), 13, .55, dt); this.k.eye.value.copy(eye); this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
+    const V = this.vel,
+      ease = (this.ease =
+        (this.ease ?? 1) +
+        ((!f || (!this.an && !['sp', 'ko', 'hurt'].includes(f.st)) ? 1 : 0.15) - (this.ease ?? 1)) * (1 - Math.exp(-dt * 7))),
+      roll = Math.sin(t * 1.25) * ease,
+      roll2 = Math.sin(t * 1.25 - 0.7) * ease,
+      gv = f ? (f.v || 0) * f.dir + (f.st === 'move' ? (f.mv || 0) * f.dir * 0.22 : 0) : 0;
+    spring(this.sway, 0, soft(gv * 0.32, 0.24), 8, 0.5, dt);
+    spring(this.sway, 1, soft(V[1] * 0.035, 0.16), 11, 0.5, dt);
+    spring(this.sway, 2, soft((V[7] - V[4]) * 0.006, 0.14), 13, 0.55, dt);
+    this.k.eye.value.copy(eye);
+    this.k.flash.value = this.fl = Math.max(0, this.fl - dt * 9);
     // the whole body goes with the move: a turn, a leap, a dip of the horns, a lash of the tail
-    const mx = this.an?.x, mu = this.an?.u || 0, up = Math.sin(mu * Math.PI); this.hop = (this.hop || 0) + ((mx?.hop || 0) * up - (this.hop || 0)) * (1 - Math.exp(-dt * 30)); this.lash = (this.lash || 0) + (Math.min(1, up * (mx?.lash || 0)) - (this.lash || 0)) * (1 - Math.exp(-dt * 18)); const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0; this.body.rotation.z = spin; this.body.rotation.y = (mx?.dip || 0) * up; this.body.position.z = this.hop;
-    this.body.scale.setScalar(this.size); const c = this.chest; c.position.set((f && f.D ? Math.min(p[2], f.D * (this.wear || this.rig?.reach ? .35 : .32)) : p[2]) + Math.sin(t * 2.5) * .05 * ease, roll * .20, p[3] + (this.rig?.lift || 0) + br * .13 - Math.abs(roll) * .10); c.rotation.set(roll * .055 + this.sway.p[1], p[0] + this.sway.p[0] + br * .018, p[1] + roll2 * .07 + this.sway.p[2], 'ZYX');
-    this.head.rotation.set(Math.sin(t * 1.3) * .03 - roll2 * .05 - this.sway.p[1] * .8, p[10] - p[0] * .55 - this.sway.p[0] * .5 + Math.sin(t * 2.6 - .8) * .03, soft(-p[1] * .75 - soft(V[1] * .03, .2), .85) - roll2 * .05); c.updateMatrix();
+    const mx = this.an?.x,
+      mu = this.an?.u || 0,
+      up = Math.sin(mu * Math.PI);
+    this.hop = (this.hop || 0) + ((mx?.hop || 0) * up - (this.hop || 0)) * (1 - Math.exp(-dt * 30));
+    this.lash = (this.lash || 0) + (Math.min(1, up * (mx?.lash || 0)) - (this.lash || 0)) * (1 - Math.exp(-dt * 18));
+    const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0;
+    this.body.rotation.z = spin;
+    this.body.rotation.y = (mx?.dip || 0) * up;
+    this.body.position.z = this.hop;
+    this.body.scale.setScalar(this.size);
+    const c = this.chest;
+    c.position.set(
+      (f && f.D ? Math.min(p[2], f.D * (this.wear ? 0.35 : 0.32)) : p[2]) + Math.sin(t * 2.5) * 0.05 * ease,
+      roll * 0.2,
+      p[3] + (this.rig?.lift || 0) + br * 0.13 - Math.abs(roll) * 0.1,
+    );
+    c.rotation.set(roll * 0.055 + this.sway.p[1], p[0] + this.sway.p[0] + br * 0.018, p[1] + roll2 * 0.07 + this.sway.p[2], 'ZYX');
+    this.head.rotation.set(
+      Math.sin(t * 1.3) * 0.03 - roll2 * 0.05 - this.sway.p[1] * 0.8,
+      p[10] - p[0] * 0.55 - this.sway.p[0] * 0.5 + Math.sin(t * 2.6 - 0.8) * 0.03,
+      soft(-p[1] * 0.75 - soft(V[1] * 0.03, 0.2), 0.85) - roll2 * 0.05,
+    );
+    c.updateMatrix();
     for (const A of this.arms) {
-      const o = A.side < 0 ? 4 : 7, lag = A.side * .9, sp = Math.hypot(V[o], V[o + 1], V[o + 2]); a1.copy(A.sh).applyMatrix4(c.matrix);
-      a2.set(p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * .16 * ease, p[o + 1] + A.off[1] + roll2 * .16 + A.side * Math.min(.9, sp * .012) * (live ? .4 : 1), p[o + 2] + A.off[2] + Math.sin(t * 2.6 - .9 + lag) * .17 * ease);      /* a hand in flight swings wide: an arc, not a line */ if (A.lag) { A.at ||= a2.clone(); A.at.lerp(a2, 1 - Math.exp(-A.lag * dt)); a2.copy(A.at); } if (f && f.D && (f.M?.[f.st] || f.st === 'sp')) a2.x = Math.min(a2.x, (f.D - .2) / this.size); A.S ||= new V3(); A.H ||= new V3(); A.S.copy(a1); if (this.rig?.reach) a2.sub(a1).multiplyScalar(this.rig.reach).add(a1);      /* short arms: the same gesture, drawn in toward the shoulder */ A.H.copy(a2); }
+      const o = A.side < 0 ? 4 : 7,
+        lag = A.side * 0.9,
+        sp = Math.hypot(V[o], V[o + 1], V[o + 2]);
+      a1.copy(A.sh).applyMatrix4(c.matrix);
+      a2.set(
+        p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * 0.16 * ease,
+        p[o + 1] + A.off[1] + roll2 * 0.16 + A.side * Math.min(0.9, sp * 0.012) * (live ? 0.4 : 1),
+        p[o + 2] + A.off[2] + Math.sin(t * 2.6 - 0.9 + lag) * 0.17 * ease,
+      );
+      /* a hand in flight swings wide: an arc, not a line */ if (A.lag) {
+        A.at ||= a2.clone();
+        A.at.lerp(a2, 1 - Math.exp(-A.lag * dt));
+        a2.copy(A.at);
+      }
+      if (f && f.D && (f.M?.[f.st] || f.st === 'sp')) a2.x = Math.min(a2.x, (f.D - 0.2) / this.size);
+      A.S ||= new V3();
+      A.H ||= new V3();
+      A.S.copy(a1);
+      A.H.copy(a2);
+    }
     this.part(c);
     for (const A of this.arms) {
-      a1.copy(A.S); a4.subVectors(A.H, A.S); const d = a4.length(); a1.addScaledVector(a4, .22 * clamp(d / (A.u + A.f) - .55, 0, .5) / Math.max(d, .01)); a2.copy(A.H); this.solve(A, a1, a2);      // the shoulder goes out after the reach
+      a1.copy(A.S);
+      a4.subVectors(A.H, A.S);
+      const d = a4.length();
+      a1.addScaledVector(a4, (0.22 * clamp(d / (A.u + A.f) - 0.55, 0, 0.5)) / Math.max(d, 0.01));
+      a2.copy(A.H);
+      this.solve(A, a1, a2); // the shoulder goes out after the reach
       // the wrist trails the hand and flicks through when it stops. Small: the cuff has to turn inside the bracer
-      const o = A.side < 0 ? 4 : 7, W = A.w ||= { p: [0, 0], v: [0, 0] }; q.copy(A.hand.quaternion).invert(); a4.set(V[o], V[o + 1], V[o + 2]).applyQuaternion(q); spring(W, 0, soft(a4.z * .016, .15), 17, .42, dt); spring(W, 1, soft(-a4.y * .016, .13), 17, .42, dt); q.setFromEuler(e1.set(0, W.p[0], W.p[1])); A.hand.quaternion.multiply(q);
+      const o = A.side < 0 ? 4 : 7,
+        W = (A.w ||= { p: [0, 0], v: [0, 0] });
+      q.copy(A.hand.quaternion).invert();
+      a4.set(V[o], V[o + 1], V[o + 2]).applyQuaternion(q);
+      spring(W, 0, soft(a4.z * 0.016, 0.15), 17, 0.42, dt);
+      spring(W, 1, soft(-a4.y * 0.016, 0.13), 17, 0.42, dt);
+      q.setFromEuler(e1.set(0, W.p[0], W.p[1]));
+      A.hand.quaternion.multiply(q);
     }
-    if (this.rig) { this.drift(t, dt, f, p); }
-    if (this.wings) for (const { W, s, moth } of this.wings) { const act = f && f.st === 'sp' ? 1 : 0, fl = Math.sin(t * (moth ? 5.5 : 3.2) + act * t * 9) * (moth ? .24 : .1); W.rotation.set(0, moth ? .1 : 0, moth ? Math.PI - s * (1.02 + fl) : -s * (.75 + fl + act * .5)); if (!moth) W.rotation.x = s * .25; }
-    if (this.sword) { const s = f?.st, hot = s && f.M?.[s] && s !== 'sk', g = hot ? 1.3 : s === 'guard' || s === 'blocked' ? -.55 : s === 'sp' ? 1.9 : .5; this.sword.rotation.y += (g - this.sword.rotation.y) * (1 - Math.exp(-dt * (hot ? 26 : 12))); this.sword.rotation.x += ((s === 'guard' || s === 'blocked' ? -.7 : 0) - this.sword.rotation.x) * (1 - Math.exp(-dt * 16)); }
-    if (this.cape) this.cape.forEach((g, i) => { g.rotation.y = .35 + p[0] * -.7 + Math.sin(t * 3.4 + i * .8) * .1 + (f ? Math.min(.8, Math.abs(f.v || 0) * 1.2) : 0); }); if (this.gem) this.gem.rotation.x = t * 1.5;
-    if (this.pearl) this.pearl.position.set(.6 + p[2] * .3, 3.9 + Math.sin(t * 1.3) * .5, 9.6 + Math.sin(t * 2.2) * .35);
-    if (this.petals) this.petals.forEach((g, i) => { g.rotation.y = .5 + Math.sin(t * 2.4 + i * .7) * .09 - (i % 3) * .18; });
-    if (this.motes) this.motes.forEach((o, i) => { const u = (i / this.motes.length + t * (this.rise ? .35 : .12)) % 1, a = i * 2.39996 + t * (this.rise ? .5 : 1.1), r = 2.9 + (i % 3) * .5; o.position.set(Math.cos(a) * r, Math.sin(a) * r, this.rise ? 2.6 + u * 8 : 4.5 + Math.sin(u * TAU + i) * 2.6); o.scale.setScalar(this.rise ? Math.sin(u * Math.PI) + .05 : .7 + .3 * Math.sin(t * 4 + i)); });
-    if (this.coil && this.coilShape) { const n = this.coil.length, D = this.coilShape === 'dragon', pt = u => D ? new V3(p[2] * (1 - u) * .6 - .7 - Math.sin(u * Math.PI) * 4.6 + Math.sin(u * 9 - t * 2.2) * .9 * u, Math.sin(u * 8.5 - t * 2) * (1.0 + u * 2.4), 4.6 + Math.sin(u * Math.PI * 1.35) * 8.4 - u * 2.2) : new V3(-.9 - u * 4.6 + Math.sin(u * 5 - t * 3) * .5 * u, Math.sin(u * 4.2 - t * 2.6) * (.3 + u * 2.2), 4.3 - Math.sin(u * Math.PI) * 1.4 + u * u * (this.coilShape === 'fire' ? 5.5 : 2.4)); const lh = this.lash || 0, p0 = pt, pl = u => { const v = p0(u); v.x += lh * u * u * 8; v.y += lh * Math.sin(u * 3) * 3.4; return v; }; this.coil.forEach((o, i) => { const u = i / (n - 1), a = pl(u), b = pl(u + .02); o.position.copy(a); o.rotation.set(0, -Math.atan2(b.z - a.z, Math.hypot(b.x - a.x, b.y - a.y)), Math.atan2(a.y - b.y, a.x - b.x), 'ZYX'); }); }
-    else if (this.coil) this.coil.forEach((o, i) => { const u = i / 39, an = -t * 1.6 - u * 10.5, r = (.8 + u * 1.9) * (1 + (this.lash || 0) * u * 1.3); o.position.set(Math.cos(an) * r * .9 + p[2] * (1 - u) * .6, Math.sin(an) * r * .9, 5.0 - u * 3.0 + Math.sin(t * 3 + i) * .08); });
+    if (this.rig) {
+      this.drift(t, dt, f, p);
+    }
+    if (this.wings)
+      for (const { W, s, moth } of this.wings) {
+        const act = f && f.st === 'sp' ? 1 : 0,
+          fl = Math.sin(t * (moth ? 5.5 : 3.2) + act * t * 9) * (moth ? 0.24 : 0.1);
+        W.rotation.set(0, moth ? 0.1 : 0, moth ? Math.PI - s * (1.02 + fl) : -s * (0.75 + fl + act * 0.5));
+        if (!moth) W.rotation.x = s * 0.25;
+      }
+    if (this.sword) {
+      const s = f?.st,
+        hot = s && f.M?.[s] && s !== 'sk',
+        W = this.rig?.swing || SWING,
+        g = hot ? W[1] : s === 'guard' || s === 'blocked' ? W[2] : s === 'sp' ? W[3] : W[0];
+      this.sword.rotation.y += (g - this.sword.rotation.y) * (1 - Math.exp(-dt * (hot ? 26 : 12)));
+      this.sword.rotation.x += ((s === 'guard' || s === 'blocked' ? -0.7 : 0) - this.sword.rotation.x) * (1 - Math.exp(-dt * 16));
+    }
+    if (this.cape)
+      this.cape.forEach((g, i) => {
+        g.rotation.y = 0.35 + p[0] * -0.7 + Math.sin(t * 3.4 + i * 0.8) * 0.1 + (f ? Math.min(0.8, Math.abs(f.v || 0) * 1.2) : 0);
+      });
+    if (this.gem) this.gem.rotation.x = t * 1.5;
+    if (this.pearl) this.pearl.position.set(p[7] + 1.0, p[8] + Math.sin(t * 1.3) * 0.22, p[9] + 2.0 + Math.sin(t * 2.2) * 0.22); // it hangs over his open left hand
+    if (this.petals)
+      this.petals.forEach((g, i) => {
+        g.rotation.y = 0.5 + Math.sin(t * 2.4 + i * 0.7) * 0.09 - (i % 3) * 0.18;
+      });
+    if (this.motes)
+      this.motes.forEach((o, i) => {
+        const u = (i / this.motes.length + t * (this.rise ? 0.35 : 0.12)) % 1,
+          a = i * 2.39996 + t * (this.rise ? 0.5 : 1.1),
+          r = 2.9 + (i % 3) * 0.5;
+        o.position.set(Math.cos(a) * r, Math.sin(a) * r, this.rise ? 2.6 + u * 8 : 4.5 + Math.sin(u * TAU + i) * 2.6);
+        o.scale.setScalar(this.rise ? Math.sin(u * Math.PI) + 0.05 : 0.7 + 0.3 * Math.sin(t * 4 + i));
+      });
+    if (this.coil && this.coilShape) {
+      const n = this.coil.length,
+        D = this.coilShape === 'dragon',
+        pt = (u) =>
+          D
+            ? new V3(
+                p[2] * (1 - u) * 0.6 - 0.7 - Math.sin(u * Math.PI) * 4.6 + Math.sin(u * 9 - t * 2.2) * 0.9 * u,
+                Math.sin(u * 8.5 - t * 2) * (1.0 + u * 2.4),
+                4.6 + Math.sin(u * Math.PI * 1.35) * 8.4 - u * 2.2,
+              )
+            : new V3(
+                -0.9 - u * 4.6 + Math.sin(u * 5 - t * 3) * 0.5 * u,
+                Math.sin(u * 4.2 - t * 2.6) * (0.3 + u * 2.2),
+                4.3 - Math.sin(u * Math.PI) * 1.4 + u * u * (this.coilShape === 'fire' ? 5.5 : 2.4),
+              );
+      const lh = this.lash || 0,
+        p0 = pt,
+        pl = (u) => {
+          const v = p0(u);
+          v.x += lh * u * u * 8;
+          v.y += lh * Math.sin(u * 3) * 3.4;
+          return v;
+        };
+      this.coil.forEach((o, i) => {
+        const u = i / (n - 1),
+          a = pl(u),
+          b = pl(u + 0.02);
+        o.position.copy(a);
+        o.rotation.set(0, -Math.atan2(b.z - a.z, Math.hypot(b.x - a.x, b.y - a.y)), Math.atan2(a.y - b.y, a.x - b.x), 'ZYX');
+      });
+    } else if (this.coil)
+      this.coil.forEach((o, i) => {
+        const u = i / 39,
+          an = -t * 1.6 - u * 10.5,
+          r = (0.8 + u * 1.9) * (1 + (this.lash || 0) * u * 1.3);
+        o.position.set(Math.cos(an) * r * 0.9 + p[2] * (1 - u) * 0.6, Math.sin(an) * r * 0.9, 5.0 - u * 3.0 + Math.sin(t * 3 + i) * 0.08);
+      });
     if (this.wyrm || this.rig?.chain?.kind === 'sky') {
-      const F0 = f && f.st === 'sp' && f.spk === 'zephyrax' ? f.f : 0, up = F0 ? (F0 < 22 ? Math.sin(Math.min(1, F0 / 20) * Math.PI / 2) : F0 < 32 ? 1 - ((F0 - 22) / 10) ** 2 : 0) : 0; this.air = (this.air || 0) + (up - (this.air || 0)) * (1 - Math.exp(-dt * 40)); this.body.position.z = this.air * 5 + this.hop; if (this.wyrm) this.jaw.rotation.y = .3 + .1 * Math.sin(t * 1.9) + (F0 ? .35 : 0); for (const { w, s } of this.whisk || []) w.rotation.set(Math.sin(t * 2.3 + s) * .14, Math.sin(t * 1.7) * .1, s * Math.sin(t * 2.0 + s * .6) * .16);
+      const F0 = f && f.st === 'sp' && f.spk === 'zephyrax' ? f.f : 0,
+        up = F0 ? (F0 < 22 ? Math.sin((Math.min(1, F0 / 20) * Math.PI) / 2) : F0 < 32 ? 1 - ((F0 - 22) / 10) ** 2 : 0) : 0;
+      this.air = (this.air || 0) + (up - (this.air || 0)) * (1 - Math.exp(-dt * 40));
+      this.body.position.z = this.air * 5 + this.hop;
+      if (this.wyrm) this.jaw.rotation.y = 0.3 + 0.1 * Math.sin(t * 1.9) + (F0 ? 0.35 : 0);
+      for (const { w, s } of this.whisk || [])
+        w.rotation.set(Math.sin(t * 2.3 + s) * 0.14, Math.sin(t * 1.7) * 0.1, s * Math.sin(t * 2.0 + s * 0.6) * 0.16);
       // chest, one and a half slow turns round the vortex, then out behind and up over its own shoulder
-      if (!this.wyrm) { this.wh.uniforms.t.value = t; this.fx?.(t); return; }
-      const W = this.wp ||= { c: new THREE.CatmullRomCurve3(Array.from({ length: 13 }, () => new V3()), false, 'centripetal'), n: new V3(), b: new V3(), t: new V3(), m: new THREE.Matrix4() }, P = W.c.points, sw = (i, k) => Math.sin(t * 1.5 - i * .75) * k; P[0].set(p[2] - .15, 0, p[3] - 1.0 + br * .12); P[1].set(p[2] * .6 - .35, .35, p[3] - 2.2);
-      for (let i = 0; i < 7; i++) { const a = 2.5 + i * 1.32, R = 1.5 + i * .17; P[2 + i].set(Math.cos(a) * R + p[2] * .3 * (1 - i / 7), Math.sin(a) * R, 4.0 - i * .3 + sw(i, .07)); } P[9].set(-4.1, 1.0 + sw(9, .25), 2.9); P[10].set(-5.3 + sw(10, .25), .4 + sw(10, .5), 5.6); P[11].set(-4.2 + sw(11, .5), -.3 + sw(11, .7), 8.6); P[12].set(-5.0 + sw(12, .9), sw(12, 1), 11.2 + sw(12, .3));
-      W.c.updateArcLengths(); W.n.set(-1, 0, 0); this.wyrm.forEach((g, i) => { const u = i / (this.wyrm.length - 1); W.c.getPointAt(u, g.position); W.c.getTangentAt(u, W.t); W.n.addScaledVector(W.t, -W.n.dot(W.t)).normalize(); W.b.crossVectors(W.t, W.n); W.m.makeBasis(W.n, W.b, W.t); g.quaternion.setFromRotationMatrix(W.m); });
+      if (!this.wyrm) {
+        this.wh.uniforms.t.value = t;
+        this.fx?.(t);
+        return;
+      }
+      const W = (this.wp ||= {
+          c: new THREE.CatmullRomCurve3(
+            Array.from({ length: 13 }, () => new V3()),
+            false,
+            'centripetal',
+          ),
+          n: new V3(),
+          b: new V3(),
+          t: new V3(),
+          m: new THREE.Matrix4(),
+        }),
+        P = W.c.points,
+        sw = (i, k) => Math.sin(t * 1.5 - i * 0.75) * k;
+      P[0].set(p[2] - 0.15, 0, p[3] - 1.0 + br * 0.12);
+      P[1].set(p[2] * 0.6 - 0.35, 0.35, p[3] - 2.2);
+      for (let i = 0; i < 7; i++) {
+        const a = 2.5 + i * 1.32,
+          R = 1.5 + i * 0.17;
+        P[2 + i].set(Math.cos(a) * R + p[2] * 0.3 * (1 - i / 7), Math.sin(a) * R, 4.0 - i * 0.3 + sw(i, 0.07));
+      }
+      P[9].set(-4.1, 1.0 + sw(9, 0.25), 2.9);
+      P[10].set(-5.3 + sw(10, 0.25), 0.4 + sw(10, 0.5), 5.6);
+      P[11].set(-4.2 + sw(11, 0.5), -0.3 + sw(11, 0.7), 8.6);
+      P[12].set(-5.0 + sw(12, 0.9), sw(12, 1), 11.2 + sw(12, 0.3));
+      W.c.updateArcLengths();
+      W.n.set(-1, 0, 0);
+      this.wyrm.forEach((g, i) => {
+        const u = i / (this.wyrm.length - 1);
+        W.c.getPointAt(u, g.position);
+        W.c.getTangentAt(u, W.t);
+        W.n.addScaledVector(W.t, -W.n.dot(W.t)).normalize();
+        W.b.crossVectors(W.t, W.n);
+        W.m.makeBasis(W.n, W.b, W.t);
+        g.quaternion.setFromRotationMatrix(W.m);
+      });
     }
-    if (this.tail || this.rig?.chain?.kind === 'sting') { const sting = this.an?.x?.tail, st = f && (f.st === 'sp' || sting), hit = st && (sting ? this.an.live : f.f > 10 && f.f < 26), tx = hit ? Math.min(13.2, (f.D || 12) + .4) : st ? -2.2 : 2.8 + Math.sin(t * 1.7) * .4, tz = hit ? 6.4 : 11.6 + br * .3; this.tt ||= [3, 11]; const g = 1 - Math.exp(-(hit ? 46 : 9) * dt); this.tt[0] += (tx - this.tt[0]) * g; this.tt[1] += (tz - this.tt[1]) * g; const B = [[p[2] - .6, 4.4], [-5.2, 5.2], [-3.8, 14.2], this.tt], bz = (u, j) => (1 - u) ** 3 * B[0][j] + 3 * (1 - u) ** 2 * u * B[1][j] + 3 * (1 - u) * u * u * B[2][j] + u ** 3 * B[3][j]; this.tail?.forEach((o, i) => { const u = (i + .6) / 12.6, e = .02; o.position.set(bz(u, 0), Math.sin(t * 2 + i * .4) * .12, bz(u, 1)); const dx = bz(Math.min(1, u + e), 0) - bz(u - e, 0), dz = bz(Math.min(1, u + e), 1) - bz(u - e, 1); o.rotation.set(0, Math.atan2(dx, dz), 0); }); }
-    this.wh.uniforms.t.value = t; this.vortex.position.x = p[2] * .3; if (this.plume) this.plume.rotation.y = Math.sin(t * 4) * .06; this.fx?.(t);
+    if (this.tail || this.rig?.chain?.kind === 'sting') {
+      const sting = this.an?.x?.tail,
+        st = f && (f.st === 'sp' || sting),
+        hit = st && (sting ? this.an.live : f.f > 10 && f.f < 26),
+        tx = hit ? Math.min(13.2, (f.D || 12) + 0.4) : st ? -2.2 : 2.8 + Math.sin(t * 1.7) * 0.4,
+        tz = hit ? 6.4 : 11.6 + br * 0.3;
+      this.tt ||= [3, 11];
+      const g = 1 - Math.exp(-(hit ? 46 : 9) * dt);
+      this.tt[0] += (tx - this.tt[0]) * g;
+      this.tt[1] += (tz - this.tt[1]) * g;
+      const B = [[p[2] - 0.6, 4.4], [-5.2, 5.2], [-3.8, 14.2], this.tt],
+        bz = (u, j) => (1 - u) ** 3 * B[0][j] + 3 * (1 - u) ** 2 * u * B[1][j] + 3 * (1 - u) * u * u * B[2][j] + u ** 3 * B[3][j];
+      this.tail?.forEach((o, i) => {
+        const u = (i + 0.6) / 12.6,
+          e = 0.02;
+        o.position.set(bz(u, 0), Math.sin(t * 2 + i * 0.4) * 0.12, bz(u, 1));
+        const dx = bz(Math.min(1, u + e), 0) - bz(u - e, 0),
+          dz = bz(Math.min(1, u + e), 1) - bz(u - e, 1);
+        o.rotation.set(0, Math.atan2(dx, dz), 0);
+      });
+    }
+    this.wh.uniforms.t.value = t;
+    this.vortex.position.x = p[2] * 0.3;
+    if (this.plume) this.plume.rotation.y = Math.sin(t * 4) * 0.06;
+    this.fx?.(t);
   }
   // hands keep out of each other, and out of the face
   part(c) {
-    const [A, B] = this.arms; if (!A || !B || !this.rig) return; const R = this.rig, r = R.hr || R.r2 * .8, face = R.face || [[.2, 0, .2, (R.gear?.head?.r || .9) * .9]]; this.head.updateMatrix();
-    for (const Q of this.arms) if (!Q.lag) for (const [x, y, z, s] of face) { a4.set(x, y, z).applyMatrix4(this.head.matrix).applyMatrix4(c.matrix); a5.subVectors(Q.H, a4); const d = a5.length(), n = s + r; if (d < n) { a5.y += Q.side * .35 * n; a5.normalize(); Q.H.addScaledVector(a5, n - d); } }
-    a5.subVectors(B.H, A.H); const d = a5.length(), n = r * 2; if (d < n) { a5.y += .3 * n; a5.normalize().multiplyScalar((n - d) / 2); B.H.add(a5); A.H.sub(a5); }
+    const [A, B] = this.arms;
+    if (!A || !B || !this.rig) return;
+    const R = this.rig,
+      r = R.hr || R.r2 * 0.8,
+      face = R.face || [[0.2, 0, 0.2, (R.gear?.head?.r || 0.9) * 0.9]];
+    this.head.updateMatrix();
+    for (const Q of this.arms)
+      if (!Q.lag)
+        for (const [x, y, z, s] of face) {
+          a4.set(x, y, z).applyMatrix4(this.head.matrix).applyMatrix4(c.matrix);
+          a5.subVectors(Q.H, a4);
+          const d = a5.length(),
+            n = s + r;
+          if (d < n) {
+            a5.y += Q.side * 0.35 * n;
+            a5.normalize();
+            Q.H.addScaledVector(a5, n - d);
+          }
+        }
+    a5.subVectors(B.H, A.H);
+    const d = a5.length(),
+      n = r * 2;
+    if (d < n) {
+      a5.y += 0.3 * n;
+      a5.normalize().multiplyScalar((n - d) / 2);
+      B.H.add(a5);
+      A.H.sub(a5);
+    }
   }
   solve(A, S, H) {
-    dir.subVectors(H, S); let d = dir.length(); const mx = (A.u + A.f) * 1.32, st = Math.max(1, d / (A.u + A.f) * 1.002); if (d > mx) { dir.multiplyScalar(mx / d); d = mx; } const u = A.u * st, f = A.f * st, c = Math.min(1, Math.max(-1, (u * u + d * d - f * f) / (2 * u * d))), h = Math.sqrt(1 - c * c) * u; dir.normalize(); a3.set(-.55, A.side * .75, -.65); a3.addScaledVector(dir, -a3.dot(dir)).normalize(); el.copy(S).addScaledVector(dir, u * c).addScaledVector(a3, h);      // elbows down, out and back
-    this.aim(A.up, S, el, a3, st); A.hand.position.copy(S).addScaledVector(dir, d); this.aim(A.fo, el, A.hand.position, a3, st); const z = m4.elements; dir.subVectors(A.hand.position, el).normalize(); a2.set(0, 0, 1); a2.addScaledVector(dir, -a2.dot(dir)); if (a2.lengthSq() < .02) a2.set(-1, 0, 0); a2.normalize(); a1.crossVectors(a2, dir); m4.makeBasis(dir, a1, a2); A.hand.quaternion.setFromRotationMatrix(m4);
+    dir.subVectors(H, S);
+    let d = dir.length();
+    const mx = (A.u + A.f) * 1.32,
+      st = Math.max(1, (d / (A.u + A.f)) * 1.002);
+    if (d > mx) {
+      dir.multiplyScalar(mx / d);
+      d = mx;
+    }
+    const u = A.u * st,
+      f = A.f * st,
+      c = Math.min(1, Math.max(-1, (u * u + d * d - f * f) / (2 * u * d))),
+      h = Math.sqrt(1 - c * c) * u;
+    dir.normalize();
+    a3.set(-0.55, A.side * 0.75, -0.65);
+    a3.addScaledVector(dir, -a3.dot(dir)).normalize();
+    el.copy(S)
+      .addScaledVector(dir, u * c)
+      .addScaledVector(a3, h); // elbows down, out and back
+    this.aim(A.up, S, el, a3, st);
+    A.hand.position.copy(S).addScaledVector(dir, d);
+    this.aim(A.fo, el, A.hand.position, a3, st);
+    const z = m4.elements;
+    dir.subVectors(A.hand.position, el).normalize();
+    a2.set(0, 0, 1);
+    a2.addScaledVector(dir, -a2.dot(dir));
+    if (a2.lengthSq() < 0.02) a2.set(-1, 0, 0);
+    a2.normalize();
+    a1.crossVectors(a2, dir);
+    m4.makeBasis(dir, a1, a2);
+    A.hand.quaternion.setFromRotationMatrix(m4);
   }
-  aim(g, a, b, pole, st) { const z = new V3().subVectors(b, a).normalize(), x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(), y = new V3().crossVectors(z, x); m4.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(m4); g.position.copy(a); g.scale.set(1, 1, st); }
-  pose_(n) { this.show = n === 'idle' ? this.rest : POSE[n] || this.rest; }
-  dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
+  aim(g, a, b, pole, st) {
+    const z = new V3().subVectors(b, a).normalize(),
+      x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(),
+      y = new V3().crossVectors(z, x);
+    m4.makeBasis(x, y, z);
+    g.quaternion.setFromRotationMatrix(m4);
+    g.position.copy(a);
+    g.scale.set(1, 1, st);
+  }
+  // long legs: every shared pose, stood that much higher so the feet stay out of the floor
+  raised(T) {
+    const o = (this.high_ ||= []),
+      h = this.rig.tall;
+    for (let i = 0; i < T.length; i++) o[i] = T[i] + (i === 3 || i === 6 || i === 9 ? h : 0);
+    return o;
+  }
+  pose_(n) {
+    this.show = n === 'idle' ? this.rest : POSE[n] || this.rest;
+  }
+  dispose(r) {
+    const own = Object.values(SCULPT).flatMap((o) => Object.values(o));
+    this.root.traverse((o) => {
+      if (o.geometry && !o.geometry.userData.kept && !own.includes(o.geometry)) o.geometry.dispose();
+    });
+    this.sk?.skeleton.dispose();
+    for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r);
+  }
 }
-export { put };
+export { put, POSE };

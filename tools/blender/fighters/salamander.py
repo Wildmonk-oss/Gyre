@@ -1,14 +1,17 @@
 """Cinderling: a fire salamander, small-waisted and quick, with the fire of the old stories in it.
 From life: smooth wet skin, a rounded snout, big dark bulging eyes, a swollen pored gland behind each eye, bold blotches in two rows from the glands down
 either side of the spine, grooves between the ribs along the flank, slim limbs, four round-tipped fingers, a round tapering tail.
-From the bestiaries: it is born in flame, so tongues of it rise from the glands and the spine and the tail ends in one."""
+From the bestiaries: it is born in flame, so tongues of it rise from the glands and the spine and the tail ends in one.
+Over that, one garment: a sorcerer's black robe, open down the front, pinned at the throat and tied with a rope, burnt along every hem and through at the back where his spine is alight."""
 from kit import *
 from hands import *
+from parts import rope
 
 def build():
-    F = Fighter('salamander', dict(u=2.5, f=2.6, sh=[-.1, 1.42, .85], rest=[1.8, 3.2, -2.1], head=[.35, 2.0], r0=.52, r1=.42, r2=.46, tor=dict(w=1.4, d=1.05, h=2.7),
+    F = Fighter('salamander', dict(feet=2.15, aside=5.8, wide=1.05, whirl=.5, u=2.5, f=2.6, sh=[-.1, 1.42, .85], rest=[1.8, 3.2, -2.1], head=[.35, 2.0], r0=.52, r1=.42, r2=.46, tor=dict(w=1.4, d=1.05, h=2.7),
         chain=dict(kind='brand', at=[-.45, 0, -2.15], dir=[-1, 0, -.35], up=[0, 0, 1], len=9, n=16), motes='fire',
-        hang=[dict(name='jaw', on='head', at=[.2, 0, 1.92], jaw=.5), dict(name='legL', on='chest', at=[-.2, .55, -2.15], x=.06, y=.09, drag=.5, rate=2.7)],
+        hang=[dict(name='jaw', on='head', at=[.2, 0, 1.92], jaw=.5), dict(name='legL', on='chest', at=[-.2, .55, -2.15], x=.06, y=.09, drag=.5, rate=2.7),
+              dict(name='robeL', on='chest', at=[.35, .62, -.7], x=.05, y=.07, drag=.42, rate=2.1), dict(name='tailsL', on='chest', at=[-.6, .5, -.7], y=.07, x=.05, drag=.5, rate=1.8, ph=.8), dict(name='flask', on='chest', at=[.62, .92, -.62], x=.10, y=.12, drag=.6, rate=2.6)],
         gear=dict(head=dict(t=[-.4, 1.0, .2], b=[.95, .85], c=1.15, r=1.0), sh=.85)))
     hd = lambda *P: F.headf(P); one = lambda f, *p: f(p)[0]; T = []
     def flame(P, r, on, flat=.55, up=(0, 1, 0), hot=0, m=26):
@@ -56,4 +59,32 @@ def build():
     eye = [ball(e, .33, None, 'dark', 'head', 18), lathe([(.02, .30), (.20, .275), (.21, .30), (.10, .345), (.02, .35)], e, f, 18, col='glow', on='head'), ball(e + f * .345, (.045, .045, .14), None, 'dark', 'head', 10)]
     # a heavy lid, low towards the nose: a temper
     def lid(u, v): a = (u - .5) * 2.9; p = f * math.cos(a) + k * math.sin(a); t = math.radians(24 + 13 * a) + v * math.radians(105 - 13 * a); return e + .385 * (p * math.cos(t) + h * math.sin(t))
-    F.add(pair(eye + shell(lid, 18, 9, .09, col='main', on='head'))); return F
+    F.add(pair(eye + shell(lid, 18, 9, .09, col='main', on='head')))
+    # ---- the robe: open down the front, tied once, burnt along every edge
+    X, Z = A(1, 0, 0), A(0, 0, 1); R = lambda z: np.interp(z, [-3.0, -2.4, -1.6, -1.1, -.7, 0, .7, 1.2, 1.6], [1.66, 1.50, 1.18, 1.03, 1.0, 1.29, 1.36, 1.22, .92]); O = lambda z: np.interp(z, [-3, -.7, 0, 1.2], [.06, .02, -.02, -.10])
+    wide = lambda z: np.interp(z, [-3, -1.6, -.7, .2, 1.0, 1.6], [.95, .66, .46, .56, .22, .03])      # half the angle it stands open in front
+    def ember(q, on, r=.045): return loft(q, [r * (.7 + .6 * abs(math.sin(i * 1.9))) for i in range(len(q))], 5, len(q), cap=.3, col='glow', on=on)
+    def upper(u, v): z = -.78 + 2.38 * v; g = wide(z); a = g + (2 * math.pi - 2 * g) * u; r = R(z) + .05 * math.cos(a * 7 + z * 2) * step(.3, -.6, z); return A(O(z) + r * .92 * math.cos(a), r * 1.06 * math.sin(a), z)
+    F.add(shell(upper, 44, 11, .10, 0, col='dark'))
+    def hem(a0, a1, top, bot, on, n=27, torn=.55, seed=1, fold=3.0, m=9):
+        rg = np.random.default_rng(seed); J = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, 10), rg.random(10)); J = J * .75 + .25 * rg.random(n)
+        def f(u, v): a = a0 + (a1 - a0) * u; i = min(n - 1, int(round(u * (n - 1)))); z = top + (bot + torn * J[i] - top) * v; r = R(z) + .04 + (.02 + .15 * v) * math.cos((u * fold + .15) * 2 * math.pi); return A(O(z) + r * .94 * math.cos(a) - .10 * v * v, r * 1.06 * math.sin(a), z)
+        return [g.set(on=on) for g in shell(f, n, m, .09, 0, col='dark')] + [ember([f(u, 1) for u in np.linspace(0, 1, n)], on)]
+    F.add(pair(hem(.40, 1.66, -.66, -2.75, 'robeL', seed=4)), pair(hem(1.54, 2.74, -.62, -3.0, 'tailsL', n=21, seed=9, fold=2.0)))      # the back is split for his tail
+    def bell(fr, z0, z1, r0, r1, seed, n=30):                               # a sleeve that falls open, longest underneath
+        rg = np.random.default_rng(seed); J = np.interp(np.linspace(0, 1, n + 1)[:-1], np.linspace(0, 1, 8), np.append(rg.random(7), 0)); dn = fr((0, 0, 0))[0]; d = lambda a: fr((math.cos(a), math.sin(a), 0))[0] - dn
+        def f(u, v): a = u * 2 * math.pi; w = d(a); low = max(0, -w[2]); i = int(round(u * n)) % n; r = r0 + (r1 - r0) * v ** 1.6; z = z0 + (z1 - z0) * v * (1 - .16 * J[i]); return fr((r * math.cos(a), r * math.sin(a), z))[0] - Z * low * .75 * v ** 1.8
+        return [g.set(on='armL') for g in shell(f, n, 8, .08, 0, col='dark', closed=True)] + [ember([f(u, 1) for u in np.linspace(0, 1, n + 1)], 'foL')]
+    for s in (0, 1): g = [loft([F.sh + A(-.05, -.55, .15), F.sh + A(0, 0, .04), one(F.up, 0, 0, .8), one(F.up, 0, 0, 1.8), F.el], [.60, .68, .60, .55, .58], 16, 24, col='dark', on='armL')] + bell(F.fo, -.28, 1.25, .58, .84, 20 + s); F.add(g if s == 0 else [q.flip() for q in g])
+    def cape(u, v): a = .20 + (2 * math.pi - .40) * u; r = .86 + (.86 + .34 * abs(math.sin(a)) ** 2) * v ** .85; z = 1.80 - .24 * v - 1.00 * v * v - .10 * math.cos(a * 8) * v; return A(-.08 + r * .88 * math.cos(a), r * 1.04 * math.sin(a), z)
+    F.add(shell(cape, 45, 8, .09, 0, col='dark'), ember([cape(u, 1) for u in np.linspace(0, 1, 46)], 'body', .035))
+    def collar(u, v): a = .62 + (2 * math.pi - 1.24) * u; f_ = math.cos(a); pk = math.exp(-((abs(u - .5) - .43) / .07) ** 2); r = .84 + .22 * v + .52 * v * v; return A(-.12 + r * .95 * f_, r * 1.06 * math.sin(a), 1.62 + (.62 + .20 * pk - .22 * max(0, f_)) * v)
+    F.add(shell(collar, 33, 7, .10, .045, 'main', 'dark', 'neck'))
+    pin = A(.86, 0, 1.30); F.add(lathe([(.04, .17), (.16, .16), (.24, .10), (.33, .07), (.36, .0), (.33, -.06), (.05, -.08)], pin, (1, 0, .30), 22, col='acc'), lathe([(.03, .21), (.12, .19), (.15, .14)], pin, (1, 0, .30), 6, col='glow'))
+    # ---- the rope, and what hangs on it
+    a_ = np.linspace(0, 2 * math.pi, 49)[:-1]; wr = lambda a, dz=0, k=.10: A(O(-.7) + (R(-.7) + k) * .94 * math.cos(a), (R(-.7) + k) * 1.06 * math.sin(a), -.70 + dz)
+    F.add(rope([wr(a, -.04 * math.cos(a)) for a in a_], .11, 9, 'acc', closed=True), rope([wr(a, -.20 - .04 * math.sin(a * 2), .12) for a in a_], .10, 9, 'acc', closed=True))
+    kn = wr(0, -.12, .20); F.add(ball(kn, (.16, .20, .18), None, 'acc', n=12)); [F.add(rope([kn, kn + A(.10, s * .10, -.30), kn + A(.06, s * .16, -.62), kn + A(.02, s * .20, -l)], .085, 3, 'acc', n=20), lathe([(.03, .10), (.10, .05), (.09, -.05), (.15, -.34), (.04, -.36)], kn + A(.02, s * .20, -l), Z, 9, col='acc')) for s, l in ((1, .92), (-1, .76))]
+    fk = wr(.95, -.80, .34); F.add(rope([wr(.95, -.15, .14), wr(.95, -.35, .26), fk + A(0, 0, .34)], .06, 2, 'acc', 'flask', n=14), [g.set(on='flask') for g in [lathe([(.04, -.36), (.22, -.33), (.35, -.16), (.38, .02), (.31, .20), (.14, .33), (.13, .46), (.19, .49), (.18, .53), (.05, .54)], fk + A(0, 0, -.10), Z, 20, col='main'), lathe([(.10, .0), (.13, .02), (.12, .17), (.09, .18)], fk + A(0, 0, .42), Z, 10, col='steel')]], [ball(fk + A(.24 * math.cos(a), .24 * math.sin(a), z), .12, None, 'glow', 'flask', 10) for a, z in ((.2, -.18), (1.3, -.02), (2.6, -.2), (-.9, -.06), (.6, .08))])
+    for i, (a, tz) in enumerate(((-.80, .10), (-1.06, .22), (-1.34, .04))): c0 = wr(a, -.12, .20); ax = unit(A(.10, .16 * (i - 1), 1)); F.add(lathe([(.06, -.44), (.15, -.44), (.15, .44 + tz), (.12, .44 + tz), (.12, .36 + tz), (.05, .36 + tz), (.05, .45 + tz), (.02, .45 + tz)], c0, ax, 12, col='steel'), lathe([(.155, -.05), (.175, -.04), (.175, .04), (.155, .05)], c0 + ax * .05, ax, 12, col='main'))
+    return F

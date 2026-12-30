@@ -1,554 +1,305 @@
-// Gyrebound: screens, input, and the loop that hands control back and forth between the physics battle and the avatar fight.
+// Gyromancer: starts everything, and runs the loop that hands control back and forth between the physics battle and the avatar fight. The screens and the fight are in app/.
 import * as THREE from 'three';
-import { makeArena, ARENA_PRESETS } from '../physics.js';
-import { Stage } from '../render.js';
-import { Player } from '../player.js';
-import { Sound } from '../audio.js';
-import { statsOf } from '../random.js';
+import { ARENA_PRESETS, makeArena } from '../physics.js';
 import { FightView } from './view.js';
-import { Brawl, STASIS, linedUp, exitFrom, BITS, TYPES, BEATIT, BEATS } from './brawl.js';
-import { pack } from './host.js';
-import { finishOf, FINISH } from './stadiums.js';
-import { fetchSculpt, SCULPT } from './avatar.js';
-import { PROLOGUE, ACT_STORY, ENDING, SAYS, LEGENDS } from './lore.js';
-const SCULPTED = { bull: 1, raptor: 1, knight: 1, serpent: 1, scorpion: 1, moth: 1, dragon: 1, hellbender: 1, salamander: 1, mantis: 1, beetle: 1, king: 1, warlord: 1, wyrm: 1 };
-import { Fight, Brain, NONE, HABITS } from './fight.js';
-import { Run, answerTo, assemble, fighter, ROWS, clamp, DRAFT } from './run.js';
-import { STANCES } from './bake.js';
-import { TIPS, AVATARS, GIMMICKS, STARTERS, BOSSES, ACTS, EVENTS, METALS, MATS, BLADES, TRAITS } from './data.js';
-import { icon, info, says, card as cardOf } from './icons.js';
-import { STATS, bitText, moveText } from './plain.js';
-import { Sfx } from './sfx.js';
-import { MOVE_LIST, SLOTS, moveName } from './moves.js';
-import { KITS, TWISTS, RULES, VERSUS } from './kits.js';
-import { LAUNCHERS, STYLE, launchPower } from './launch.js';
-import { launchGame } from './launchui.js';
-import { THEMES, pitOpen } from './stadiums.js';
-import { ABILITIES, synergy } from './abilities.js';
-import { decorate, emblemTexture } from './art.js';
-import { tag, clearTag } from './tag.js';
-const $ = s => document.querySelector(s), ui = $('#ui'), hud = $('#hud'), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('gyrebound.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('gyrebound.' + k) : localStorage.setItem('gyrebound.' + k, JSON.stringify(v)); } catch { } } };
-const small = matchMedia('(max-width:820px)').matches || matchMedia('(pointer:coarse)').matches; if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
-const stage = new Stage($('#gl'), small ? 'phone' : 'desk'), sound = new Sound(), sfx = new Sfx(sound); stage.chunky = store.get('chunky') ?? false; document.body.classList.toggle('pixels', stage.chunky); let view, run = null, mode = 'menu', portrait = {}, foe = null, bt = null, muted = !!store.get('mute');
-const save = () => { if (run) { store.set('run', run.d); self.claude?.hot?.snapshot?.(() => ({ run: run.d })); } };
-sound.setVol(.16); // the arena only: tops, walls and floor. Clash and menu sounds have their own level in sfx.js. The sandbox plays at .8
-let callT = 0, hush = 0; const call = (a, b = '', ms = 900, lo = false) => { if (hush) return; const c = $('#call'); c.className = lo ? 'lo' : ''; c.innerHTML = a + (b ? `<small>${b}</small>` : ''); void c.offsetWidth; c.className = (lo ? 'lo ' : '') + 'on'; clearTimeout(callT); callT = setTimeout(() => c.className = lo ? 'lo' : '', ms); };
-const pal = () => ACTS[run ? Math.min(run.d.act, 2) : 0].pal, tint = p => { document.documentElement.style.setProperty('--sky', p.sky); };
-let arenaKey = ''; const arena = (id, theme) => { const k = id + theme; const ar = makeArena(ARENA_PRESETS[id]); if (k !== arenaKey) { arenaKey = k; const p = THEMES[theme]?.pal || pal(); stage.setArena(ar, p); decorate(stage, ar, theme); tint(p); } return ar; };
-const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let shown = ''; const show = (L, o = {}, reel = 0) => { if (!reel) endReel(); const k = L.map(q => q.avatar + JSON.stringify(q.spec.blade) + q.spec.colors + q.spec.tip + q.spec.core + (q.spec.look?.up || '')).join('|') + (run?.d.act || 0); if (k !== shown) { shown = k; view.load(L, pal()); } portrait = o; };
-const TURN = .0105, wide = () => innerWidth > innerHeight, mine = () => ({ spec: run.spec, avatar: run.d.build.avatar }), beside = () => show([mine()], { solo: 1 });
-// A lone fighter always stands in the middle of whatever the panel leaves free. Upright screens get the panel as a sheet along the bottom: its handle
-// folds it away with a tap, and drags it to any of three heights.
-let seat = {}, sheet = { key: '', at: '', part: '', top: 0 }; function place() {
-  const p = $('.panel'); if (!p) return; const q = p.getBoundingClientRect(), W = innerWidth, H = innerHeight, s = $('.turner'); if (s) { s.style.left = (wide() ? q.left / 2 : W / 2) + 'px'; s.style.bottom = (wide() ? 22 : H - q.top + 10) + 'px'; } if (wide()) { seat = { safe: [.02, .05, q.left / W - .02, s ? .86 : .94] }; return; }
-  const top = 52 / H, room = Math.max(.16, q.top / H - top); seat = { safe: [.05, top, .95, top + room - (s ? 56 / H : .015)] };
-}
-function dress() {
-  for (const s of ui.querySelectorAll('.tabs,.launchers')) { const b = s.querySelector('[aria-pressed=true]'); if (b && s.scrollWidth > s.clientWidth) s.scrollLeft = b.offsetLeft - s.offsetLeft - (s.clientWidth - b.offsetWidth) / 2; }
-  const p = $('.panel'); if (!p || p.dressed) return; p.dressed = true; const key = p.className, part = key + (p.dataset.s || ''); if (key !== sheet.key) sheet.at = ''; if (part !== sheet.part) sheet.top = 0; sheet.key = key; sheet.part = part;
-  if (!p.classList.contains('short')) {
-    const g = document.createElement('button'), set = at => { sheet.at = at; p.classList.remove('low', 'full'); if (at) p.classList.add(at); p.style.height = ''; g.setAttribute('aria-label', at === 'low' ? 'Open the panel' : 'Fold the panel down'); place(); }; let from = null, moved = false; g.className = 'grab'; p.prepend(g); set(sheet.at);
-    g.onpointerdown = e => { from = { y: e.clientY, h: p.offsetHeight }; moved = false; g.setPointerCapture(e.pointerId); }; g.onpointermove = e => { if (!from) return; const d = from.y - e.clientY; if (!moved && Math.abs(d) < 6) return; moved = true; p.style.height = clamp(from.h + d, 110, innerHeight * .88) + 'px'; place(); };
-    g.onpointerup = g.onpointercancel = () => { if (!from) return; from = null; if (!moved) return; const h = p.offsetHeight; let best = '', gap = 1e9; for (const at of ['low', '', 'full']) { set(at); const d = Math.abs(p.offsetHeight - h); if (d < gap) { gap = d; best = at; } } set(best); };
-    g.onclick = () => { if (moved) { moved = false; return; } set(sheet.at ? '' : 'low'); };
-  }
-  p.scrollTop = sheet.top; place();
-}
-ui.addEventListener('scroll', e => { if (e.target.classList?.contains('panel') && e.target.isConnected) sheet.top = e.target.scrollTop; }, true); new MutationObserver(dress).observe(ui, { childList: true }); addEventListener('resize', place);
-// On an upright screen the notes beside the names fold down to their titles, so the rival can be seen. A tap opens one.
-ui.addEventListener('click', e => { const t = e.target.closest?.('.side .tip'); if (t) t.classList.toggle('open'); });
-// The part of the screen the two of them have before a fight: above the launch panel, and between the notes at the sides when there is room. With no room at all they stand behind it.
-const ringside = () => { if (document.body.classList.contains('arrive')) return wide() ? [.04, .12, .96, .82] : [.03, .12, .97, .74]; const a = $('#launch'), L = $('.side.l'), R = $('.side.r'), W = innerWidth, H = innerHeight; if (!a || !L || !R) return [.04, .08, .96, .92]; const top = (e, y = 0) => { for (; e && e !== document.body; e = e.offsetParent) y += e.offsetTop; return y; }; let l = (L.offsetLeft + L.offsetWidth) / W, r = R.offsetLeft / W, t = .05; const b = top(a) / H - .015; if (r - l < .42) { l = .03; r = .97; const q = Math.max(top(L) + L.offsetHeight, top(R) + R.offsetHeight) / H + .01; t = b - q > .2 ? q : Math.min(.2, 74 / H); } return b - t < .2 ? [.03, .06, .97, .94] : [l + .01, t, r - .01, b]; };
-// Looking a starter over: drag it round (it keeps a little of the swing), hold a turn button, or use the arrow keys. It stays how it was left until another is picked.
-const spin = { a: 0, v: 0, hold: 0, from: null }, canSpin = () => mode === 'menu' && !!$('.panel.pick,.panel.lore') && !$('.dialog'), still = () => { spin.a = spin.v = spin.hold = 0; spin.from = null; };
-$('#gl').addEventListener('pointerdown', e => { if (!canSpin() || spin.from) return; spin.from = { id: e.pointerId, x: e.clientX, t: performance.now() }; spin.v = 0; try { e.target.setPointerCapture(e.pointerId); } catch {} document.body.classList.add('turning'); });
-$('#gl').addEventListener('pointermove', e => { const f = spin.from; if (!f || f.id !== e.pointerId) return; const d = (e.clientX - f.x) * TURN, t = performance.now(), dt = Math.max(.004, (t - f.t) / 1000); spin.a += d; spin.v += (clamp(d / dt, -9, 9) - spin.v) * .35; f.x = e.clientX; f.t = t; });
-for (const n of ['pointerup', 'pointercancel']) $('#gl').addEventListener(n, e => { const f = spin.from; if (!f || f.id !== e.pointerId) return; if (performance.now() - f.t > 90) spin.v = 0; spin.from = null; document.body.classList.remove('turning'); });
-ui.addEventListener('pointerdown', e => { const b = e.target.closest('[data-turn]'); if (!b) return; spin.hold = +b.dataset.turn; b.setPointerCapture?.(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => spin.hold = 0);
-ui.addEventListener('click', e => { const b = e.target.closest('[data-turn]'); if (b && !e.detail) spin.v = +b.dataset.turn * 4; });      // a turn button pressed from the keyboard
-const turnKey = e => ({ ArrowLeft: -1, ArrowRight: 1 })[e.code]; addEventListener('keydown', e => { const k = turnKey(e); if (k && canSpin()) { e.preventDefault(); spin.hold = k; } }); addEventListener('keyup', e => { if (turnKey(e)) spin.hold = 0; }); addEventListener('blur', () => spin.hold = 0);
-const turned = dt => { if (!canSpin()) { if (spin.a || spin.from) { const m = view?.men[0]; if (m) m.yaw += Math.atan2(Math.sin(spin.a), Math.cos(spin.a)); still(); document.body.classList.remove('turning'); } return 0; } if (!spin.from) { if (spin.hold) spin.v += (spin.hold * 3.2 - spin.v) * (1 - Math.exp(-dt * 12)); spin.a += spin.v * dt; spin.v *= Math.exp(-dt * 2.6); if (Math.abs(spin.v) < .01) spin.v = 0; } return spin.a; };
-// ---------- actions: every button carries data-a="name:arg" ----------
-const acts = {}; ui.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; unlock(); const [n, ...x] = b.dataset.a.split(':'); if (n !== 'rip') sfx.play('ui'); acts[n]?.(...x); }); hud.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { const [n, ...x] = b.dataset.a.split(':'); acts[n]?.(...x); } });
-addEventListener('contextmenu', e => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
-const unlock = () => { if (!muted && !sound.on) sound.start(); }; addEventListener('keydown', unlock, { once: true });
-// full: say under each one what it does. only: just these
-const more = (id, title, html) => `<details class="more" data-more="${id}" ${store.get('more')?.[id] ? 'open' : ''}><summary>${title}</summary>${html}</details>`;      // what you can do without. It stays the way you left it
-document.addEventListener('toggle', e => { const id = e.target.dataset?.more; if (id && e.target.isConnected) store.set('more', { ...store.get('more'), [id]: e.target.open }); }, true);
-const bars = (s, o, w, full, only) => {
-  const row = (s, o) => { const q = statsOf(s), f = fighter(o, s), n = k => [q[k], Math.round(q[k] * 100), '']; return { weight: n('weight'), stamina: n('stamina'), bite: n('bite'), grip: n('grip'), burst: n('burst'), pow: [(f.pow - .7) / .8, Math.round(f.pow * 100), '%'], spd: [(f.spd - .7) / .8, Math.round(f.spd * 100), '%'], max: [(f.max - 70) / 90, f.max, ''] }; }, A = row(s, o), Z = w && row(w.spec, w.build), at = v => Math.round(clamp(v, .03, 1) * 100);
-  return `<div class="bars two${full ? ' full' : ''}">${Object.entries(STATS).filter(q => !only || only.includes(q[0])).map(([k, [name, what]]) => { const [v, n, u] = A[k], z = Z?.[k], d = z ? z[1] - n : 0; return `<div title="${what}"><span>${name}</span><i style="--v:${at(v)}%${z ? `;--w:${at(z[0])}%` : ''}"></i><b>${z ? z[1] : n}${u}${d ? `<u class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</u>` : ''}</b>${full ? `<small>${what}</small>` : ''}</div>`; }).join('')}</div>`;
+import { SONGS, songOf } from './music.js';
+import { fetchSculpt } from './avatar.js';
+import { ACTS, AVATARS } from './data.js';
+import { regionOf } from './worldmap.js';
+import { PLACES } from './places.js';
+import { $, acts, arena, game, music, onStage, portrait, show, show_, small, sound, stage, store, ui } from './app/core.js';
+import { seat, turned } from './app/panel.js';
+import './app/workshop.js';
+import { title } from './app/title.js';
+import { arrTick } from './app/arrange.js';
+import './app/story.js';
+import './app/collection.js';
+import { pactTick, readyPact, resume } from './app/opening.js';
+import { board, boardTick } from './app/drawing.js';
+import './app/climb.js';
+import './app/people.js';
+import { aim, film, ringUp } from './app/prep.js';
+import { battleTick, shotFrame, warmUp } from './app/battle.js';
+import './app/spinhud.js';
+import { dome, energy } from './app/events.js';
+import './app/stasis.js';
+import './app/blows.js';
+import './app/replay.js';
+import './app/fighthud.js';
+import './app/fightview.js';
+import './app/result.js';
+import { lift, press } from './app/input.js';
+import './app/versus.js';
+import './app/maps.js';
+import './app/online.js';
+import { knock, netEnd, netTick } from './app/netfight.js';
+import { padStep } from './app/pads.js';
+import { gui, setup } from './app/options.js';
+import { tour, tourTick } from './app/tour.js';
+
+const SCULPTED = {
+  bull: 1,
+  raptor: 1,
+  knight: 1,
+  serpent: 1,
+  scorpion: 1,
+  moth: 1,
+  dragon: 1,
+  hellbender: 1,
+  salamander: 1,
+  mantis: 1,
+  beetle: 1,
+  king: 1,
+  warlord: 1,
+  wyrm: 1,
 };
-const HEART = '<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-14-3H14L9 4H3L0 13-3 4H-9z" fill="#e8402a" stroke="#17181c" stroke-width="2.5" stroke-linejoin="round"/><path d="M-6-3L-4-10H4L6-3z" fill="#ffd12e" stroke="#17181c" stroke-width="2.5" stroke-linejoin="round"/></svg>', BOLT = '<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-7-13H7L13 0 7 13H-7L-13 0z" fill="#c9ccd1" stroke="#17181c" stroke-width="2.5" stroke-linejoin="round"/><circle r="5" fill="#17181c"/></svg>';
-const bar = (extra = '') => `<div id="bar"><span title="Lives" aria-label="${run.d.lives} lives">${HEART}${run.d.lives}</span><span title="Scrap" aria-label="${run.d.scrap} scrap">${BOLT}${run.d.scrap}</span>${extra}</div>`;
-
-// ---------- title and choosing a top ----------
-// Someone alone in the ring, filmed. Each cut goes through black, which hides the work of building them, and waits for the real model.
-const film0 = document.createElement('div'); film0.id = 'dip'; film0.setAttribute('aria-hidden', 'true'); $('#gl').after(film0);
-let cur = null, cut = 0, reelT = 0; const dip = on => film0.classList.toggle('on', on), endReel = () => { cut++; clearTimeout(reelT); cur = null; dip(false); document.body.classList.remove('shade'); if (view) view.cine = null; };
-const cast = {}, person = id => { if (id === 'mine') return run && { ...mine(), id }; if (cast[id]) return cast[id]; const s = STARTERS.find(q => q.avatar === id), b = BOSSES.find(q => q.id === id); if (s) return cast[id] = { id, avatar: id, spec: Run.start(s.id, 7).spec }; const { acts: A, id: _, twist, ...L } = b; return cast[id] = { id, avatar: b.avatar, spec: assemble({ ...L, ...A[0], charms: [], emblem: 0, serial: 7 }) }; };
-const crowd = () => crowd.L ||= [...STARTERS.map(q => q.avatar), 'zephyrax', 'vorhelm', 'hollow'].map(id => { const p = person(id), A = AVATARS[p.avatar]; return { look: A.look, colors: p.spec.colors, size: A.size }; });
-const SHOTS = { back: { x: 6, z: 9.5, d: 19, az: .6, el: .02 }, face: { z: 10.2, d: 14, az: .62, el: -.03 }, low: { z: 2.2, d: 17, az: -.55, el: .02 }, side: { z: 7.5, d: 20, az: 1.15, el: .1 }, wide: { z: 6.4, d: 58, az: -.35, el: .16 } };
-function pose(id, shot, o = {}) {
-  const me = ++cut, p = person(id); clearTimeout(reelT); if (!p) return; cur = p.avatar; dip(true); const t0 = performance.now(), look = AVATARS[p.avatar].look;
-  const go = () => { if (me !== cut) return; if (!SCULPT[look] && performance.now() - t0 < 7000) { reelT = setTimeout(go, 120); return; }
-    const w = wide(), sx = w ? (o.sx ?? -.19) : 0, sy = w ? 0 : o.sy ?? .02, T = THEMES[p.avatar]; shown = ''; view.key = null; show([{ spec: p.spec, avatar: p.avatar }], o.host === 'line' ? { x: [w ? 7.5 : 5], cx: w ? -2.5 : 0, d: w ? 34 : 34, z: 8.2, fit: w ? 1.2 : .8, yaw: 2.35, az: .34, el: .03, shift: [0, w ? -.05 : sy] } : { x: [0], d: o.host ? (w ? 43 : 40) : w ? 33 : 31, z: o.host ? 8.4 : 6.6, fit: w ? 1.4 : .86, yaw: o.host ? -1.57 : w ? -1.95 : -1.55, ...(o.host ? { el: .15 } : {}), shift: [sx, sy] }, 1); shown = 'reel'; view.men[0].yaw = undefined; view.home(p.avatar, T.pal, emblemTexture(p.avatar)); view.bg.a.value.set(T.pal.sky).multiplyScalar(o.host ? .38 : .55); if (o.host) view.gather(o.host, crowd(), look, view.bg.a.value, store.get('host.' + o.host)); document.body.classList.toggle('shade', !!o.dark);
-    const S = SHOTS[shot]; let up = 0; const lift = () => { if (me === cut && !up) { up = 1; dip(false); o.on?.(); } }; if (REDUCED) lift(); else { view.shoot(o.dur || 6, { x: 0, fit: w ? 1 : .7, sx, sy, ...S, safe: shot === 'wide' ? null : w ? (Math.abs(sx) < .05 ? [.12, .05, .88, .86] : [.4, .04, .99, .96]) : [.04, .13, .96, .6] }, { begin: lift }); setTimeout(lift, 2600); } };
-  reelT = setTimeout(go, 340);
-}
-let act1 = -1, seenLogo = 0; const ORDER = STARTERS.map(q => q.avatar).sort(() => Math.random() - .5);
-function reel() {
-  if (!$('#title') || $('#story')) return; const n = ORDER.length; let k = act1; for (let i = 1; i <= n; i++) { k = (act1 + i) % n; if (SCULPT[AVATARS[ORDER[k]].look]) break; } if (act1 >= 0 && k === act1) k = (act1 + 1) % n; if (act1 < 0 && !Object.keys(SCULPT).length) k = ORDER.indexOf('cinderhorn'); act1 = k; const id = ORDER[k], cap = $('#cap'); cap?.classList.remove('on');
-  pose(id, ['face', 'low', 'face'][k % 3], { host: 'wedge', dur: 7, on: () => { const c = $('#cap'); if (c) { c.innerHTML = `<b>${AVATARS[id].name}</b><span>${LEGENDS[id][0]}</span><small>${THEMES[id].name}</small>`; c.classList.add('on'); } clearTimeout(reelT); if (!REDUCED) reelT = setTimeout(function next() { if (document.hidden || $('.dialog')) reelT = setTimeout(next, 1500); else reel(); }, 12500); } });
-}
-function title() {
-  mode = 'menu'; hud.innerHTML = ''; run = null; const sv = store.get('run'), b = store.get('best'), once = !seenLogo++; if (!sv && !b && !store.get('told')) { store.set('told', ['prologue']); return story(PROLOGUE, title); }
-  ui.innerHTML = `<div id="title" class="${once ? 'fresh' : ''}"><div class="mast"><h1>Gyrebound</h1><p>The Gyre is slowing down. Launch what is left of it.</p></div><nav>${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="legends">Legends</button><button data-a="how">How to play</button><div class="row"><button class="quiet" data-a="mute" id="mute">${muted ? 'Sound off' : 'Sound on'}</button><button class="quiet" data-a="chunky" id="chunky">${stage.chunky ? 'Pixels on' : 'Pixels off'}</button><a class="btn quiet" href="sandbox.html">Gyre sandbox</a>${tools ? '<button class="quiet" data-a="arrange">Arrange spirits</button>' : ''}</div></nav><div id="cap" aria-hidden="true"></div></div>`; reel();
-}
-// ---------- arrange mode: put the crowd where you want it. A tool for whoever is making the game: on the public site it only shows with #arrange on the address ----------
-const tools = !/github\.io$/.test(location.hostname) || location.hash === '#arrange';
-let arr = null; const NAMES = () => Object.fromEntries(Object.values(AVATARS).map(a => [a.look, a.name]));
-acts.arrange = (kind = 'wedge') => {
-  mode = 'menu'; run = null; hud.innerHTML = ''; arr = { kind, sel: null, undo: [], drag: null };
-  ui.innerHTML = `<div id="arr"><div class="box"><div class="row head"><h2>Arrange spirits</h2><button data-a="arrdone">Done</button></div><div class="seg"><button data-a="arrange:wedge" aria-pressed="${kind === 'wedge'}">Menu crowd</button><button data-a="arrange:line" aria-pressed="${kind === 'line'}">Prologue line</button></div><div id="one"></div><div class="row"><button data-a="arradd">Add one</button><button data-a="arrundo">Undo</button><button data-a="arrreset">Start over</button><button data-a="arrcopy">Copy layout</button></div><div id="out" hidden><p class="sub">Paste this to whoever builds the game to make it the default for everyone.</p><textarea readonly rows="4" aria-label="Layout"></textarea></div></div></div>`;
-  arrOne(); const set = () => { if (!arr || !view.host) return; view.cine = null; portrait.az ??= 0; view.host.t = 99; };
-  pose(kind === 'line' ? 'tidecoil' : 'cinderhorn', kind === 'line' ? 'back' : 'face', { host: kind, ...(kind === 'line' ? { sx: 0, sy: -.06 } : {}), on: set });
-};
-const arrKeep = () => { arr.undo.push(JSON.stringify(pack(view.host.slots))); if (arr.undo.length > 60) arr.undo.shift(); }, arrSave = () => { store.set('host.' + arr.kind, pack(view.host.slots)); $('#out').hidden = true; };
-const arrLoad = L => { view.gather(arr.kind, crowd(), AVATARS[cur].look, view.bg.a.value, L); view.host.t = 99; arr.sel = null; arrOne(); };
-function arrOne() {
-  const q = arr.sel, el = $('#one'); if (!el) return; if (!q) { el.innerHTML = `<p class="sub">${document.body.classList.contains('touch') ? 'Tap' : 'Click'} a spirit to pick it. Drag it sideways to move it, up to send it further back, down to bring it closer.</p>`; return; }
-  const R = (k, n, a, b, v, st) => `<label><span>${n}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`; el.innerHTML = `<label><span>Who</span><select data-k="look">${Object.entries(NAMES()).filter(([k]) => k !== AVATARS[cur].look).map(([k, n]) => `<option value="${k}" ${k === q.look ? 'selected' : ''}>${n}</option>`).join('')}</select></label>${R('s', 'Size', .3, 3, q.s, .02)}${R('z', 'Height', -8, 20, q.z, .1)}${R('y', 'Distance', -8, 110, q.y, .5)}${R('b', 'Blur', 0, 1, q.b ?? Math.min(1, Math.max(0, q.y) / 90), .01)}<div class="row"><button data-a="arrflip">Mirror</button><button data-a="arrdup">Copy</button><button data-a="arrdel">Remove</button></div>`;
-}
-ui.addEventListener('pointerdown', e => { if (arr && e.target.matches?.('#one input')) arrKeep(); });
-ui.addEventListener('input', e => { const k = e.target.dataset?.k, q = arr?.sel; if (!q || !k || !$('#arr')) return; if (k === 'look') { arrKeep(); view.host.drop(q); q.look = e.target.value; view.host.put(q); } else q[k] = +e.target.value; arrSave(); });
-acts.arrflip = () => { arrKeep(); arr.sel.flip = arr.sel.flip ? 0 : 1; arrSave(); }; acts.arrdel = () => { arrKeep(); view.host.drop(arr.sel); arr.sel = null; arrSave(); arrOne(); };
-acts.arrdup = () => { arrKeep(); const { o, ...q } = arr.sel; arr.sel = view.host.put({ ...q, x: q.x + 7 }); arrSave(); arrOne(); };
-acts.arradd = () => { arrKeep(); const L = crowd().map(c => c.look).filter(l => l !== AVATARS[cur].look), n = view.host.slots; arr.sel = view.host.put({ look: L.find(l => !n.some(q => q.look === l)) || L[n.length % L.length], x: 9, y: 12, z: 0, s: 1, b: null, flip: 0 }); arrSave(); arrOne(); };
-acts.arrundo = () => { const L = arr.undo.pop(); if (!L) return; arrLoad(JSON.parse(L)); arrSave(); }; acts.arrreset = () => { arrKeep(); store.set('host.' + arr.kind, null); arrLoad(null); };
-acts.arrcopy = () => { const o = $('#out'), t = o.querySelector('textarea'); t.value = `${arr.kind}: ${JSON.stringify(pack(view.host.slots))}`; o.hidden = false; t.focus(); t.select(); try { navigator.clipboard?.writeText(t.value).then(() => call('Copied', '', 700, true)).catch(() => { }); } catch { } };
-acts.arrdone = () => { arr = null; mark.visible = false; title(); };
-const mark = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.7, 40), new THREE.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: .95, depthTest: false })); mark.visible = false; mark.renderOrder = 20;
-{ const G = $('#gl'), ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3(), at = e => { const r = G.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; }, live = () => arr && $('#arr') && view.host?.root.visible;
-  G.addEventListener('pointerdown', e => { if (!live()) return; const [x, y] = at(e); ray.setFromCamera(v2.set(x, y), view.cam); const q = view.host.pick(ray); if (q !== arr.sel) { arr.sel = q; arrOne(); } if (!q) return; v3.set(q.x, q.y, 0).project(view.cam); arr.drag = { id: e.pointerId, dx: v3.x - x, dy: v3.y - y, kept: 0 }; try { G.setPointerCapture(e.pointerId); } catch { } });
-  // the feet follow the pointer along the floor: higher up the picture is further back
-  G.addEventListener('pointermove', e => { const D = live() && arr.drag; if (!D || D.id !== e.pointerId) return; const [x, y] = at(e); ray.setFromCamera(v2.set(x + D.dx, y + D.dy), view.cam); const o = ray.ray.origin, d = ray.ray.direction, k = d.z < -.02 ? Math.min(170, -o.z / d.z) : 170; if (!D.kept) { D.kept = 1; arrKeep(); } arr.sel.x = clamp(o.x + d.x * k, -120, 120); arr.sel.y = clamp(o.y + d.y * k, -8, 110); });
-  for (const n of ['pointerup', 'pointercancel']) G.addEventListener(n, e => { if (!arr?.drag || arr.drag.id !== e.pointerId) return; const k = arr.drag.kept; arr.drag = null; if (k) { arrSave(); arrOne(); } });
-  G.addEventListener('wheel', e => { if (!live() || !arr.sel) return; e.preventDefault(); if (!arr.wh) { arrKeep(); arr.wh = 1; } clearTimeout(arr.wt); arr.wt = setTimeout(() => { if (arr) { arr.wh = 0; arrSave(); arrOne(); } }, 250); arr.sel.s = clamp(arr.sel.s * Math.exp(-e.deltaY * .0012), .3, 3); }, { passive: false });
-  addEventListener('keydown', e => { if (!live() || !arr.sel || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const m = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['y', 1], ArrowDown: ['y', -1] }[e.code]; if (m) { e.preventDefault(); arrKeep(); arr.sel[m[0]] += m[1] * (e.shiftKey ? 4 : 1); arrSave(); arrOne(); } else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); acts.arrdel(); } });
-}
-const arrTick = () => { const q = arr?.sel; if (!q || !$('#arr')) { mark.visible = false; return; } if (mark.parent !== view.scene) view.scene.add(mark); mark.visible = true; mark.position.set(q.x, q.y, .15); mark.scale.setScalar(q.s); };
-// ---------- the story ----------
-const heard = k => { const L = store.get('told') || []; if (L.includes(k)) return true; store.set('told', [...L, k]); return false; };
-function story(beats, done) {
-  mode = 'menu'; hud.innerHTML = ''; ui.innerHTML = '<div id="story" role="dialog" aria-label="Story"><p aria-live="polite"></p><div class="row"><button class="quiet" data-a="hush">Skip</button><button data-a="beat">Next</button></div></div>'; let i = -1; const p = $('#story p');
-  const fin = () => { acts.beat = acts.hush = null; removeEventListener('keydown', key); done(); }, next = () => { if (++i >= beats.length) return fin(); const q = beats[i]; p.classList.remove('on'); setTimeout(() => { if (!p.isConnected) return; p.textContent = q.t; p.classList.add('on'); }, 420); if (i === beats.length - 1) $('#story [data-a=beat]').textContent = 'Go on'; pose(q.who, q.shot, { dark: q.dark, host: q.host, sx: 0, sy: -.06, dur: 8 }); };
-  const key = e => { if (!p.isConnected) return removeEventListener('keydown', key); if (e.repeat) return; if (e.code === 'Escape') { e.preventDefault(); fin(); } else if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') && !e.target.closest?.('button')) { e.preventDefault(); next(); } };
-  acts.beat = next; acts.hush = fin; addEventListener('keydown', key); next();
-}
-// ---------- legends: who everyone is. A keeper stays in the dark until you have faced them ----------
-const ALL = [...STARTERS.map(q => q.avatar), ...BOSSES.map(b => b.id)], faced = () => store.get('faced') || [], isBoss = id => BOSSES.find(b => b.id === id);
-let leg = 0; acts.legends = (k = leg) => {
-  leg = +k; mode = 'menu'; run = null; const id = ALL[leg], B = isBoss(id), shut = B && !faced().includes(id), p = person(id), A = AVATARS[p.avatar], L = LEGENDS[id], nm = q => { const b = isBoss(q); return b ? faced().includes(q) ? b.rival : 'Unknown' : AVATARS[q].name; };
-  still(); shown = ''; view.key = null; show([p], { solo: 1 }); cur = p.avatar; view.home(p.avatar, THEMES[p.avatar].pal, emblemTexture(p.avatar)); view.bg.a.value.set(THEMES[p.avatar].pal.sky).multiplyScalar(.7); document.body.classList.toggle('shade', !!shut);
-  const tab = (q, n) => `<button data-a="legends:${n}" aria-pressed="${n === leg}">${esc(nm(q))}</button>`, N = STARTERS.length;
-  ui.innerHTML = `<div class="panel lore"><div class="row head"><h2>${shut ? 'A keeper' : esc(B ? B.rival : A.name)}</h2><button data-a="title">Back</button></div><p class="sub">${shut ? 'One of the Five' : B ? `${esc(B.title)}. One of the Five` : `${A.role}. ${THEMES[p.avatar].name}`}</p>${shut ? '<p class="lead">Face this one at the end of an act and the page fills in.</p>' : L.slice(1).map(t => `<p class="lead">${t}</p>`).join('')}${B && !shut ? `<p class="says">“${SAYS[id]}”</p>` : ''}<h3>Bound spirits</h3><div class="tabs">${ALL.slice(0, N).map((q, n) => tab(q, n)).join('')}</div><h3>The Five</h3><div class="tabs">${ALL.slice(N).map((q, n) => tab(q, n + N)).join('')}</div><div class="row end"><button class="quiet" data-a="prologue">Watch the prologue</button></div></div>`;
-}; acts.prologue = () => story(PROLOGUE, title);
-acts.chunky = () => { stage.chunky = !stage.chunky; store.set('chunky', stage.chunky); document.body.classList.toggle('pixels', stage.chunky); stage.w = 0; stage.resize(innerWidth, innerHeight); document.querySelectorAll('#chunky').forEach(b => b.textContent = stage.chunky ? 'Pixels on' : 'Pixels off'); };
-acts.title = () => title(); acts.mute = () => { muted = !muted; store.set('mute', muted); if (muted) sound.on = false; else sound.start(); document.querySelectorAll('#mute').forEach(b => b.textContent = muted ? 'Sound off' : 'Sound on'); };
-const HOW = (T => `<div class="how">${[
-  ['W A S D', 'Stick', '<b>Move</b> while time is stopped.'], ['J', 'Light', '<b>Attack.</b> Tap it three times for a string.'], ['K', 'Heavy', '<b>Heavy.</b> Hold it to hit harder.'], ['L', 'Guard', '<b>Guard.</b> Tap it just before a hit to stun them.'], ['Space', 'Dash', '<b>Dash</b> straight through them. It is free.'], ['I', 'Special', '<b>Power.</b> Your special when the yellow bar is full, or your skill if you have one.'],
-  ['Space', 'Freeze', '<b>While the tops spin:</b> stop time and start the fight yourself.'], ['J K', 'Icons', '<b>While the tops spin:</b> your two abilities.']].map(([k, m, s]) => `<kbd>${T ? m : k}</kbd><span>${s}</span>`).join('')}</div>`)(document.body.classList.contains('touch'));
-acts.how = () => { const d = document.createElement('div'); d.className = 'dialog'; d.innerHTML = `<h2>How to play</h2><p class="lead">The tops fight on their own. When they clash, <b>time stops</b> and your fighter jumps out. That part is you.</p><p class="lead"><b>Every hit pushes the arrow on their top the way you hit it.</b> Aim it at an exit, and when time starts again they go flying.</p>${HOW}<p class="lead"><b>Spin is your health.</b> Hits you land are free, misses cost a little. Lose your last slot and you are launched.</p><p class="lead">First to 3 points, 5 against a boss. Outlast them for 1, burst or ring them out for 2, hit the Xtreme zone for 3.</p><div class="row"><button class="go" data-a="shut">Got it</button></div>`; ui.append(d); };
-acts.shut = () => $('.dialog')?.remove();
-let sel = 0; acts.pick = () => { if (store.get('run') && !acts.pick.ok) { const d = document.createElement('div'); d.className = 'dialog'; d.innerHTML = '<h2>Start over?</h2><p class="lead">You have a run in progress. Starting a new one replaces it.</p><div class="row"><button class="go" data-a="cont">Continue run</button><button data-a="pick2">Start a new run</button></div>'; ui.append(d); return; } choose(sel); }; acts.pick2 = () => choose(sel);
-function choose(i) {
-  if (+i !== sel) still(); sel = +i; mode = 'menu'; const s = STARTERS[sel], r = Run.start(s.id, 7), A = AVATARS[s.avatar], G = GIMMICKS[s.gimmick]; run = null; show([{ spec: r.spec, avatar: s.avatar }], { solo: 1 });
-  ui.innerHTML = `<div class="panel pick" data-s="${sel}"><div class="tabs">${STARTERS.map((q, k) => `<button data-a="choose:${k}" aria-pressed="${k === sel}"><i style="--a:${q.colors[0]};--b:${q.colors[1]};--c:${q.colors[2]}"></i>${q.name}</button>`).join('')}</div><div><h2>${s.name}</h2><p class="lead sub">${s.line}</p></div>${bars(r.spec, r.d.build, null, false, ['pow', 'spd', 'max'])}<div class="fact"><h3>${KITS[s.avatar].sig.name}</h3><p>${KITS[s.avatar].sig.note}</p></div>${more('pick', 'All stats and moves', `${bars(r.spec, r.d.build, null, true)}<div class="fact"><h3>Avatar: ${A.name}, ${A.role.toLowerCase()}</h3><p>${A.note}</p><p><b>${A.special}.</b> ${A.sp}</p></div><div class="fact"><h3>Moves</h3><p><b>${KITS[s.avatar].light[0]}</b> on light, <b>${KITS[s.avatar].heavy[0]}</b> on heavy.</p></div><div class="fact"><h3>Gimmick: ${G.name}</h3><p>${G.sim}</p><p><b>Your fighter:</b> ${G.clash}</p></div>`)}<div class="row end"><button class="go" data-a="begin">Start run</button><button class="quiet" data-a="title">Back</button></div></div><div class="turner"><button data-turn="-1" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button><span>Drag to spin</span><button data-turn="1" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>`; place();
-}
-acts.choose = choose; acts.begin = () => { run = Run.start(STARTERS[sel].id, 1 + Math.floor(Math.random() * 1e6)); run.d.draft = { i: 0 }; run.draftRoll(); pend('draft'); heard('act0') ? draft() : story(ACT_STORY[0], draft); };
-// the opening draft, one pick to a screen; saved like every other choice, so a reload shows the same three
-function draft() {
-  mode = 'menu'; beside(); const q = run.d.draft, R = DRAFT[q.i] || DRAFT[0];
-  ui.innerHTML = `<div class="panel draft"><div><h2>${R.title}</h2><p class="sub">You win more after every fight.</p></div><div class="cards">${q.offer.map((c, i) => card(c, `data-a="draft:${i}"`)).join('')}</div><div class="row end"><button class="quiet" data-a="draft:-1">Skip</button></div></div>`;
-}
-acts.draft = i => { const more = run.draftPick(+i); run.kit(); sfx.play('get'); if (more) { pend('draft'); draft(); } else { pend(null); map(); } }; acts.cont = () => { const d = store.get('run'); if (!d) return title(); run = new Run(d); resume(); };
-// a run is always saved between choices, so picking it up again lands on the same decision
-const resume = () => { const p = run.d.pend; if (!p) return map(); ({ draft: () => draft(), reward: () => reward(), shop: () => shop(), rest: () => rest(), event: () => event(p.id), prep: () => prep(), learn: () => learn(p.back), booster: () => booster(), act: () => actEnd() })[p.k]?.() ?? 0; };
-const pend = (k, o = {}) => { run.d.pend = k ? { k, ...o } : null; save(); };
-
-// ---------- map ----------
-const ICON = { mini: '<path d="M-12 6L-14-11-5-4 0-13 5-4 14-11 12 6z" fill="#17181c"/><path d="M-12 9H12V13H-12z" fill="#17181c"/>', fight: '<path d="M-13-3H13L8 4H3L0 12-3 4H-8z" fill="#17181c"/><path d="M-6-3L-4-10H4L6-3z" fill="#17181c"/>', elite: '<path d="M-13-3H13L8 4H3L0 12-3 4H-8z" fill="#17181c"/><path d="M-8-3L-11-14-4-9 0-15 4-9 11-14 8-3z" fill="#17181c"/>', shop: '<path d="M-11-3H11V11H-11z" fill="#17181c"/><path d="M-14-11H14L11-3H-11z" fill="#17181c"/><path d="M-4 11V2H4V11z" fill="#fff"/>', rest: '<path d="M-12 9L3-6a7 7 0 019-8l-5 5 3 4 5-3a7 7 0 01-9 7L-8 13z" fill="#17181c"/>', event: '<path d="M-6-6a6.5 6.5 0 1110 5q-4 2-4 6" fill="none" stroke="#17181c" stroke-width="4.5" stroke-linecap="round"/><circle cy="12" r="3" fill="#17181c"/>', legend: '<path d="M-5 15C-15 9-15-1-8-6L-15-15-5-11 0-16 5-11 15-15 8-6C15-1 15 9 5 15L0 10z" fill="#ffc93c" stroke="#0b2430" stroke-width="2.5" stroke-linejoin="round"/><path d="M-8 0l6 3-5 2zM8 0L2 3l5 2z" fill="#0b2430"/>', boss: '<path d="M-16 11L-19-12-8-3 0-17 8-3 19-12 16 11z" fill="#17181c"/>' }, TYPE = { fight: 'Battle', elite: 'Tough rival', shop: 'Parts shop', rest: 'Workbench', event: 'Something odd', legend: 'Zephyrax', boss: 'Boss', mini: 'Mini boss' }, FILL = { mini: '#ff9a1f', fight: '#d9d2ff', elite: '#ff8a6b', shop: '#ffc857', rest: '#5fe8c0', event: '#7fc4ff', legend: '#0f8f5a', boss: '#ff3fb4' };
-function map() {
-  mode = 'menu'; hud.innerHTML = ''; pend(null); arenaKey = ''; tint(pal()); beside(); const d = run.d, A = ACTS[d.act], up = !wide() || innerHeight <= 520, W = up ? 460 : 540, H = up ? 470 : 620, P = (y, u) => [30 + u * (W - 60), H - 46 - y / (ROWS - 1) * (H - (up ? 84 : 100))], open = run.open().map(q => q.join()); let e = '', n = '';
-  d.map.forEach((row, y) => row.forEach((q, x) => { const [px, py] = P(y, q.u); for (const k of q.next) { const [a, b] = P(y + 1, d.map[y + 1][k].u), at = d.at && d.at[0] === y && d.at[1] === x; e += `<path d="M${px} ${py}C${px} ${py - 40} ${a} ${b + 40} ${a} ${b}" fill="none" stroke="${at ? '#3ff5ff' : '#6a55a8'}" stroke-width="${at ? 5 : 3.5}" ${at ? '' : 'stroke-dasharray="2 9" stroke-linecap="round"'}/>`; } const can = open.includes([y, x].join()), here = d.at && d.at[0] === y && d.at[1] === x, r = q.type === 'boss' ? 31 : q.type === 'legend' ? 27 : 22, past = d.at && y <= d.at[0] && !here; n += `<g class="n${can ? ' can' : ''}" ${can ? `data-a="go:${y}:${x}" tabindex="0" role="button" aria-label="${TYPE[q.type]}"` : ''} transform="translate(${px} ${py})" opacity="${past && !q.done ? .28 : past ? .55 : 1}">${can ? '<circle r="33" fill="none" pointer-events="all"/>' : ''}<circle class="r" r="${r}" fill="${here ? '#2a1658' : FILL[q.type]}" stroke="${can || here ? '#3ff5ff' : '#8b76c9'}" stroke-width="${can ? 5 : 3}"/>${here ? '<circle r="8" fill="#ffd12e"/>' : `<g transform="scale(${q.type === 'boss' ? 1.05 : q.type === 'legend' ? 1.2 : .82})">${ICON[q.type]}</g>`}${can ? `<text y="${r + 19}" text-anchor="middle">${q.type === 'boss' ? esc(run.boss.rival) : TYPE[q.type]}</text>` : ''}</g>`; }));
-  ui.innerHTML = bar(`<button data-a="bench">Workshop</button>`) + `<div class="panel way"><div class="row" style="justify-content:space-between"><div><h2>${A.name}</h2><p class="sub">Act ${d.act + 1} of 3. ${esc(run.boss.rival)} waits at the end. ${d.at ? 'Pick where to go next.' : 'Pick a way in.'}</p></div><button class="quiet" data-a="title">Menu</button></div><svg id="map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${e}${n}</svg></div>`; const m = $('#map'); m.onkeydown = v => { if (v.key === 'Enter' || v.key === ' ') { const g = v.target.closest('.can'); if (g) { v.preventDefault(); acts.go(...g.dataset.a.split(':').slice(1)); } } };
-}
-acts.map = map; acts.go = (y, x) => { const n = run.enter(+y, +x); if (['fight', 'elite', 'legend', 'boss', 'mini'].includes(n.type)) { run.d.foe = run.foe(n); pend('prep'); prep(); const who = run.d.foe; if (n.type === 'mini') { sfx.play('roar'); call(who.title, '', 1500); } else if (who.build.avatar === 'zephyrax') { sfx.play('roar'); call('Zephyrax descends', '', 1700); } else if (n.type === 'boss') { sfx.play(who.build.avatar === 'vorhelm' ? 'breath' : 'special'); if (REDUCED) call(esc(who.rival), esc(who.title), 1700); } } else if (n.type === 'shop') { run.d.stock = run.stock(); pend('shop'); shop(); } else if (n.type === 'rest') { pend('rest'); rest(); } else { const id = run.event(); pend('event', { id }); event(id); } }; const done = () => { const { at, map: m } = run.d; if (at) m[at[0]][at[1]].done = true; }; acts.leave = () => { done(); map(); };
-
-// ---------- workshop ----------
-// the same three colours as the reward cards, always with the word
-const card = (q, attr, foot) => cardOf(q, attr, foot, run?.d.build);
-const rar = (k, id) => { const v = info({ k, id }); return `<i class="rar" data-r="${v.rarity}">${v.rar}</i>`; }, rr = (k, id) => `data-r="${info({ k, id }).rarity}"`;
-let look = -1, slot = 0, part = 'stats'; function bench() {
-  const d = run.d, b = d.build, s = run.spec; look = Math.min(look, d.bag.length - 1); const c = look >= 0 ? run.can(look, slot) : null; if (c) show([{ spec: c.spec, avatar: b.avatar }], portrait); else beside(); const on = [['blade', b.blade], ['metal', b.metal], ['core', b.core], ['tip', b.tip]], wear = run.wearPct(), q = c && d.bag[look], i = q && info(q);
-  // on a phone the four parts of this panel become tabs; a part being tried on shows its bars above the bag
-  ui.innerHTML = bar() + `<div class="panel bench" data-s="${part}"><div class="row head"><h2>${esc(b.name)}</h2><button data-a="benchx">Done</button></div><div class="parts">${[['stats', 'Stats'], ['spin', 'Abilities'], ['moves', 'Moves'], ['bag', `Bag ${d.bag.length || ''}`]].map(([k, n]) => `<button data-a="part:${k}" aria-pressed="${k === part}">${n}</button>`).join('')}</div><p class="sub sec stats">${wear > 1 ? `Worn ${wear.toFixed(0)}%. Dents change how it hits and how true it spins. A new blade or metal starts clean.` : 'Not a mark on it.'}</p><div class="sec stats cmp${c ? ' bag' : ''}">${bars(s, b, c, !c)}</div>
-  <div class="sec stats"><h3>On the top</h3><div class="does">${[...on, ...b.gm.map(id => ['gimmick', id]), ...b.techs.map(id => ['tech', id]), ...b.charms.map(id => ['charm', id])].map(([k, id]) => { const v = info({ k, id }); return `<p><b>${v.name}</b>${rar(k, id)} ${says(v)}</p>`; }).join('')}${b.gm.length < b.slots ? '<p>Free gimmick slot.</p>' : ''}</div></div>
-  <div class="sec spin"><h3>Spin abilities</h3><p class="sub">Carry two. ${document.body.classList.contains('touch') ? 'Tap them' : 'Fire them with J and K'} while the tops spin.</p><div class="list" style="margin-top:6px">${d.items.map(id => { const v = info({ k: 'item', id }), syn = synergy(id, b.tip); return `<button ${rr('item', id)} data-a="equip:${id}" aria-pressed="${b.items.includes(id)}">${icon('item', id)}<span><b>${v.name}</b>${ABILITIES[id].note}${syn ? ` <b style="display:inline;font-size:16px">Your tip:</b> ${syn}.` : ''}</span><em>${rar('item', id)}${b.items.includes(id) ? 'Slot ' + (b.items.indexOf(id) + 1) : ''}</em></button>`; }).join('')}</div></div>
-  <div class="sec moveset"><h3>Fighting moves</h3><div class="moves" style="margin-top:6px">${SLOTS.map(([sl, label]) => { const have = [...(sl === 'light' ? ['jab'] : sl === 'heavy' ? ['smash'] : []), ...d.moves.filter(m => MOVE_LIST[m].slot === sl)], on = b.moves[sl], A = AVATARS[b.avatar]; return `<div><h4>${document.body.classList.contains('touch') ? label.replace(/ \(.*/, '') : label}</h4><div class="row">${sl === 'special' ? `<button data-a="move:special:" aria-pressed="${!on}" title="${A.sp}">${A.special}</button>` : ''}${have.map(m => `<button ${rr('move', m)} data-a="move:${sl}:${m}" aria-pressed="${on === m}" title="${moveText(m, b.avatar)}">${moveName(m, b.avatar)}${rar('move', m)}</button>`).join('') || (sl === 'skill' ? '<span class="sub">None yet. Win one or buy one.</span>' : '')}</div></div>`; }).join('')}</div><p class="sub" style="margin-top:6px">${[...new Set(['jab', 'smash', ...Object.values(b.moves).filter(Boolean), ...d.moves])].map(m => `<b>${moveName(m, b.avatar)}:</b> ${moveText(m, b.avatar)}`).join('<br>')}<br><b>${AVATARS[b.avatar].special}:</b> ${AVATARS[b.avatar].sp}<br><b>${KITS[b.avatar].sig.name}:</b> ${KITS[b.avatar].sig.note}</p></div>
-  <div class="sec bag"><h3>In the bag</h3>${d.bag.length ? `<div class="list" style="margin-top:6px">${d.bag.map((p, k) => { const v = info(p, b); return `<button data-r="${v.rarity}" data-a="look:${k}" aria-pressed="${k === look}">${icon(p.k, p.id)}<span><b>${v.name}</b>${says(v)}</span><em>${rar(p.k, p.id)}${v.kind}</em></button>`; }).join('')}</div>` : '<p class="sub">Empty. Parts you win end up here.</p>'}</div>${c ? `<div class="row end">${q.k === 'gimmick' && b.gm.length >= b.slots && b.slots > 1 ? b.gm.map((g, k) => `<button data-a="slot:${k}" aria-pressed="${k === slot}" style="${k === slot ? 'background:#17181c;color:#fff' : ''}">Replace ${GIMMICKS[g].name}</button>`).join('') : ''}<button class="go" data-a="fit" ${c.ok ? '' : 'disabled'}>Fit ${i.name}</button></div>` : ''}</div>`;
-}
-let back = null; acts.part = k => { part = k; if (k !== 'bag') look = -1; bench(); }; acts.bench = () => { look = -1; slot = 0; part = 'stats'; back = resume; bench(); }; acts.benchx = () => { look = -1; back?.(); }; acts.look = k => { look = look === +k ? -1 : +k; bench(); }; acts.slot = k => { slot = +k; bench(); }; acts.equip = id => { const L = run.d.build.items, k = L.indexOf(id); if (k >= 0) L.splice(k, 1); else { if (L.length >= 2) L.shift(); L.push(id); } save(); bench(); }; acts.move = (sl, m) => { run.d.build.moves[sl] = m || null; save(); bench(); }; acts.fit = () => { if (run.fit(look, slot)) { sfx.play('get'); look = -1; save(); bench(); } };
-
-// ---------- shop, workbench, odd encounters ----------
-function shop() { mode = 'menu'; beside(); const d = run.d; ui.innerHTML = bar('<button data-a="bench">Workshop</button>') + `<div class="panel"><h2>Parts shop</h2><p class="sub">She does not haggle.</p><div class="cards">${d.stock.map((q, i) => card(q, `data-a="buy:${i}" ${q.sold || d.scrap < q.cost ? 'disabled' : ''}`, `<span class="cost">${q.sold ? 'Sold' : q.cost + ' scrap'}</span>`)).join('')}</div><div class="row end"><button data-a="fix" ${d.scrap < 25 || run.wearPct() < 1 ? 'disabled' : ''}>File out dents, 25</button><button data-a="life" ${d.scrap < 90 || d.lives >= 5 ? 'disabled' : ''}>Spare life, 90</button><button class="go" data-a="leave">Leave</button></div></div>`; }
-acts.buy = i => { const q = run.d.stock[+i]; if (q.sold || run.d.scrap < q.cost) return; run.d.scrap -= q.cost; q.sold = true; run.take(q); sfx.play('get'); save(); shop(); }; acts.fix = () => { run.d.scrap -= 25; run.d.worn = null; save(); shop(); }; acts.life = () => { run.d.scrap -= 90; run.d.lives++; save(); shop(); };
-function rest() { mode = 'menu'; beside(); ui.innerHTML = bar('<button data-a="bench">Workshop</button>') + `<div class="panel"><h2>Workbench</h2><p class="lead">A vice, a lamp, an hour to spare. ${esc(run.boss.rival)} is next.</p><div class="cards"><button class="item" data-a="r1"><b>True it up</b><span>File out every dent and rebalance. ${run.wearPct() > 1 ? `Your top is ${run.wearPct().toFixed(0)}% worn.` : 'Your top is already clean.'}</span></button><button class="item" data-a="r2"><b>Shadowbox</b><span>Pick one of three techniques for your avatar.</span></button><button class="item" data-a="r3"><b>Strip the scrap bin</b><span>Gain 40 scrap.</span></button></div></div>`; }
-acts.r1 = () => { run.d.worn = null; sfx.play('get'); done(); map(); }; acts.r2 = () => { run.d.offer = run.techs3(); pend('learn'); learn(); }; acts.r3 = () => { run.d.scrap += 40; done(); map(); };
-function learn() { mode = 'menu'; beside(); ui.innerHTML = bar() + `<div class="panel"><h2>Learn a technique</h2><div class="cards">${run.d.offer.map((q, i) => card(q, `data-a="take:${i}"`)).join('')}</div><div class="row end"><button class="quiet" data-a="leave">Learn nothing</button></div></div>`; }
-function booster() { mode = 'menu'; beside(); ui.innerHTML = bar() + `<div class="panel"><h2>Pick one</h2><p class="sub">Keep one of these.</p><div class="cards">${run.d.offer.map((q, i) => card(q, `data-a="take:${i}"`)).join('')}</div></div>`; }
-function event(id) { mode = 'menu'; beside(); const E = EVENTS.find(q => q.id === id); ui.innerHTML = bar() + `<div class="panel short"><h2>${E.title}</h2><p class="lead">${E.text}</p><div class="list">${E.opts.map(o => `<button style="grid-template-columns:1fr auto" data-a="ev:${o.go}:${o.cost || 0}" ${(o.cost && run.d.scrap < o.cost) || !run.can2(o.need) ? 'disabled' : ''}><span><b>${o.t}</b>${o.note || ''}</span>${o.cost ? `<b>${o.cost} scrap</b>` : ''}</button>`).join('')}</div></div>`; }
-const told = (h, p) => { save(); ui.innerHTML = bar() + `<div class="panel short"><h2>${h}</h2><p class="lead">${p}</p><div class="row end"><button class="go" data-a="leave">Move on</button></div></div>`; };
-acts.ev = (go, cost) => { const d = run.d; d.scrap -= +cost; const r = run.rnd(); ({ marketLife: () => { d.lives--; offerUp(run.prizes()); }, marketSpirit: () => { d.build.hpMod -= 10; offerUp(run.prizes()); },
-  kid: () => { d.kid = { at: d.wins + 2 }; done(); pend(null); told('Deal', 'She writes your name on her arm so she will not forget.'); }, kidbag: () => { d.bag.splice(0, 1); d.kid = { at: d.wins + 2 }; done(); pend(null); told('Deal', 'She takes the spare from the top of your bag and runs.'); },
-  wager: () => challenge('elite', { wager: true }), broken: () => challenge('fight', { bet: true }, ['crater', 'turntable', 'delta', 'hex'][Math.floor(r() * 4)]),
-  fuse: () => { d.bag.splice(0, 2); offerUp(run.prizes()); }, temper: () => { const L = run.temper(); d.build.metal = L[Math.floor(r() * L.length)]; d.worn = null; done(); pend(null); told(`Recast in ${METALS[d.build.metal].name.toLowerCase()}`, 'It comes out of the quench without a mark.'); },
-  scrap10: () => { d.scrap += 10; acts.leave(); }, scrap20: () => { d.scrap += 20; acts.leave(); }, none: () => acts.leave(), scrap15: () => { d.scrap += 15; acts.leave(); }, scrap35: () => { d.scrap += 35; acts.leave(); }, repair: () => { d.worn = null; done(); pend(null); told('Good as new', 'He hands it back without a word.'); }, booster: () => { d.offer = run.booster(); pend('booster'); booster(); }, shake: () => { if (r() < .5) { d.offer = run.booster(); pend('booster'); booster(); } else { const l = Math.min(10, d.scrap); d.scrap -= l; done(); pend(null); told('It bites', `Your sleeve goes in with your arm. You lose ${l} scrap.`); } }, learn: () => { d.build.hpMod -= 8; d.offer = run.techs3(); pend('learn'); learn(); }, dig: () => { const q = run.draw(['metal'], r, 22); run.take(q); d.worn ||= { dR: new Array(720).fill(0), hard: new Array(720).fill(0), cr: [], shed: [], tipV: 0, max: 4e-5, snaps: 0, chips: 0, chipM: 0 }; { let k = 0; d.worn.dR = d.worn.dR.map((v, i) => { if (i % 24 === 0) k = r() < .35 ? 90 : 0; return v - Math.round(k * Math.sin((i % 24) / 24 * Math.PI)); }); } sfx.play('get'); done(); pend(null); told(`You find ${info(q).name.toLowerCase()}`, 'It goes in the bag. Fit it from the workshop.'); }, elite: () => { const n = d.map[d.at[0]][d.at[1]]; d.foe = run.foe({ ...n, type: 'elite' }); d.foe.bet = true; pend('prep'); prep(); } })[go](); };
-const offerUp = L => { run.d.offer = L; pend('booster'); booster(); };
-function challenge(type, extra, arena) { const d = run.d, n = d.map[d.at[0]][d.at[1]]; d.foe = Object.assign(run.foe({ ...n, type, arena: arena || null }), extra); pend('prep'); prep(); }
-acts.take = i => { run.take(run.d.offer[+i]); sfx.play('get'); done(); map(); };
-
-// ---------- before the launch ----------
-const goal = () => foe.type === 'boss' ? 5 : 3;
-let stance = 'sweep', score = .5, lg = null;
-// While the player looks at the match-up and pulls the cord, build that ring and get its shaders ready, so the loading screen has little left to do.
-// fast tapping must never zoom the page
-for (const k of ['dblclick', 'gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchend', e => { if (lg && e.cancelable) e.preventDefault(); }, { passive: false });
-const habit = () => foe && !TWISTS[foe.twist] ? HABITS[foe.build.style] : null;
-let ringFor = null; async function ringUp(after = 60) {
-  const f = foe; if (ringFor === f) return; const me = warming = {}, stop = () => lg || warming !== me || mode !== 'prep' || foe !== f; await new Promise(q => setTimeout(q, after)); if (stop()) return;
-  try { const ar = arena(f.arena, f.theme); await stage.settled(); if (stop()) { arenaKey = ''; return; } ringFor = f; stage.setTops([run.spec, assemble(f.build)]); stage.cam.position.set(10, -50, 45); stage.cam.lookAt(0, 0, 1); stage.cam.updateMatrixWorld(); await stage.prime(); if (!stop()) await stage.warm(stop); if (stop() || lg) return;
-    // rehearse one whole frame of the battle, and paint the match-up back over it before anyone can see
-    const o = [0, 0, 0], bodies = stage.tops.map((t, i) => { const s = new Float64Array(31), d = t.main.userData.def; s[0] = i ? .05 : -.05; ar.floor(s[0], 0, o); s[2] = o[0] + d.zc + .012; s[9] = 1; s[21] = 1; return { s, spin: 300, active: true, def: d, owner: i, id: i, piece: null }; });
-    stage.frame({ bodies, t: 0, g: 9.81 }, { shutter: .004, dt: 0, simDt: 0 }); view.frame(0, null, { calm: 1, ...portrait, ...(portrait.solo ? seat : null), ...(portrait.safe?.call ? { safe: portrait.safe() } : null) }); } catch (x) { console.error(x); }
-}
-// Three shots: the rival up close, the face-off, and your own fighter winding up. Each is one glide, and a tap skips the first.
-const film = (c, on) => document.body.classList.toggle(c, on); let met = null; { const c = document.createElement('div'); c.id = 'cine'; c.setAttribute('aria-hidden', 'true'); $('#gl').after(c); }
-const seated = () => { if (!document.body.classList.contains('arrive')) return; film('arrive', false); film('cine', false); };
-document.addEventListener('pointerdown', () => { if (mode !== 'prep' || !document.body.classList.contains('arrive')) return; if (view.cine) view.cine.near = null; view.shoot(.45); film('hush', true); setTimeout(() => film('hush', false), 350); seated(); }, true);
-function prep() {
-  lg?.stop(); lg = null; view.still(); film('cine', false); film('arrive', false); foe = run.d.foe; const fresh = met !== foe && !REDUCED; met = foe; const keeper = BOSSES.find(q => q.rival === foe.rival)?.id; if (keeper && !faced().includes(keeper)) store.set('faced', [...faced(), keeper]); foe.theme ||= foe.build.avatar; const h = assemble(foe.build), b = run.d.build, A = AVATARS[foe.build.avatar], B = AVATARS[b.avatar]; mode = 'prep'; hud.innerHTML = ''; if (ringFor !== foe) arenaKey = ''; ringUp(fresh ? 3600 : 60); tint(THEMES[foe.theme].pal); show([mine(), { spec: h, avatar: foe.build.avatar }], { x: [-7.4, 7.4], d: wide() ? 39 : 42, z: wide() ? 3.4 : 1.5, fit: 1.4, ...(wide() ? { d: 53, shift: [0, innerHeight <= 520 ? .1 : .13] } : { shift: [0, 0] }), yaw: -.65, yaw2: .65, safe: ringside }); view.home(foe.theme, THEMES[foe.theme].pal, emblemTexture(foe.theme)); const gm = l => l.map(g => `<div class="g"><b>${GIMMICKS[g].name}</b>${GIMMICKS[g].sim}</div>`).join('');
-  ui.innerHTML = `<div class="side l"><h2>${esc(b.name)}</h2><p>${B.name} · ${METALS[b.metal].name}</p></div><div class="side r"><h2>${esc(foe.build.name)}</h2><p>${esc(foe.rival)}${foe.title ? ', ' + foe.title : ''}</p><p>${A.name}, ${A.role.toLowerCase()} · ${METALS[foe.build.metal].name}</p><p class="tip"><b>${KITS[foe.build.avatar].sig.name}.</b> ${VERSUS[foe.build.avatar]}</p>${TWISTS[foe.twist] ? `<p class="tip"><b>${TWISTS[foe.twist].name}.</b> ${TWISTS[foe.twist].tip}</p>` : ''}</div><div id="launch">${foe.match ? `<div id="match" class="in">${scoreHtml(foe.match)}</div>` : `<p class="sub format">First to ${goal()} points</p>`}${foe.trick ? `<p class="sub trick" style="grid-column:1/-1;text-align:center;color:var(--sun)">${foe.trick}</p>` : ''}${bitRow(b.tip)}<button class="go" data-a="rip">Launch</button>${more('prep', 'More options', `<p class="sub"><b>${TIPS[b.tip].name}:</b> ${bitText(b.tip)}</p><p class="sub"><b>Theirs:</b> ${BEATIT[foe.build.tip]}</p>${habit() ? `<p class="sub"><b>${habit().name}:</b> ${habit().tip}</p>` : ''}<div class="seg">${Object.entries(STANCES).map(([k, s]) => `<button data-a="stance:${k}" aria-pressed="${k === stance}">${s.name}<small>${s.note}</small></button>`).join('')}</div>${b.gm.includes('flip') ? `<div class="seg"><button data-a="flip:upper" aria-pressed="${b.flip !== 'smash'}">Upper<small>Lifts rivals. Heavies launch further.</small></button><button data-a="flip:smash" aria-pressed="${b.flip === 'smash'}">Smash<small>Drives them down. Heavies break guards.</small></button></div>` : ''}<div class="seg launchers">${run.d.launchers.map(id => { const l = LAUNCHERS[id]; return `<button data-r="${l.rarity}" data-a="gear:${id}" aria-pressed="${id === run.d.launcher}">${l.name}<small>${['', 'Common', 'Rare', 'Prize'][l.rarity]} · ${STYLE[l.style]} · ${Math.round(l.hi * 100)}%</small></button>`; }).join('')}</div><div class="gs">${gm([...new Set([...b.gm, ...foe.build.gm])])}<div class="g"><b>${ARENA_PRESETS[foe.arena].name}</b>${ARENA_PRESETS[foe.arena].note}</div></div>`)}<div class="row" style="justify-content:space-between"><span class="sub">${foe.type === 'boss' ? 'Boss. ' : foe.type === 'elite' ? 'Tough rival. ' : ''}${THEMES[foe.theme].name}, ${ARENA_PRESETS[foe.arena].name.toLowerCase()}.</span>${foe.match ? '' : '<button class="quiet" data-a="bench">Workshop</button>'}</div></div>${fresh ? `<div id="intro"><b>${esc(foe.rival)}</b><span>${foe.title ? esc(foe.title) : esc(foe.build.name)}</span>${keeper ? `<q>${SAYS[keeper]}</q>` : ''}<small>${THEMES[foe.theme].name}, ${ARENA_PRESETS[foe.arena].name.toLowerCase()}</small></div>` : ''}`;
-  if (fresh) { film('cine', true); film('arrive', true); const w = wide(); view.shoot(keeper ? 5 : 2.8, { az: w ? .42 : .92, el: w ? -.01 : .1, safe: w ? [.04, .12, .96, .8] : [.03, .12, .97, .74] }, { begin: () => { sfx.tone(82, 38, .9, .4, 'triangle'); sfx.noise(260, .7, .7, .16, 'lowpass'); }, near: seated }); }
-}
-// the bits you carry. Picking one is the plan for the round, so the panel says what it is good and bad at
-const myBits = () => [run.d.build.tip, ...run.d.bag.filter(q => q.k === 'tip').map(q => q.id)].filter((t, i, L) => L.indexOf(t) === i).sort((a, b) => Object.keys(BITS).indexOf(a) - Object.keys(BITS).indexOf(b));
-const bitRow = on => { const T = BITS[foe.build.tip].type, edge = t => (BEATS[BITS[t].type] === T) - (BEATS[T] === BITS[t].type); return `<div class="bits"><p class="vs" data-t="${T}">${foe.match?.note ? 'They switched to' : 'They have'} <b>${TIPS[foe.build.tip].name}</b>, ${TYPES[T][0].toLowerCase()} type. Pick your tip:</p><div class="seg">${myBits().map(t => `<button data-a="bit:${t}" data-t="${BITS[t].type}" aria-pressed="${t === on}">${TIPS[t].name}<small>${TYPES[BITS[t].type][0]}</small>${edge(t) ? `<small class="${edge(t) > 0 ? 'up' : 'dn'}">${edge(t) > 0 ? 'Beats theirs' : 'Weak to theirs'}</small>` : ''}</button>`).join('')}</div></div>`; };
-acts.bit = t => { if (mode !== 'prep' || lg || t === run.d.build.tip) return; const i = run.d.bag.findIndex(q => q.k === 'tip' && q.id === t); if (i < 0 || !run.fit(i)) { sfx.play('no'); call('Won’t fit', '', 700, true); return; } sfx.play('get'); save(); prep(); };
-acts.stance = k => { stance = k; document.querySelectorAll('[data-a^=stance]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'stance:' + k)); }; acts.flip = k => { run.d.build.flip = k; save(); prep(); }; acts.gear = id => { run.d.launcher = id; save(); document.querySelectorAll('[data-a^=gear]').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'gear:' + id)); };
-acts.rip = () => {
-  if (mode !== 'prep' || lg) return; if (document.body.classList.contains('arrive')) seated(); const box = $('#launch'); box.style.minHeight = box.offsetHeight + 'px'; box.classList.add('live'); /* the panel keeps its size through the minigame */ document.activeElement?.blur();
-  film('cine', true); film('wind', true); if (!REDUCED) { const w = wide(), low = w && innerHeight <= 520; portrait = { ...portrait, safe: null, cx: low ? -9.5 : w ? -1.6 : -4.6, d: w ? 40 : 30, z: w ? 5.5 : 3.4, fit: 1, az: w ? -.36 : -.3, el: .03, shift: [0, w ? 0 : .11], hand: low ? [.6, .02, .52] : w ? [.42, .24, .38] : [.12, -.03, .27] }; view.shoot(2.6); } view.windUp(LAUNCHERS[run.d.launcher]);
-  lg = launchGame(run.d.launcher, box, { sfx, wide: run.has('metronome'), hit: () => view.strain(), done: v => { if (mode !== 'prep') return; score = v; sfx.play('rip'); view.release(); film('go', true); sfx.tone(120, 30, .7, .55, 'triangle'); sfx.noise(500, .8, .55, .3, 'bandpass', 0, 5200); call(v > .9 ? 'Perfect launch' : v > .55 ? 'Good launch' : 'Sloppy launch', '', 800); setTimeout(battle, REDUCED ? 420 : 760); } });
-};
-
-// ---------- the battle ----------
-const LANE = ['#f0442c', '#2f8fff']; let worker = null, jid = 0; const LC = LANE.map(c => new THREE.Color(c)), cam = { az: -1.4, el: .7, dist: 62, tx: 0, ty: 0, tz: 1 };
-const mkWorker = () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const m = e.data; if (!bt || m.id !== bt.id) return; if ('used' in m) { if (m.cut != null) { bt.pl.cut(m.cut); bt.hold = null; bt.slow = Math.max(bt.slow, .45); } used(m.used, m.ok); return; } if ('cut' in m) { bt.pl.cut(m.cut); if (m.tag && bt.place) bt.place.at = m.cut; return; } if (m.err) { console.error(m.err); bt.err = m.err; return; } if (m.resolved) { bt.delta = m.resolved; return; } bt.pl.push(m.chunk); if (m.chunk.hold) bt.hold = m.chunk.hold; }; w.onerror = e => { console.error('worker', e.message || e); if (bt) bt.err = 'worker'; }; return w; };
-// The loading screen: both fighters, live, floating in front of a split screen (FightView.duo). The heavy work is done beforehand or in slivers, so they
-// keep moving. The arena's first few frames are drawn underneath and painted over, and then it cuts across.
-// It stays up until the worker has the whole stretch up to the next clash (or the end), and comes back after every clash for the one after.
-const VEIL = { min: 1800, again: 900, most: 15000, at: 0 }; // shortest time on screen before the first stretch and before later ones, and the longest wait for a stretch that will not end, in ms
-function veil(msg = 'Setting the ring') {
-  const v = $('#veil'), B = [run.d.build, foe.build]; v.innerHTML = B.map((b, i) => `<section class="${i ? 'r' : 'l'}"><div><h2>${esc(b.name)}</h2><p>${AVATARS[b.avatar].name}, ${AVATARS[b.avatar].role.toLowerCase()}</p></div><i>${icon('blade', b.blade)}</i></section>`).join('') + '<b>VS</b><p class="wait">' + msg + '</p>';
-  v.className = ''; v.hidden = false; document.body.classList.add('vs'); VEIL.at = performance.now(); view.vs.t = 0;
-  return Promise.race([new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))), new Promise(q => setTimeout(q, 200))]); // let it reach the screen before the heavy work starts
-}
-// Get the graphics card ready for a first battle while the player is still in the menus: a stand-in arena and two tops, a sliver at a time.
-let warming = null; async function warmUp() {
-  const me = warming = {}, stop = () => warming !== me || mode === 'load' || mode === 'battle' || mode === 'clash'; try { stage.setTops([STARTERS[0], STARTERS[3]].map(q => Run.start(q.id, 7).spec)); stage.cam.position.set(10, -50, 45); stage.cam.lookAt(0, 0, 1); stage.cam.updateMatrixWorld(); await stage.prime(); if (!stop()) await view.prime(); if (!stop()) await stage.warm(stop); } catch (x) { console.error(x); }
-}
-const unveil = () => { const v = $('#veil'); document.body.classList.remove('vs'); v.className = 'off'; setTimeout(() => { if (v.className === 'off') { v.hidden = true; v.innerHTML = ''; } }, 300); };
-async function battle() {
-  clearGoo(); lg = null; view.still(); for (const c of ['cine', 'wind', 'go', 'arrive']) film(c, false); mode = 'load'; warming = null; ui.innerHTML = ''; hud.innerHTML = ''; bt = null;
-  const gear = LAUNCHERS[run.d.launcher], look = THEMES[foe.theme].pal, cfg = { ...run.battle(foe, { stance, power: launchPower(run.d.launcher, score), aim: gear.aim }), live: true }; view.load(cfg.specs.map((s, i) => ({ spec: s, avatar: [run.d.build, foe.build][i].avatar })), look); view.home(foe.theme, look, emblemTexture(foe.theme)); shown = 'battle'; await veil(); call('Coil release', esc(cfg.specs[0].name), 1100, true); tag('Coil release', cfg.specs[0].name, cfg.specs[0].colors[0], cfg.specs[0].colors[2]); /* unseen: the browser gets the lettering and the graffiti ready */
-  ringFor = null; const ar = arena(foe.arena, foe.theme), F = [fighter(run.d.build, cfg.specs[0]), fighter(foe.build, cfg.specs[1], { pow: foe.pow, hp: foe.hp })]; save(); worker ||= mkWorker(); bt = { id: ++jid, cfg, ar, pl: new Player(cfg, ar), F, hp: F.map(f => f.max), meter: [score > .9 ? gear.spirit : 0, 0], n: 0, best: 0, prev: [], scale: 1, slow: 0, wait: true, won: null, shattered: false, x: 1, veil: 3, ab: run.d.build.items.map(id => ({ id, left: ABILITIES[id].uses })) }; liveSet(); stage.fadeReset(); stage.over = null; const me = bt;
-  worker.postMessage({ fn: 'bake', id: me.id, cfg }); rings(); stage.setTops(cfg.specs, true); if (run.d.worn) stage.age(0, { n: run.d.wins + run.d.losses, w: run.d.worn, m: [] }); stage.trail.clear(); for (const k of ['sparks', 'debris', 'dust', 'shards']) stage[k].clear(); stage.mk = null; sound.setup(cfg.specs, ARENA_PRESETS[foe.arena]); sound.lid(!!ar.lid); Object.assign(cam, { az: -1.4, el: .8, dist: stage.W < stage.H ? 112 : 74, tx: 0, ty: 0, tz: 1 });
-  await Promise.race([stage.prime().then(() => stage.warm(() => me !== bt)).then(() => view.chill(() => me !== bt)).catch(x => console.error(x)), new Promise(q => setTimeout(q, 15000))]); if (me !== bt) return; clearTag(); mode = 'battle'; battleHud(); cheer(0); cheer(1); call('Launch', esc(cfg.specs[0].name), 2500);
-}
-const side = (i, extra = '') => `<div class="card ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(bt.cfg.specs[i].name)}</b><div class="bar" data-l="${mode === 'clash' ? 'Spirit' : 'Spin'}"><s></s><u></u></div><div class="bar sm" data-l="${mode === 'clash' ? 'Special' : 'Spirit'}" style="--c:${mode === 'clash' ? '#ffd12e' : '#9be0c1'}"><u></u></div><small></small>${extra}</div>`;
-// ability buttons: keys 1 and 2, or tap
-function abHud() { const box = $('#abs'); if (!box || !bt) return; box.innerHTML = bt.ab.map((a, k) => { const syn = synergy(a.id, run.d.build.tip); return `<button data-a="ab:${k}" class="${syn ? 'syn' : ''}" ${a.left < 1 || a.wait ? 'disabled' : ''}>${icon('item', a.id)}<span><kbd>${'JK'[k]}</kbd>${ABILITIES[a.id].name} ×${a.left}${syn ? `<small>Tip synergy</small>` : ''}</span></button>`; }).join(''); }
-function used(id, ok) { const a = bt.ab.find(q => q.id === id); if (!a) return; a.wait = false; if (ok) { a.left--; if (id === 'tilt' && run.d.build.tip === 'dash' && !a.back) { a.back = true; a.left++; } a.wait = true; const me = bt; setTimeout(() => { a.wait = false; if (me === bt && mode === 'battle') abHud(); }, 1500); } abHud(); }
-acts.ab = k => { const a = bt?.ab[+k]; if (mode !== 'battle' || bt.veil > 0 || !a || a.wait || a.left < 1) return; a.wait = true; worker.postMessage({ fn: 'use', id: bt.id, ab: a.id, t: bt.pl.t, lead: .12 * Math.max(1, bt.scale) + .04 }); abHud(); };
-function battleHud() { if (bt.f) return liveHud(); hud.innerHTML = side(0) + side(1) + `<div id="abs"></div><output id="time" class="sm"></output><button id="ff" data-a="ff">${bt.x > 1 ? 'Normal speed' : 'Double speed'}</button>`; abHud(); } acts.ff = () => { if (!bt) return; bt.x = bt.x > 1 ? 1 : 2; $('#ff').textContent = bt.x > 1 ? 'Normal speed' : 'Double speed'; };
-const set = (el, p, v) => { if (el) el.style.transform = `scaleX(${clamp(v, 0, 1)})`; };
-function hudBattle() { if (bt.f) return hudLive(); const pl = bt.pl, s = pl.stat(pl.t); if (!s) return; $('#time').textContent = pl.t.toFixed(1); for (let i = 0; i < 2; i++) { const c = $('#c' + i); if (!c) return; const m = bt.max ||= []; m[i] = Math.max(m[i] || 1, i in m ? m[i] : Math.abs(s[i].spin), pl.t < .3 ? Math.abs(s[i].spin) : 0); set(c.querySelector('.bar u'), 0, Math.abs(s[i].spin) / m[i]); set(c.querySelector('.bar s'), 0, Math.abs(s[i].spin) / m[i]); set(c.querySelector('.bar.sm u'), 0, bt.hp[i] / bt.F[i].max); const k = Math.round(s[i].lock * 3); c.querySelector('small').textContent = `${(Math.round(Math.abs(s[i].spin) * .95493) * 10).toLocaleString('en-US')} rpm${k ? `, lock slipped ${k} of 3` : ''}`; c.classList.toggle('dead', !s[i].alive); } }
-const pan = b => { const c = stage.cam, e = c.matrixWorld.elements, dx = b.s[0] * 100 - c.position.x, dy = b.s[1] * 100 - c.position.y, dz = b.s[2] * 100 - c.position.z, d = Math.hypot(dx, dy, dz) + 1, x = clamp((dx * e[0] + dy * e[1] + dz * e[2]) / d * 2.2, -1, 1), g = clamp(52 / d, .45, 1.7), a = (x + 1) * Math.PI / 4; return [Math.cos(a) * g, Math.sin(a) * g]; };
-const BURN = { magnesium: [.7, 690, 3300, .1], titanium: [2, 1200, 3050, .5], steel: [1, 1250, 2350, .45], ferro: [7, 430, 2950, .6], carbide: [.5, 1300, 2050], tungsten: [.45, 1350, 2100], uranium: [3, 620, 3100, .4], osmium: [.35, 1250, 1950], castiron: [1.1, 1150, 2250, .6], magnet: [1.2, 700, 2800, .35], glassy: [2.2, 900, 3200, .3], nitinol: [1.5, 1200, 2950, .4] };
-const GIMSAY = { slam: () => 'Slam!', ab: e => ABILITIES[e.id].name + (e.syn ? ' +' : ''), dash: () => 'Rail dash', barrier: e => e.on ? 'Centrifuge Wall out' : null, split: () => 'Breakaway!', coil: () => 'Coil release', twist: () => 'Sting Twist', mail: () => null, jaw: () => null, canopy: () => null };
-// a gimmick going off: its name sprayed up as a graffiti tag, three shock rings, sparks thrown every way in the top's colour, and a beat of slow motion
-const GIMNAME = { barrier: 'Centrifuge wall', split: 'Breakaway', coil: 'Coil release', twist: 'Sting twist', mail: 'Rolling mail', jaw: 'Spin steal', canopy: 'Canopy', flip: 'Flip strike' };
-const cheer = i => $('#c' + i)?.animate([{ filter: 'brightness(3)', scale: 1.12 }, { filter: 'none', scale: 1 }], 500);
-function fanfare(e, sp) {
-  if (e.k === 'barrier' && !e.on) return; const key = e.a + e.k, seen = bt.seen ||= {}, big = ['coil', 'split', 'twist', 'barrier'].includes(e.k); if (e.t - (seen[key] ?? -9) < (big ? 1.2 : 4)) return; seen[key] = e.t;
-  tag(GIMNAME[e.k] || GIMMICKS[e.k]?.name || 'Gimmick', sp.name, sp.colors[0], sp.colors[2], big, e.a ? 1 : 0); blast(e.p, sp, big);
-  if (big) bt.slow = Math.max(bt.slow, .35); sfx.play('get'); cheer(e.a ? 1 : 0);
-}
-// a fountain straight up, eight jets fanned round it, then a second volley a moment later
-function blast(p, sp, big) {
-  const run_ = bt, volley = k => { if (bt !== run_ || mode !== 'battle') return; stage.sparks.emit(p, [0, 0, 1.8], (big ? 210 : 110) * k, big ? 2.8 : 2.2, 3100, .9, .5); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4 + k * .4; stage.sparks.emit(p, [Math.cos(q) * 1.8 * k, Math.sin(q) * 1.8 * k, .9], (big ? 22 : 10) * k, .5, 3000, .6, .3); } };
-  volley(1); setTimeout(volley, 130, .7); if (big) setTimeout(volley, 290, .5); ring(p, sp.colors[0], 0); ring(p, sp.colors[2], 110); ring(p, '#ffffff', 230); stage.shake = Math.max(stage.shake, big ? 1 : .55);
-}
-// the shock rings are kept from battle to battle, so their shader is ready before the first one is needed
-const RINGS = []; function rings() { while (RINGS.length < 9) { const m = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 64), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 3; m.frustumCulled = false; m.visible = false; stage.scene.add(m); RINGS.push(m); } }
-function ring(p, color, delay) {
-  rings(); const m = RINGS.shift(), t0 = performance.now() + delay, id = m.userData.id = {}; RINGS.push(m); m.material.color.set(color); m.material.opacity = 0; m.position.set(p[0] * 100, p[1] * 100, p[2] * 100 + .3);
-  const step = () => { if (m.userData.id !== id) return; const k = (performance.now() - t0) / 600; if (k >= 1 || mode !== 'battle') { m.visible = false; return; } if (k > 0) { m.visible = true; m.scale.setScalar(2 + 11 * (1 - (1 - k) ** 3)); m.material.opacity = 1 - k; } requestAnimationFrame(step); }; requestAnimationFrame(step);
-}
-// slime stays on the floor for as long as it works, following the dish
-let goo = []; const clearGoo = () => { for (const q of goo) { stage.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); } goo = []; };
-function puddle(e) { const R = e.r * 100, g = new THREE.RingGeometry(.02, R, 40, 10), P = g.attributes.position, o = [0, 0, 0]; for (let i = 0; i < P.count; i++) { const an = Math.atan2(P.getY(i), P.getX(i)), w = 1 + (.12 * Math.sin(an * 5) + .07 * Math.sin(an * 9 + 2)) * Math.hypot(P.getX(i), P.getY(i)) / R, x = e.p[0] + P.getX(i) / 100 * w, y = e.p[1] + P.getY(i) / 100 * w; bt.ar.floor(x, y, o); P.setXYZ(i, x * 100, y * 100, o[0] * 100 + .12); } const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: e.a ? '#c86bff' : '#8ee53a', transparent: true, opacity: .72, depthWrite: false })); m.renderOrder = 2; stage.scene.add(m); goo.push({ m, until: e.t + e.dur }); }
-function events(to) {
-  goo = goo.filter(q => { if (to <= q.until) return true; stage.scene.remove(q.m); return false; });
-  const pl = bt.pl, sp = pl.cfg.specs, own = i => pl.bodies[i]?.owner ?? 0; while (pl.evi < pl.ev.length && pl.ev[pl.evi].t <= to) {
-    const e = pl.ev[pl.evi++]; if (e.type === 'hit' && e.b >= 0) { if (e.t <= (pl.over?.t ?? 1e9)) bt.best = Math.max(bt.best, e.peak); const A = sp[own(e.a)].blade, B = sp[own(e.b)].blade, v = e.v, l = Math.hypot(...v) + 1e-6, k = Math.min(1, 9 / l), Vv = [v[0] * k * .32, v[1] * k * .32, v[2] * k * .3 + .35];
-      for (const [m, o] of [[A, B], [B, A]]) { const Q = m.rim === 'bare' && BURN[m.metal]; if (Q && e.T > Q[1] && e.E > .002) { stage.sparks.emit(e.p, Vv, Math.min(420, Math.round(Q[0] * (2 + e.E * 170) * clamp((e.T - Q[1]) / 500 + .35, 0, 1.4))), Math.min(3.2, .5 + e.peak / 420), Q[2], .6, Q[3] || 0); } }
-      if (e.peak > 150) { stage.sparks.emit(e.p, Vv, Math.min(120, Math.round(e.peak / 9)), Math.min(3, .6 + e.peak / 380), 2600, .6, .3); stage.hit(e, '#ffe2b0'); const w = sp[own(e.da >= e.db ? e.a : e.b)].blade; if (w.rim === 'bare') stage.dust.flecks(e.p, e.v, 5, .16, METALS[w.metal].color); } if (e.peak > 90) stage.shake = Math.min(1, stage.shake + e.peak / 1100);
-    } else if (e.type === 'panel') { stage.fade_(e.n, e.left); if (!e.left) { stage.shake = 1; stage.sparks.emit(e.p, [0, 0, .5], 120, 2.4, 2600, .7, .3); sfx.play('crush'); call('Wall gone', '', 700, true); } else sfx.play('block'); } else if (e.type === 'wall') { if (bt.f) wallSlam(e); if (e.peak > 90) stage.shake = Math.min(1, stage.shake + e.peak / 2600); } else if (e.type === 'chip') stage.debris.emit(e.p, e.v, e.h, METALS[sp[own(e.a)].blade.metal].color); else if (e.type === 'lid') { stage.shake = 1; call('The lid comes off', '', 1300, true); }
-    else if (e.type === 'shatter') { stage.shake = 1; stage.shards.shatter(e, sp[e.a], pl.defs[e.a]); sound.shatter(sp[e.a].blade.metal, 0); if (e.a === 0) bt.shattered = true; } else if (e.type === 'gim') { if (e.k === 'ab' && e.id === 'slime') puddle(e); if (e.k === 'slam') { if (bt.f && e.a < 2) bt.f.slam(1 - e.a, 8, 34) && (bt.f.p[e.a].meter = Math.min(100, bt.f.p[e.a].meter + 20)); stage.shake = 1; stage.sparks.emit(e.p, [0, 0, .5], 110, 2.4, 2800, .6, .3); } if (e.k === 'ab' || e.k === 'slam') { const q = sp[e.a]; tag(GIMSAY[e.k](e), q.name, q.colors[0], q.colors[2], false, e.a ? 1 : 0); blast(e.p, q, false); } else if (e.k === 'dash') { bt.brawl?.dashed(e.a); if (e.a === 0 && BITS[sp[0].tip]?.rail) call('Rail dash', 'Next freeze is free', 700, true); } else fanfare(e, sp[e.a]); if (e.k === 'dash') { sfx.play('dash'); stage.sparks.emit(e.p, [0, 0, .4], 70, 1.8, 2400, .6, .3); } stage.hit({ p: e.p, E: .5, peak: 900 }, e.a ? '#6fb0ff' : '#ffb080'); if (e.k === 'split' || e.k === 'coil') { stage.shake = 1; stage.sparks.emit(e.p, [0, 0, .5], 120, 2.6, 2900, .6, .3); } }
-    else if (e.type === 'out') { stage.shake = Math.max(stage.shake, .5); const n = esc(sp[e.a].name); if (!(pl.over && e.t > pl.over.t + .01)) call({ 'Spin out': `${n} stops`, Burst: `${n} bursts`, Shattered: `${n} shatters`, 'Fly out': `${n} flies out`, 'Ring out': `${n} is out` }[e.how] || n, '', 1500, true); }
-  }
-}
-function battleCam(dt) {
-  const pl = bt.pl, ar = bt.ar, S = 100, live = pl.bodies.filter(b => b.active && b.piece !== 1 && b.s[2] > -.03 && Math.hypot(b.s[0], b.s[1]) < .3), fit = Math.max(1, 1.05 / (stage.W / stage.H)); let x = 0, y = 0, sp = 0; for (const b of live) { x += b.s[0] * S / live.length; y += b.s[1] * S / live.length; } for (const b of live) sp = Math.max(sp, Math.hypot(b.s[0] * S - x, b.s[1] * S - y));
-  let P = null; for (let i = pl.evi; i < pl.ev.length && pl.ev[i].t < pl.t + .5; i++) if (pl.ev[i].type === 'hit' && pl.ev[i].peak > 240) P = pl.ev[i].p; bt.q = (bt.q || 0) + ((P ? 1 : 0) - (bt.q || 0)) * (1 - Math.exp(-dt * (P ? 7 : 1.6))); if (P) bt.P = P; const q = bt.q * .5, H = bt.P || [0, 0]; const tall = stage.W < stage.H, low = !tall && innerHeight < 520, m = tall ? .94 : .88, z = low ? 1.22 : 1, qq = tall ? q * .4 : q; const gx = x * m * (1 - qq) + H[0] * S * qq, gy = y * m * (1 - qq) + H[1] * S * qq, gd = clamp((sp * (tall ? 2.8 : 2.6) + 22) * fit, 29 * fit, 68 * fit) * (1 - (tall ? .08 : .26) * bt.q) * z, a = 1 - Math.exp(-(2.2 + 3 * bt.q) * dt);
-  cam.tx += (gx - cam.tx) * a; cam.ty += (gy - cam.ty) * a; cam.dist += (gd - cam.dist) * a; cam.el += (.52 + sp * .008 - cam.el) * a; cam.az += dt * .07; cam.tz = 1; camPlace(ar);
-}
-function camPlace(ar) {
-  const e = clamp(cam.el, .06, 1.5), r = cam.dist, dx = Math.cos(cam.az) * Math.cos(e) * r, dy = Math.sin(cam.az) * Math.cos(e) * r; let lift = 0; if (ar.wall) { const o = [0, 0, 0, 0]; ar.rho((cam.tx + dx) / 100, (cam.ty + dy) / 100, o); if (o[0] > ar.R) { let A = 0, B = 1; for (let i = 0; i < 12; i++) { const m = (A + B) / 2; ar.rho((cam.tx + dx * m) / 100, (cam.ty + dy * m) / 100, o); o[0] < ar.R ? A = m : B = m; } lift = 1 + (ar.wall.top * 100 - .2) / Math.max(.25, B); } }
-  stage.shake *= .9; const j = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : stage.shake * (bt?.f ? .36 : .16), jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j, c = stage.cam; c.position.set(cam.tx + dx + jx, cam.ty + dy + jy, Math.max(cam.tz + Math.sin(e) * r, lift)); c.up.set(0, 0, 1); c.lookAt(cam.tx + jx, cam.ty + jy, cam.tz); const n = clamp(r * .16, .25, 4); if (Math.abs(n - c.near) > .02 * n) { c.near = n; c.updateProjectionMatrix(); } stage.focus = r; stage.aperture = .9;
-}
-const brace = pl => { for (let i = pl.evi; i < pl.ev.length && pl.ev[i].t < pl.t + .07; i++) if (pl.ev[i].type === 'hit' && pl.ev[i].b >= 0 && pl.ev[i].peak > 240) return true; return false; };
-// The stretch being played is finished before it starts, so nothing here waits for physics. The one exception is just after an ability, when the rest is being
-// worked out again: a moment of slow motion gives it a head start, and if a slow computer still falls behind, the picture eases down instead of stopping.
-// PACE: how fast the ring runs next to real time when nobody is fighting live (LIVE_PACE, below, is for when they are). Real tops are a blur; this is slow enough to follow, and it eases down further as a big hit comes in. It changes the playback only, never the result.
-const PACE = .45, BRACE = .24;
-function battleTick(dt) {
-  const pl = bt.pl; if (bt.err) { unveil(); call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
-  const hid = bt.veil > 0, ready = pl.done || bt.hold, up = performance.now() - VEIL.at; if (bt.wait && (ready || (bt.f ? lead > .05 : hid ? up > VEIL.most && lead > 4 : lead > .12))) bt.wait = false; else if (!bt.wait && lead < .02 && !ready) bt.wait = true;
-  // behind the loading screen the clock stands still while the first few frames are drawn
-  if (hid && (bt.veil > 1 || (!bt.wait && up > (bt.f ? (foe.match?.r > 1 ? 800 : 1600) : bt.n ? VEIL.again : VEIL.min)))) { bt.veil--; }
-  if (bt.f && !hid) liveFight(dt); const near = bt.hold && bt.hold.t - pl.t < .12, want = bt.f ? liveRate(lead) : bt.slow > 0 ? .3 : near ? .22 : pl.over && pl.t > pl.over.t - .15 && pl.t < pl.over.t + .4 ? .3 : bt.x === 1 && brace(pl) ? BRACE : Math.min(PACE * bt.x, ready ? 9 : clamp(lead * 3, .15, 2)); bt.scale += (want - bt.scale) * Math.min(1, dt * (bt.f ? (want < bt.scale ? 60 : 22) : want < bt.scale ? 24 : 5)); if (!hid) bt.slow -= dt;
-  if (hid) pl.sample(); else if (!bt.wait) { const t0 = pl.t; pl.t = Math.min(pl.len, pl.t + dt * bt.scale); sim = pl.t - t0; pl.sample(); events(pl.t); const p = bt.ar.cfg.pit; stage.pit(!!p && pitOpen(p, pl.t)); }
-  if (hid && bt.veil === 1 && bt.under) return view.frame(dt, null, { duo: 1 }); if (hid && bt.veil === 1) bt.under = 1;
-  sound.feed(pl, sim > 0 ? bt.scale : 0, sim > 0, pan); if (sim > 0) for (const b of pl.bodies) { const q = bt.prev[b.id], s = b.s; if (b.piece == null && b.active && s[2] < .06 && q && Math.hypot(s[0] - q[0], s[1] - q[1]) < .03) { const l = LC[b.owner]; stage.trail.line(q[0], q[1], s[0], s[1], .07, { r: l.r * .3, g: l.g * .3, b: l.b * .3 }, .02); } bt.prev[b.id] = [s[0], s[1]]; }
-  if (bt.f && !hid && pl.bodies.length) feet(dt); bt.f && !hid ? liveCam(dt) : battleCam(hid ? 0 : dt); stage.fadeStep(dt); if (bt.f && !hid) liveDraw(dt); stage.shapes(pl); stage.marks(pl, pl.cfg.specs); stage.ripple(pl); stage.slide(pl.table); stage.lidPose(pl); stage.frame(pl, { shutter: Math.max(bt.scale, .0008) / 60 * .55, dt, simDt: sim }); hudBattle(); if (hid && bt.veil) view.frame(dt, null, { duo: 1 }); if (hid && !bt.veil) { unveil(); if (bt.n) { bt.scale = .1; stage.shake = 1; } else call('Launch', '', 700); }
-  if (bt.hold && pl.t >= pl.len - 1e-6) return clashIn(); if (pl.over && (bt.f ? pl.done && bt.endT > 2.1 : pl.done && pl.t >= Math.min(pl.len, pl.over.t + 1.9) - 1e-6)) finish();
-}
-// ---------- the live fight: the fighters ride the tops, and every blow lands on the metal ----------
-// Real seconds against the tops' own: a little slower than life, so a blow can be read, quicker for a moment after a big one so the knock flies.
-const LIVE_PACE = .95;
-function liveSet() {
-  const m = foe.match ||= { s: [0, 0], r: 1, to: goal(), spirit: [0, 0] }, F = bt.F.map((f, i) => ({ ...f, meter: Math.min(100, bt.meter[i] + (m.spirit?.[i] || 0)) })); F[1].twist = foe.twist; F[1].style = habit() ? foe.build.style : null; bt.live = m;
-  bt.f = new Fight(F[0], F[1], { live: 1, human: 0, slots: [3, foe.type === 'boss' ? 4 : 3], lvl: foe.ai, ease: (1.3 - .15 * Math.min(2, run.d.act)) * (document.body.classList.contains('touch') ? 1.15 : 1) }); bt.W = null; bt.stick = null; bt.show = 0; bt.brain = new Brain(foe.ai, Math.random, F[1].style); bt.brawl = new Brawl(bt.f, bt.cfg.specs.map(s => s.tip)); bt.brawl.steal = [(bt.F[0].avatar === 'tidecoil' ? 1.4 : 1) * (run.has('leech') ? 2 : 1), bt.F[1].avatar === 'tidecoil' ? 1.4 : 1]; bt.sta = null; bt.since = 0; bt.fly = 0; bt.acc = 0; bt.endT = 0; bt.froze = 0; view.ice = null; stage.ice = 0; hit = {}; down.clear(); view.zoom = null;
-}
-const gapOf = () => bt.W ? Math.hypot(bt.W[1][0] - bt.W[0][0], bt.W[1][1] - bt.W[0][1]) * STASIS.size : 10;
-const apart = () => { const [a, b] = bt.pl.bodies; return Math.hypot(b.s[0] - a.s[0], b.s[1] - a.s[1]); };
-// is the camera behind them? Then left and right swap, with some slack so it does not flutter
-const flipOf = () => { const [a, b] = bt.W || [[0, 0], [1, 0]], e = stage.cam.matrixWorld.elements, x = b[0] - a[0], y = b[1] - a[1], k = (e[0] * x + e[1] * y) / (Math.hypot(x, y) + 1e-6); return k < -.22 ? true : k > .22 ? false : !!bt.f.flip; };
-const liveRate = lead => { const pl = bt.pl; if (bt.sta) return 0; let k = LIVE_PACE * bt.x; if (pl.over && pl.t > pl.over.t - .02) k = bt.endT < 1 ? .16 : .6; else if (bt.snap > 0) k = .02; else if (bt.slow > 0) k = .35; return Math.min(k, clamp(lead * 20, .02, 2)); };
-const up = i => { const b = bt.pl.bodies[i]; return b.active && b.s[2] > -.02; }, wrap = a => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
-// may time be stopped right now?
-const mayFreeze = () => bt.began && !bt.sta && !bt.endT && bt.froze && bt.since > STASIS.again && apart() < STASIS.reach && up(0) && up(1);
-// ---- stasis: time stops, and the fighters come out of the metal ----
-function burstOut(i, out) { const B = bt.pl.bodies[i].s, c = bt.cfg.specs[i].colors, p = [B[0], B[1], B[2] + .01]; stage.sparks.emit(p, [0, 0, 1.1], out ? 130 : 60, out ? 2 : 1.2, 3000, .8, .4); ring(p, c[2], 0); if (out) ring(p, c[0], 90); }
-function freeze(by) {
-  const f = bt.f, w = bt.brawl, Z = STASIS.size, B = bt.pl.bodies, o = [0, 0, 0, 0]; bt.froze++; w.open(); f.shots.length = 0; bt.W = [0, 1].map(i => [B[i].s[0], B[i].s[1]]); f.stand(gapOf(), false); for (const q of f.p) { q.vel = null; q.v = 0; q.buf = null; q.dv = null; if (q.st === 'ko') q.guard = 100; f.go(q, 'idle'); }
-  f.P = bt.W.map(p => [p[0] * Z, p[1] * Z]); bt.P0 = null; w.T = f.P.map(p => [...p]); f.wall = p => { bt.ar.rho(p[0] / Z, p[1] / Z, o); const m = bt.ar.R * .82; if (o[0] <= m) return false; p[0] *= m / o[0]; p[1] *= m / o[0]; return true; };
-  if (by >= 0) { const q = f.p[1 - by]; f.go(q, 'stun'); q.lock = 30; q.v = 0; } bt.sta = { t: 0, len: STASIS.len + (run.has('bell') ? 60 : 0), by, ko: -1, tk: 0, u: 0 }; bt.scale = 0; bt.acc = 0; hit = {}; bt.brain.wait = 14; bt.sta.want = exitFrom(bt.ar, stage.fades?.map(F => F.v), B[0].s); burstOut(0, 1); burstOut(1, 1);
-  view.white = .5; view.shake = Math.max(view.shake, .6); sfx.tone(1900, 240, .5, .3, 'sine'); sfx.tone(950, 118, .6, .25, 'triangle'); sfx.noise(5200, 1.2, .5, .22, 'bandpass', 0, 300); call(by === 0 ? 'Freeze' : by === 1 ? `${esc(foe.rival.split(' ')[0])} freezes it` : 'Clash', '', 650, true); document.body.classList.add('stasis'); keysHud();
-}
-function thaw() {
-  const S = bt.sta, w = bt.brawl, f = bt.f, list = [], B = bt.pl.bodies; let top = 0; w.settle(); if (run.has('quartz') && w.lost[1] > w.lost[0]) w.win(0, .05); bt.F.forEach((q, i) => { if (q.trait === 'heal') w.win(i, .02); }); for (let i = 0; i < 2; i++) {
-    const v = w.launch(i, S.ko === i), a = w.way(i); const c = w.bill(i); if (v > 0) list.push({ i, abs: 1, v, dir: [Math.cos(a), Math.sin(a)], d: 0, big: S.ko === i ? 3 : v > 1.6 ? 2 : 1 }); if (Math.abs(c) > 1e-4) list.push({ i, v: 0, d: 0, c, hurt: w.lost[i], own: 1, big: 0 }); top = Math.max(top, v); if (v > .6) { bt.hitBy ||= {}; bt.hitBy[i] = bt.pl.t + .25; }
-    if (v > .3) { const c = bt.cfg.specs[1 - i].colors[2], p = [B[i].s[0], B[i].s[1], B[i].s[2]], n = Math.round(40 + 60 * v); stage.sparks.emit(p, [Math.cos(a) * -v * .5, Math.sin(a) * -v * .5, .7], Math.min(220, n), 1 + v * .8, 3000, .7, .3); ring(p, c, 0); if (v > 1.4) { ring(p, '#ffffff', 60); ring(p, '#ffc21a', 130); } } else burstOut(i, 0);
-  }
-  if (list.length) worker.postMessage({ fn: 'shove', id: bt.id, t: bt.pl.t, list }); w.shut(); f.shots.length = 0; view.fx.clear(); for (const q of f.p) if (q.st !== 'ko') f.go(q, 'idle'); f.P = null; bt.sta = null; bt.since = 0; bt.snap = top > .3 ? .12 : .04; document.body.classList.remove('stasis'); down.clear(); bt.stick = null; hit = {}; keysHud(); view.mp = view.fx.map = null;
-  if (top > .3) { view.white = Math.min(.9, .25 + top * .2); stage.shake = Math.min(1.2, .3 + top * .3); sfx.tone(140 + top * 20, 28, .5 + top * .1, .8, 'triangle'); sfx.noise(900, .5, .35 + top * .06, .6, 'bandpass', 0, 160); if (top > 1.4) { view.lines(420, '#ffe14a'); sfx.play('quake'); call(top > 2.7 ? 'Full force' : 'Launched', '', 700, true); } }
-}
-// the rival does not swing on an empty chest, or not often
-function breathe(i, I, lvl) { const w = bt.brawl; const low = w.left(i); for (const k of ['h', 'l', 'u']) if (I[k] && (!w.can(i, k) || (low < .3 && Math.random() < .35 * lvl))) { I[k] = 0; if (Math.random() < .5) I.g = 1; } return I; }
-// where each fighter is in the arena while time is stopped, and what is under its feet: the floor, or the back of a top
-function feet(dt) {
-  const B = bt.pl.bodies, f = bt.f, Z = STASIS.size, o = [0, 0, 0], on = !!bt.sta; bt.show = clamp((bt.show || 0) + (on ? dt / .22 : -dt / .13), 0, 1); bt.W ||= [0, 1].map(i => [B[i].s[0], B[i].s[1]]); bt.Hz ||= [0, 0]; if (!on && !bt.show) return;
-  for (let i = 0; i < 2; i++) {
-    const w = bt.W[i], ride = (view.men[i].lift || 0) / 122; if (f.P) { const k = clamp(bt.acc * 60, 0, 1), a = bt.P0?.[i] || f.P[i], c = f.P[i]; w[0] = (a[0] + (c[0] - a[0]) * k) / Z; w[1] = (a[1] + (c[1] - a[1]) * k) / Z; } else { const k = 1 - Math.exp(-dt * 22); w[0] += (B[i].s[0] - w[0]) * k; w[1] += (B[i].s[1] - w[1]) * k; }
-    bt.ar.floor(w[0], w[1], o); let h = Math.max(-.02, o[0]) + .002, best = 0; const g = h; for (let j = 0; j < 2; j++) { const s = B[j].s, r = Math.hypot(w[0] - s[0], w[1] - s[1]), t = 1 - clamp((r - .019) / .008, 0, 1); if (t > best) { best = t; h = g + (s[2] - (view.tops[j]?.userData.def.zc || 0) + ride - g) * t; } } bt.Hz[i] += (h - bt.Hz[i]) * (bt.show < .3 ? 1 : 1 - Math.exp(-dt * 18));
-  }
-}
-function liveFight(dt) {
-  const f = bt.f, pl = bt.pl, w = bt.brawl; if (!pl.bodies.length) return; worker.postMessage({ fn: 'at', id: bt.id, t: pl.t });      // tells the worker how far the picture has got
-  if (pl.over && pl.t >= pl.over.t - .01) { if (!bt.endT) liveEnd(); bt.endT += dt; f.p.forEach(q => q.f++); return; }
-  if (pl.t < .5) { f.stand(gapOf(), flipOf()); return; } if (!bt.began) { bt.began = 1; hit = {}; bt.sawT = pl.t; }
-  bt.snap = Math.max(0, (bt.snap || 0) - dt); const I = input(); bt.acc = Math.min(.06, bt.acc + dt);
-  const S = bt.sta; if (S && S.u < .22) { S.u += dt; bt.acc = 0; return; }
-  if (!S) {
-    bt.since += dt; f.stand(gapOf(), flipOf()); while (bt.acc >= 1 / 60) { bt.acc -= 1 / 60; f.step({ ...NONE }, { ...NONE }); w.tick(false); } for (const e of f.ev.splice(0)) if (!['over', 'swing'].includes(e.k)) liveSay(e, f);
-    // what a wall or a slam cost while time was running
-    if (w.cost_[0] + w.cost_[1] > 0) { const list = [0, 1].filter(i => w.cost_[i] > 0).map(i => ({ i, v: 0, d: 0, c: w.cost_[i], hurt: w.cost_[i], own: 1, big: 0 })); w.cost_ = [0, 0]; w.force = [[0, 0], [0, 0]]; worker.postMessage({ fn: 'shove', id: bt.id, t: pl.t, list }); }
-    let clash = false; for (let k = pl.ev.length - 1; k >= 0; k--) { const e = pl.ev[k]; if (e.t > pl.t) continue; if (e.t <= bt.sawT) break; if (e.type === 'hit' && e.b >= 0 && e.a < 2 && e.b < 2 && e.peak > 40) clash = true; } bt.sawT = pl.t;
-    if (clash && up(0) && up(1) && (bt.since > STASIS.auto || (!bt.froze && pl.t > .65))) return freeze(-1); if (I.f) { if (mayFreeze()) return freeze(0); sfx.play('no'); if (bt.froze && apart() >= STASIS.reach) call('Too far apart', '', 500, true); }
-    // the rival calls it when your top is lined up with a way out
-    if (mayFreeze() && Math.random() < dt * foe.ai * 1.5) { const [a, b] = pl.bodies, x = exitFrom(bt.ar, stage.fades?.map(F => F.v), a.s), ok = x != null && Math.abs(wrap(x - Math.atan2(a.s[1] - b.s[1], a.s[0] - b.s[0]))) < .8; if (ok || Math.random() < .12) return freeze(1); } return;
-  }
-  if (down.has('l') && !I.l && !f.p[0].buf && (f.p[0].busy ? f.p[0].st[0] === 'l' : 1)) I.l = 1;
-  { const s = bt.stick; I.ix = s ? s[0] : (down.has('R') ? 1 : 0) - (down.has('L') ? 1 : 0); I.iy = s ? s[1] : (down.has('W') ? 1 : 0) - (down.has('X') ? 1 : 0); }
-  let first = true; while (bt.acc >= 1 / 60 && bt.sta) {
-    bt.acc -= 1 / 60; const A = first ? I : { ...NONE, ix: I.ix, iy: I.iy, g: I.g, hh: I.hh }; first = false; f.flip = false; bt.P0 = f.P.map(p => [...p]); f.roam({ ...A }, f.q ? { ...NONE } : w.steer(1, breathe(1, { ...bt.brain.think(f, 1) }, foe.ai), S.want, foe.ai)); w.tick(true); if (!f.q && f.stop <= 0) S.t++;
-    for (const e of f.ev.splice(0)) { if (e.k === 'ko') { S.ko = e.i; S.len = Math.min(S.len, S.t + 16); } if (e.k === 'hit' && e.i === 1) bt.n++; liveSay(e, f); }
-    // the ticking, faster and faster
-    const left = (S.len - S.t) / 60; if (left > 0 && S.t >= S.tk) { S.tk = S.t + Math.max(5, Math.round(6 + left * 9)); sfx.tone(left < 1 ? 1500 : 1050, 900, .05, left < 1 ? .2 : .11, 'square'); }
-    if (S.t >= S.len && (!f.off || S.ko >= 0)) return thaw();
-  }
-}
-// the weight of a blow: a crack on top, a body under it, a flash, a shove of the picture, and gold running into the metal
-function thump(e, f) {
-  const b = e.big || 0, by = f.p[1 - e.i], n = Math.min(8, e.combo || 1), grown = by.st === 'h' ? (by.chg || 0) / 34 : 0; sfx.noise(3400, .5, .05 + b * .025, .5 + b * .18, 'highpass'); sfx.tone(150 - b * 25, 32, .16 + b * .12, .7 + b * .12, 'sine'); sfx.tone(300 * 2 ** (n / 12), 120, .07, .25, 'square'); if (b > 1) { sfx.tone(62, 24, .5 + grown * .3, .9, 'triangle'); sfx.noise(700, .5, .3, .5, 'lowpass'); }
-  view.pop = Math.max(view.pop || 0, [0, .1, .42][b] + grown * .25); view.shake = Math.max(view.shake, [.12, .4, 1][b] + grown * .5); view.streak(e.i, [6, 14, 30][b], '#ffc52e'); if (b > 1) view.ring(e.x, .2, 30, '#ffc52e', .45, 1, .16);
-  if (e.i === 1 && navigator.vibrate) navigator.vibrate(b > 1 ? 40 : b ? 22 : 10);
-}
-function liveSay(e, f) {
-  if (e.k === 'slot') { call(e.i ? 'Slot broken' : 'You lose a slot', e.last ? (e.i ? 'One left' : 'Your last one') : '', 1000, true); view.white = .5; view.pop = .5; view.shake = Math.max(view.shake, 1.2); view.ring(e.x, 7, 34, e.i ? '#ffc52e' : '#ff3b2f', .5, 0, .08); view.burst(e.x, 7, 46, '#ffffff', 1); sfx.play('crush'); sfx.tone(90, 28, .5, .8, 'triangle'); cheer(e.i); return; }
-  if (e.k === 'slip') { view.ring(e.x, 7, 20, '#9fe8ff', .35, 0, .1); sfx.play('dash'); return; }
-  if (e.k === 'charge') { view.ring(e.x, 7, 7 + e.n * 4, ['#ffd23c', '#ff9d1e', '#ff3b2f'][e.n - 1], .25, 0, .16); view.burst(e.x, 7, 8 + e.n * 6, ['#ffd23c', '#ff9d1e', '#ff3b2f'][e.n - 1], .5); sfx.tone(260 * 1.35 ** e.n, 300 * 1.35 ** e.n, .12, .22, 'square'); return; }
-  if (e.k === 'flurry') { call(e.i ? 'They slip it' : 'Perfect dodge', e.i ? '' : 'Free swings', 900, true); view.pop = .35; view.ring(e.x, 7, 30, '#9fe8ff', .5, 0, .08); sfx.play('parry'); sfx.tone(1400, 200, .5, .3, 'sine'); return; }
-  if (e.k === 'dash') { const q = f.p[e.i], c = bt.cfg.specs[e.i].colors[2]; view.ring(q.x, .3, 10, c, .26, 1, .16); return sfx.play('dash'); }
-  if (e.k === 'over') return; if (e.k === 'clang') { const p = bt.pl.bodies[e.i].s; sfx.tone(e.big ? 620 : 880, 300, .22, .3, 'square'); sfx.tone(1760, 1500, .3, .12, 'sine'); stage.hit({ p: [p[0], p[1], p[2]], E: .5, peak: 700 }, '#ffd23c'); view.shake = Math.max(view.shake, e.big ? .5 : .25); return; } if (e.k === 'edge') { view.burst(e.x, 1, 26, '#ffffff', .7); sfx.play('crush'); return; } hush = ['parry', 'crush', 'special', 'ko', 'split', 'qend'].includes(e.k) ? 0 : 1; fightEvent(e, f); hush = 0; if (e.k === 'hit' && bt.sta) thump(e, f); if (e.k === 'hit' && bt.sta) { bt.sta.hit = [bt.sta.hit?.[0] || 0, bt.sta.hit?.[1] || 0]; bt.sta.hit[e.i] = 1; const F = Math.hypot(...bt.brawl.force[e.i]); sfx.tone(320 + Math.min(1, F / 2.4) * 900, 260, .12, .16, 'triangle'); } if (e.k === 'hit' && e.big) stage.shake = Math.max(stage.shake, e.big > 1 ? .8 : .35);
-  if (e.k === 'ko') { call(e.i ? 'Spin broken' : 'Your spin is broken', '', 1100, true); bt.slow = .35; } if (e.k === 'up') call(e.i ? 'They are back up' : 'Back up', '', 700, true);
-}
-// knocked into the wall: how hard depends on the wall, but only straight after a blow
-function wallSlam(e) { const f = bt.f, i = bt.pl.bodies[e.a]?.owner; if (i == null || e.a > 1 || e.peak < 60 || !(e.t - (bt.hitBy?.[i] ?? -9) < .4)) return; bt.hitBy[i] = -9; if (!f.slam(i, clamp(e.peak / 22, 3, 9), 30)) return; stage.shake = 1; stage.sparks.emit(e.p, [0, 0, .4], 70, 2, 2700, .6, .3); view.men[i].fl = 1; sfx.play('quake'); call('Wall slam', '', 600, true); }
-function liveEnd() {
-  const o = bt.pl.over, f = bt.f, k = finishOf(o, bt.ar), L = 1 - o.winner; bt.endT = .001; bt.fin_ = k; f.q = null; f.stop = 0; bt.sta = null; view.ice = null; document.body.classList.remove('stasis'); if (o.winner >= 0) { f.go(f.p[L], 'ko'); f.go(f.p[o.winner], 'idle'); } $('#pad')?.classList.add('off'); hudQte(null); stage.shake = 1;
-  if (!k) { finishCard('Draw', 0, -1); return; } const [name, pts] = FINISH[k]; bt.live.s[o.winner] += pts; finishCard(name, pts, o.winner, k); sfx.play(o.winner ? 'no' : 'get'); sfx.play('ko'); view.lines(700);
-}
-function finishCard(name, pts, w, k = '') { const d = document.createElement('div'); d.id = 'finish'; d.className = `${k} ${w === 0 ? 'mine' : w === 1 ? 'theirs' : ''}`; d.innerHTML = `<b>${name}</b><span>${w < 0 ? 'No points. Go again.' : `${pts} point${pts > 1 ? 's' : ''} to ${esc(bt.cfg.specs[w].name)}`}</span>`; hud.append(d); score_(); }
-const pips = (n, to) => Array.from({ length: to }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
-const scoreHtml = m => `<span class="l">${pips(m.s[0], m.to)}</span><b>${m.s[0]}<em>:</em>${m.s[1]}</b><span class="r">${pips(m.s[1], m.to)}</span><small>Round ${m.r}, first to ${m.to}</small>`, score_ = () => { const e = $('#match'); if (e) e.innerHTML = scoreHtml(bt.live); };
-function liveHud() {
-  const sg = i => { const K = KITS[bt.F[i].avatar].sig; return `<div class="sg${K.pips ? ' pips' : ''}" style="--n:${K.pips || 1}"><em>${K.name}</em><i><u></u></i></div>`; }, card = i => `<div class="card live ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(bt.cfg.specs[i].name)}</b><div class="bar spin" data-l="Spin" style="--s:${i && foe.type === 'boss' ? 4 : 3}"><u></u><i class="safe"></i></div><div class="bar sm sup" data-l="Special" style="--c:#ffd12e"><u></u></div><small></small>${sg(i)}</div>`;
-  hud.innerHTML = card(0) + card(1) + `<div id="match"></div><div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="abs" class="live"></div><div id="ice" hidden><i></i><b></b></div><div id="you">You</div><div id="keys" class="live"></div>` + PAD.replace('id="pad"', `id="pad" class="live noskill"`).replace('</div>', '<div id="stick"><i></i></div><button data-k="f" class="freeze">Freeze</button></div>'); keysHud(); score_(); abHud();
-  $('#pad').querySelectorAll('button').forEach(b => { if ('lhdu'.includes(b.dataset.k)) b.insertAdjacentHTML('beforeend', `<i class="cost" data-c="${b.dataset.k}"></i>`); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.k); }; b.onpointerup = b.onpointercancel = () => lift(b.dataset.k); });
-  { const k = $('#stick'), n = k.firstElementChild, mv = e => { const r = k.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * .38), y = -(e.clientY - r.top - r.height / 2) / (r.height * .38), l = Math.max(1, Math.hypot(x, y)); bt.stick = [x / l, y / l]; n.style.transform = `translate(${x / l * 34}px,${-y / l * 34}px)`; }, off = () => { if (bt) bt.stick = null; n.style.transform = ''; }; k.onpointerdown = e => { e.preventDefault(); k.setPointerCapture(e.pointerId); mv(e); }; k.onpointermove = e => { if (k.hasPointerCapture(e.pointerId)) mv(e); }; k.onpointerup = k.onpointercancel = off; }
-}
-// what the bit is up to, in a word or two
-function bitSay(i) { const w = bt.brawl, b = w.bit[i]; return !b.plan ? '' : b.wait ? w.wait[i] ? `${b.plan} ×${w.wait[i]}` : b.plan : b.rail ? w.free[i] ? 'Free swings!' : w.rail[i] > 0 ? 'Rail charged' : b.plan : b.riposte ? w.rip[i] ? 'Counter ready!' : b.plan : b.plan; }
-// only what can be pressed right now: the fight while time is stopped, the freeze and the abilities while it runs
-function keysHud() { const e = $('#keys'); if (!e || !bt) return; if (bt.sta) { const n = (store.get('frz') || 0) + 1; store.set('frz', n); e.classList.toggle('off', n > 8); } else e.classList.remove('off'); const K = (k, t, c) => `<span class="${c || ''}"><kbd>${k}</kbd>${t}${'lhdu'.includes(c) && c ? `<i class="cost" data-c="${c}"></i>` : ''}</span>`; e.innerHTML = bt.sta ? K('W A S D', 'Move') + K('Space', 'Dash', 'd') + K('J', 'Attack', 'l') + K('K', 'Heavy', 'h') + K('L', 'Guard') + K('I', 'Power') : K('Space', 'Freeze time', 'f'); }
-function hudLive() {
-  const W = bt.brawl; if (!bt.endT) for (const k of ['l', 'h', 'd', 'u']) { const c = W.cost(0, k), short = c > 0 && !W.can(0, k); for (const e of document.querySelectorAll(`.cost[data-c=${k}]`)) { const t = short ? 'Low spin' : ''; if (e.textContent !== t) e.textContent = t; e.classList.toggle('short', short); } } const ok = mayFreeze(); for (const e of document.querySelectorAll('#keys .f,#pad .freeze')) e.classList.toggle('ready', ok);
-  const pl = bt.pl, s = pl.stat(pl.t), f = bt.f; if (!s || !$('#c0')) return; hudQte(bt.endT ? null : f.q); const m = bt.max ||= [];
-  f.p.forEach((q, i) => { const c = $('#c' + i), G = c.querySelector('.sg'), N = KITS[q.o.avatar].sig.pips, w = N ? Math.floor(q.sig) / N : q.sig / 100, sp = Math.abs(s[i].spin); m[i] = Math.max(m[i] || 1, pl.t < .3 ? sp : 0); const have = bt.brawl.spin[i] = sp / m[i], now = bt.sta ? bt.brawl.left(i) : have; set(c.querySelector('.spin u'), 0, Math.min(1, now)); const S = c.querySelector('.spin'), last = now * q.slots <= 1.001; S.classList.toggle('low', last); S.classList.toggle('shut', !!bt.sta && !!q.shut); S.querySelector('.safe').style.width = (bt.sta ? clamp((q.floor || 0) / q.o.max, 0, 1) * 100 : 0) + '%'; set(c.querySelector('.sup u'), 0, q.meter / 100); c.querySelector('.sup').classList.toggle('full', q.meter >= 100); G.querySelector('u').style.width = Math.min(1, w) * 100 + '%'; G.classList.toggle('hot', w >= .99 || !!q.high || !!q.lit); c.classList.toggle('dead', !s[i].alive); const k = Math.round(s[i].lock * 3);
-    c.querySelector('small').textContent = (bt.sta ? [now * q.slots <= 1.001 ? 'Last slot' : bitSay(i), i ? '' : q.meter >= 100 ? 'Special ready' : ''] : [k ? `Lock ${k} of 3` : '']).filter(Boolean).join(' · '); });
-}
-// what floats over the arena: a marker on your fighter, and the clock while time is stopped
-const scr = p => { const v = new THREE.Vector3(p[0] * 100, p[1] * 100, p[2] * 100).project(stage.cam); return [clamp((v.x + 1) / 2 * innerWidth, 40, innerWidth - 40), clamp((1 - v.y) / 2 * innerHeight, 60, innerHeight - 60)]; };
-function overHud() {
-  const y = $('#you'), P = bt.pl.bodies[0], S = bt.sta, e = $('#ice'); if (!y) return; const w = S ? bt.W[0] : P.s, [a, b] = scr([w[0], w[1], S ? bt.Hz[0] + 12.5 / STASIS.size : P.s[2] + .035]); y.style.transform = `translate(${a}px,${b}px) translate(-50%,-100%)`; y.hidden = !!bt.endT || !!S;
-  e.hidden = !S; if (S) { const k = clamp(1 - S.t / S.len, 0, 1); e.querySelector('i').style.transform = `scaleX(${k})`; e.classList.toggle('lo', k < .3); const F = bt.brawl.launch(1, S.ko === 1), to = F > .3 ? linedUp(bt.ar, stage.fades?.map(F => F.v), bt.pl.bodies[1].s, bt.brawl.way(1)) : null, t = to === 'xtreme' ? 'Xtreme zone!' : to ? stage.fades ? 'At a gap!' : 'At a pocket!' : ''; e.classList.toggle('aimed', !!to); if (e.t !== t) { e.t = t; e.querySelector('b').textContent = t; } }
-}
-// one fixed seat, with the whole ring in frame and its wide exit toward you. Only a hard blow shakes it
-function liveCam(dt) {
-  const ar = bt.ar, R = ar.R * 100 * (ar.cfg.shape === 'oval' ? 1.12 : 1), asp = stage.W / stage.H, tall = asp < 1, low = !tall && innerHeight <= 520; view.zoom = null; view.punch = 0;
-  cam.az = -Math.PI / 2; cam.el = tall ? .92 : .6; cam.tx = 0; cam.ty = tall ? 1 : -.5; cam.tz = tall ? -2 : 4.6; cam.dist = Math.max((2 * R * Math.sin(cam.el) + 9 * Math.cos(cam.el)) / .573 * (low ? 1.12 : 1.2), 2 * R * (tall ? 1.0 : 1.1) / (.573 * asp)); stage.shake = Math.min(1, Math.max(stage.shake, view.shake)); view.shake *= Math.exp(-dt * 8); camPlace(ar);
-}
-function liveDraw(dt) {
-  const f = bt.f, pl = bt.pl, B = pl.bodies; if (B.length < 2) return; let gone = 0; for (let i = 0; i < 2; i++) if (B[i].s[2] < -.035 || !isFinite(B[i].s[0])) gone |= 1 << i; if (pl.over && pl.t > pl.over.t && pl.over.how !== 'Spin out' && pl.over.how !== 'Time' && pl.over.winner >= 0 && bt.endT > .5) gone |= 1 << (1 - pl.over.winner);
-  { if (!bt.sta && !bt.endT) f.stand(gapOf(), flipOf()); if (bt.endT) f.stand(gapOf()); } const S = bt.sta, W = bt.brawl; view.live(dt, f, B, bt.ar, { on: !!S, k: f.q ? { special: .3, brace: .3, lock: .5, chain: 1 }[f.q.role] : f.stop > 0 ? .08 : 1, gone, W: bt.W, H: bt.Hz, show: bt.show, ice: S && { ang: [W.way(0), W.way(1)], f: [0, 1].map(i => W.launch(i, S.ko === i) / 3.4), left: 1 - S.t / S.len } });
-  view.pop = Math.max(0, (view.pop || 0) - dt * 7.5); overHud();
-}
-// between rounds the launch panel comes back: change your stance or launcher, not your parts
-function roundOver() { const m = bt.live, pl = bt.pl, o = pl.over, max = Math.max(...m.s); m.spirit = bt.f.p.map(q => Math.round(q.meter * .4)); m.n = (m.n || 0) + bt.n; m.best = Math.max(m.best || 0, bt.best); m.time = (m.time || 0) + o.t; m.shattered ||= bt.shattered; if (max >= m.to) return false; m.r++; m.note = ''; if (o.winner === 0 && Math.random() < .3 + .6 * foe.ai) { const t = answerTo(run.d.build.tip, run.d.act, Math.random()); if (t && t !== foe.build.tip && assemble({ ...foe.build, tip: t }).ok) { foe.build.tip = t; m.note = `They switch to a ${TIPS[t].name.toLowerCase()} bit.`; } } const w = pl.state?.[0]; if (w) run.d.worn = w; worker.postMessage({ fn: 'stop' }); sound.feed(pl, 0, false); bt.fin = true; bt = null; stage.over = null; arenaKey = ''; clearTag(); save(); hud.innerHTML = ''; prep(); return true; }
-// ---------- the clash ----------
-const key = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0 }, down = new Set(), KB = { KeyA: 'L', ArrowLeft: 'L', KeyD: 'R', ArrowRight: 'R', KeyS: 'X', ArrowDown: 'X', KeyW: 'W', ArrowUp: 'W', KeyJ: 'l', KeyZ: 'l', KeyK: 'h', KeyX: 'h', KeyL: 'g', KeyC: 'g', KeyI: 's', KeyU: 'u', Space: 'd', ShiftLeft: 'd', KeyF: 'f', Enter: 'f' }; let hit = {};
-// One hand, one set of keys. While the tops spin, the attack keys are the abilities and the dash key stops time; keys still being mashed as a fight ends do nothing for a moment.
-// The power key is the special when it is full and the skill when it is not
-const spun = { l: () => acts.ab(0), h: () => acts.ab(1), d: () => { hit.f = 1; } };
-const press = k => { if (mode === 'battle' && bt?.f && !bt.sta && spun[k]) { if (bt.since > .6 && !bt.endT) spun[k](); return; } if (k === 's' && bt?.f?.p[0].M.sk && bt.f.p[0].meter < 100) k = 'u'; down.add(k); if ('lhsduf'.includes(k)) hit[k] = 1; if (k === 'g') hit.gp = 1; }, lift = k => down.delete(k);
-addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'KeyJ') && mode === 'prep' && !$('.dialog')) { e.preventDefault(); if (!e.repeat) lg ? lg.tap() : acts.rip(); return; } if (mode === 'battle' && (e.code === 'Digit1' || e.code === 'Digit2')) { if (!e.repeat) acts.ab(e.code === 'Digit1' ? 0 : 1); return; } if (mode === 'battle' && bt?.f && KB[e.code] && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) press(KB[e.code]); return; } if (mode === 'clash' && bt?.ph === 'pick') { const p = PAYS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (p) acts.pay(p[0]); return; } if (mode === 'clash' && KB[e.code]) { e.preventDefault(); if (!e.repeat) press(KB[e.code]); if (bt?.brief) startFight(); } }); addEventListener('keyup', e => { if (KB[e.code]) lift(KB[e.code]); }); addEventListener('blur', () => down.clear());
-const input = () => { const r = { ...NONE, ...hit, mv: (down.has('R') ? 1 : 0) - (down.has('L') ? 1 : 0), g: down.has('g') ? 1 : 0, hh: down.has('h') ? 1 : 0 }; hit = {}; return r; };
-const PAD = '<div id="pad"><button data-k="L" style="left:14px;bottom:20px" aria-label="Move left">Left</button><button data-k="R" style="left:98px;bottom:20px" aria-label="Move right">Right</button><button data-k="d" style="left:14px;bottom:104px">Dash</button><button data-k="g" style="left:98px;bottom:104px">Guard</button><button data-k="l" class="big" style="right:102px;bottom:18px">Light</button><button data-k="h" class="big" style="right:10px;bottom:56px">Heavy</button><button data-k="s" class="sp" style="right:104px;bottom:116px">Special</button><button data-k="u" style="right:14px;bottom:154px">Skill</button></div>';
-function clashIn() {
-  const h = bt.hold; bt.hold = null; bt.n++; mode = 'clash'; hit = {}; const s = bt.pl.stat(bt.pl.t), A = bt.F.map((f, i) => ({ ...f, hp: Math.max(bt.hp[i], f.max * .3), meter: Math.max(bt.meter[i], 0) + 22 * clamp(h.spin[i], 0, 1), pow: f.pow * (.88 + .16 * clamp(h.spin[i], 0, 1)) })); A[1].twist = foe.twist; A[1].style = habit() ? foe.build.style : null; bt.rules ||= Object.keys(RULES).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]); const rule = bt.rule = bt.n > 1 ? bt.rules[(bt.n - 2) % bt.rules.length] : null; bt.f = new Fight(A[0], A[1], { secs: run.has('bell') ? 13 : 10, rule, human: 0, lvl: foe.ai, ease: (1.3 - .15 * Math.min(2, run.d.act)) * (document.body.classList.contains('touch') ? 1.15 : 1) }); bt.brain = new Brain(foe.ai, Math.random, A[1].style); bt.pay = null; const ed = h.edge || []; ed.forEach((id, i) => { if (!id) return; const q = bt.f.p[i]; q.meter = Math.min(100, q.meter + 35); if (!ed[1 - i]) { const o = bt.f.p[1 - i]; o.st = 'stun'; o.lock = 36; o.f = 0; } }); bt.first = ed[0] && !ed[1] ? ['First strike', `Your ${ABILITIES[ed[0]].name.toLowerCase()} landed`] : ed[1] && !ed[0] ? ['Caught out', 'They get the first strike'] : ed[0] ? ['Head on', 'Both start charged'] : null; bt.acc = 0; bt.ph = 'in'; bt.pt = 0; view.zoom = null; view.look.set(0, 0, 7); view.d = 20; view.white = 1.2; view.men.forEach(m => { m.yaw = undefined; }); view.edge = 0; sound.feed(bt.pl, 0, false); sfx.play('clash');
-  const sg = i => { const K = KITS[bt.F[i].avatar].sig; return `<div class="sg${K.pips ? ' pips' : ''}" style="--n:${K.pips || 1}"><em>${K.name}</em><i><u></u></i></div>`; };
-  hud.innerHTML = side(0, sg(0)) + side(1, sg(1)) + (rule ? `<div id="rule">${RULES[rule].name}</div>` : '') + `<output id="time">10</output><div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="keys"><span><kbd>A D</kbd>Move</span><span><kbd>J</kbd>Light</span><span><kbd>K</kbd>Heavy</span><span><kbd>S</kbd>Guard</span><span><kbd>Space</kbd>Dash</span><span><kbd>I</kbd>Skill</span><span><kbd>L</kbd>Special</span></div>` + PAD; const p = $('#pad'); p.querySelectorAll('button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.k); if (bt.brief) startFight(); }; b.onpointerup = b.onpointercancel = () => lift(b.dataset.k); }); document.querySelectorAll('.card>b').forEach((b, i) => b.textContent = bt.F[i].name);
-  clearTag(); bt.inT = rule ? 1.5 : .85; rule ? call(RULES[rule].name, RULES[rule].note, 1400) : call('Clash', habit() ? `${habit().name}. ${habit().tip}` : `${h.peak.toFixed(0)} newtons`, habit() ? 1200 : 800); if (!store.get('seen')) { store.set('seen', 1); bt.brief = true; const d = document.createElement('div'); d.className = 'dialog'; d.innerHTML = `<h2>Your avatar is out</h2><p class="lead">Ten seconds. Every hit you land takes spin off the other top.</p>${HOW}<div class="row"><button class="go" data-a="fight">Fight</button></div>`; ui.append(d); }
-}
-const startFight = () => { if (!bt?.brief) return; bt.brief = false; $('.dialog')?.remove(); hit = {}; bt.ph = 'in'; bt.pt = 0; }; acts.fight = startFight;
-function clashTick(dt) {
-  const f = bt.f; bt.pt += dt; let k = 1; if (bt.brief) { view.frame(dt, f, { k: 1 }); hudClash(); return; }
-  if (bt.ph === 'in') { if (bt.pt > bt.inT) { bt.ph = 'go'; bt.pt = 0; hit = {}; bt.first ? call(bt.first[0], bt.first[1], 900, true) : call('Fight', '', 450); sfx.beat(true); view.smack(1.5); } } else if (bt.ph === 'go') {
-    bt.acc = Math.min(.1, bt.acc + dt); while (bt.acc >= 1 / 60 && !f.over) { bt.acc -= 1 / 60; const l0 = Math.ceil(f.left); f.step(input(), f.q ? NONE : { ...bt.brain.think(f, 1) }); if (Math.ceil(f.left) !== l0 && f.left <= 3 && f.left > 0) sfx.play('tick'); for (const e of f.ev.splice(0)) fightEvent(e, f); } if (f.stop > 0) k = .08; if (f.q) { const Q = f.q; k = { special: .3, brace: .3, lock: .5, chain: 1 }[Q.role]; if (Q.role === 'special' || Q.role === 'brace') view.zoom = { i: Q.role === 'brace' ? 1 - Q.i : Q.i, l: .1 }; else view.punch = Math.max(view.punch, .6); if (Q.role === 'lock') { view.shake = Math.max(view.shake, .12); if (Q.f % 5 === 0) view.fx.puff(view.elem((Q.f / 5) & 1, f), (f.p[0].x + f.p[1].x) / 2, 7, 5, { v: 20 }); } } if (f.over) { bt.pt = 0; if (f.over.winner === 0) payAsk(); else { bt.ph = 'out'; if (f.over.winner === 1) bt.pay = { i: 1, kind: payRival() }; clashOut(); } }
-  } else if (bt.ph === 'pick') { k = .12; const b = $('#pay u'); if (b) b.style.width = `${Math.max(0, 1 - bt.pt / PAY_S) * 100}%`; if (bt.pt >= PAY_S) acts.pay('drain'); } else { k = f.over.how === 'break' ? .35 : .8; if (bt.pt > 1.75) return backToBattle(); }
-  view.frame(dt, f, { k }); hudClash();
-}
-// what a won clash buys. The clock running out drains, so a fight never hangs on it.
-const PAY_S = 3, PAYS = [['drain', 'Drain', 'Take more of their spin'], ['launch', 'Launch', 'Throw them at the rail'], ['recover', 'Recover', 'Win back spin and steady up']];
-function payAsk() { bt.ph = 'pick'; down.clear(); hit = {}; const d = document.createElement('div'); d.id = 'pay'; d.innerHTML = `<h2>Clash won</h2><div>${PAYS.map(([k, n, t], i) => `<button data-a="pay:${k}"><kbd>${i + 1}</kbd><b>${n}</b><span>${t}</span></button>`).join('')}</div><i><u></u></i>`; ui.append(d); const p = $('#pad'); if (p) p.style.display = 'none'; }
-function payRival() { const s = bt.pl.stat(bt.pl.t), mine = Math.abs(s[1].spin), yours = Math.abs(s[0].spin); return mine < yours * .8 ? 'recover' : Math.random() < .3 ? 'launch' : 'drain'; }
-acts.pay = k => { if (mode !== 'clash' || bt?.ph !== 'pick' || bt.pt < .25) return; $('#pay')?.remove(); bt.pay = { i: 0, kind: k }; bt.ph = 'out'; bt.pt = 0; sfx.play('get'); clashOut(); };
-// ---- quick time events: the prompt on screen. The rules are in qte.js ----
-const KEYS = document.body.classList.contains('touch') ? { l: 'Light', h: 'Heavy', g: 'Guard', d: 'Dash' } : { l: 'J', h: 'K', g: 'L', d: 'Space' };
-function hudQte(Q) {
-  const el = $('#qte'); if (!el) return; if (!Q) { if (!el.hidden) { el.hidden = true; el.Q = null; document.querySelectorAll('#pad .ask').forEach(b => b.classList.remove('ask')); } return; }
-  if (el.Q !== Q) { el.Q = Q; el.hidden = false; const key = k => `<kbd>${KEYS[k]}</kbd>`, how = { mash: `Mash ${KEYS[Q.key]}`, alt: `${KEYS.l} and ${KEYS.h}, in turn`, seq: 'Press them in order', hold: `Hold ${KEYS.h}, let go in the gold`, time: `${KEYS[Q.key]} as the ring closes` }[Q.kind];
-    el.className = Q.kind + ' ' + Q.role; el.innerHTML = `<b>${Q.say}</b><div class="q">${Q.kind === 'seq' ? Q.keys.map(key).join('') : Q.kind === 'alt' ? key('l') + key('h') : `<span>${key(Q.key)}${Q.kind === 'time' ? '<i></i>' : ''}</span>`}</div>${Q.kind === 'time' ? (Q.beats.length > 1 ? `<div class="dots">${Q.beats.map(() => '<s></s>').join('')}</div>` : '') : `<div class="fill">${Q.kind === 'hold' ? `<em style="left:${Q.band[0] * 100}%;width:${(Q.band[1] - Q.band[0]) * 100}%"></em>` : ''}<u></u></div>`}<small>${how}</small>`; }
-  const u = el.querySelector('.fill u'), left = 1 - Q.f / Q.len; let next = Q.key;
-  if (Q.kind === 'time') { const b = Q.beats[Q.at], r = el.querySelector('i'), d = b == null ? 0 : (b - Q.f) / 26; r.style.transform = `scale(${Math.max(.8, 1 + d * .95)})`; r.style.opacity = b == null || d > 1.15 ? 0 : 1; r.classList.toggle('now', Math.abs(b - Q.f) <= Q.win); el.querySelectorAll('.dots s').forEach((s, i) => s.className = i < Q.at ? (Q.marks[i] === 1 ? 'hit' : Q.marks[i] ? 'ok' : 'miss') : ''); }
-  if (Q.kind === 'seq') { next = Q.keys[Q.at]; el.querySelectorAll('kbd').forEach((k, i) => k.className = i < Q.at ? (Q.marks[i] ? 'hit' : 'miss') : i === Q.at ? 'on' : ''); u.style.width = left * 100 + '%'; }
-  if (Q.kind === 'mash') u.style.width = Q.at / Q.need * 100 + '%'; if (Q.kind === 'hold') u.style.width = Math.min(1, Q.fill) * 100 + '%';
-  if (Q.kind === 'alt') { next = Q.last === 'l' ? 'h' : 'l'; u.style.width = Q.at / Q.need * 100 + '%'; el.querySelectorAll('kbd').forEach((k, i) => k.className = ['l', 'h'][i] === next ? 'on' : ''); }
-  document.querySelectorAll('#pad [data-k]').forEach(b => b.classList.toggle('ask', b.dataset.k === next));
-}
-function qteSaid(e) { const s = e.score, w = { special: s > .95 ? 'Perfect' : s > .55 ? 'Strong' : 'Weak', brace: s > .95 ? 'Braced' : s > .3 ? 'Half braced' : 'Caught open', lock: '', chain: s > .95 ? 'Full punish' : '' }[e.role]; if (w) call(w, '', 600, true); sfx.play(s > .55 ? 'parry' : 'no'); }
-const SIGSAY = { stoke: 'Horns alight', blaze: '', release: 'Force returned', recall: 'Feathers torn loose', ambush: 'Ambush', vent: 'Vented', overheat: 'Overheated', bloom: 'Full bloom', drag: 'Come here', mad: 'Grudge', graves: 'Open graves', whistle: 'Express coming' }, SIGSFX = { stoke: 'fire', blaze: 'fire', vent: 'fire', overheat: 'fire', graves: 'fire', recall: 'gust', release: 'quake', store: 'block', drag: 'grip', whistle: 'whistle', bloom: 'gust', drink: 'splash', soak: 'splash', ambush: 'swing', petal: 'ui', mad: 'crush' };
-function fightEvent(e, f) { if (e.k === 'stale') { if (e.i === 0) call('Shrugged off', 'Mix it up', 800, true); sfx.play('block'); return; } if (e.k === 'tell') { view.burst(e.x, 9, 30, '#ffd23f', .55); view.ring(e.x, 7, 9, '#ffd23f', .3); sfx.play('tick'); return; } view.event(e, f); if (e.k === 'beat') sfx.play(e.n === 'miss' ? 'no' : e.n === 'tap' ? 'tick' : 'ui'); if (e.k === 'qend') qteSaid(e); if (e.k === 'sig') { if (SIGSAY[e.sig]) call(SIGSAY[e.sig], '', 600, true); if (SIGSFX[e.sig]) sfx.play(SIGSFX[e.sig]); } if (e.k === 'erupt') sfx.play(e.el === 'fire' ? 'fire' : 'zap'); if (e.k === 'zap') sfx.play('zap'); if (e.k === 'lock') { sfx.play('clash'); call('Blade lock', '', 700, true); } if (e.k === 'special') { const x = { fire: 'fire', ember: 'fire', jade: 'fire', water: 'splash', tide: 'splash', wind: 'gust', petal: 'gust', storm: 'zap' }[KITS[f.p[e.i].spk].el]; if (x) sfx.play(x); } const S = { skill: 'special', mend: 'get', hit: 'hit', swing: 'swing', block: 'block', wall: 'block', parry: 'parry', burst: 'parry', crush: 'crush', special: 'special', quake: 'quake', grip: 'grip', ko: 'ko', dash: 'dash', split: 'parry' }[e.k]; if (S) sfx.play(S, e.big || (e.m === 'h' ? 1 : 0)); const w = i => (i ? 'b' : 'a'); if (e.k === 'hit' && e.combo > 1) { const c = $('#combo.' + w(1 - e.i)); if (c) { c.textContent = `${e.combo} hits`; c.classList.add('on'); clearTimeout(c.t); c.t = setTimeout(() => c.classList.remove('on'), 800); } } if (e.k === 'parry') call('Parry', '', 500, true); if (e.k === 'burst') call('Burst', '', 600, true); if (e.k === 'crush') call('Guard broken', '', 700, true); if (e.k === 'special' && f.p[e.i].spk === 'vorhelm') sfx.play('breath'); if (e.k === 'special') call(AVATARS[f.p[e.i].spk].special, '', 700, true); if (e.k === 'skill') call(MOVE_LIST[e.id].name, '', 550, true); if (e.k === 'split') call('Not done yet', '', 800, true); if (e.k === 'hit' && e.ctr && e.big) call('Counter', '', 500, true); }
-function hudClash() { const f = bt.f; if (!$('#c0')) return; hudQte(bt.ph === 'go' ? f.q : null); const t = $('#time'); t.textContent = bt.ph === 'in' ? Math.ceil(f.left) : f.left > 3 ? Math.ceil(f.left) : f.left.toFixed(1); t.classList.toggle('lo', f.left <= 3); f.p.forEach((q, i) => { const c = $('#c' + i), v = q.hp / q.o.max, G = c.querySelector('.sg'), N = KITS[q.o.avatar].sig.pips; if (G) { const w = N ? Math.floor(q.sig) / N : q.sig / 100; G.querySelector('u').style.width = Math.min(1, w) * 100 + '%'; G.classList.toggle('hot', w >= .99 || !!q.high || !!q.lit); } set(c.querySelector('.bar u'), 0, v); set(c.querySelector('.bar s'), 0, v); const m = c.querySelector('.bar.sm'); set(m.querySelector('u'), 0, q.meter / 100); m.classList.toggle('full', q.meter >= 100); c.querySelector('small').textContent = [i === 0 && q.st === 'hurt' && q.meter >= 50 ? 'Dash to burst free' : '', q.meter >= 100 ? `${AVATARS[q.spk].special} ready` : q.guard < 60 ? `Guard ${Math.round(q.guard)}%` : '', q.M.sk ? `${MOVE_LIST[q.M.sk.id].name} ${q.cd > 0 ? Math.ceil(q.cd / 60) + 's' : 'ready'}` : ''].filter(Boolean).join(' · '); }); }
-function clashOut() {
-  sfx.beat(false); const f = bt.f, o = f.over, C = run.has.bind(run), won = o.winner === 0; sfx.play(won ? 'get' : 'no'); bt.hp = f.p.map((q, i) => o.loser === i ? q.o.max * .4 : q.hp); if (won && C('quartz')) bt.hp[0] = Math.min(bt.F[0].max, bt.hp[0] + 12); bt.F.forEach((q, i) => { if (q.trait === 'heal') bt.hp[i] = Math.min(q.max, bt.hp[i] + 4); if (f.p[i].o.usedSplit) { q.usedSplit = true; } }); bt.meter = f.p.map(q => q.meter * .6);
-  const steal = [(won && C('leech') ? 2 : 1) * (bt.F[0].avatar === 'tidecoil' ? 1.4 : 1), bt.F[1].avatar === 'tidecoil' ? 1.4 : 1]; bt.delta = null; worker.postMessage({ fn: 'resolve', id: bt.id, r: { took: o.took, broke: o.loser, steal, pay: bt.pay } }); setTimeout(() => { if (mode !== 'clash') return; const d = bt.delta, n = v => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v / 10) * 10).toLocaleString('en-US')} rpm`; const P = bt.pay, big = o.loser >= 0 || Math.abs(o.took[0] - o.took[1]) >= .16, stag = big && o.winner >= 0 ? (o.winner === 0 ? 'Staggered them' : "You're staggered") : null, did = P && (P.i ? { drain: 'They drain you', launch: 'They launch you', recover: 'They recover' } : { drain: 'Drained', launch: 'Launched', recover: 'Recovered' })[P.kind]; call(stag ? stag : did ? did : o.loser === 1 ? 'Spirit broken' : o.loser === 0 ? 'Your spirit breaks' : won ? 'Clash won' : o.winner < 0 ? 'Even' : 'Clash lost', d ? `You ${n(d[0])}, them ${n(d[1])}` : '', 1500); }, o.how === 'break' ? 500 : 120);
-}
-function backToBattle() { mode = 'battle'; bt.slow = .9; bt.scale = .1; bt.wait = true; bt.prev = []; bt.veil = 3; bt.under = 0; battleHud(); bt.pl.sample(); veil('Back to the ring'); }
-function finish() {
-  clearGoo(); if (bt.fin) return; const M = bt.live; if (M && roundOver()) return; if (M) { delete foe.match; stage.over = null; }
-  bt.fin = true; clearTag(); const pl = bt.pl, win = M ? M.s[0] >= M.to : pl.over.winner === 0, worn = pl.state?.[0] || null; worker.postMessage({ fn: 'stop' }); sound.feed(pl, 0, false); const res = run.settle(foe, win, worn, { clashes: M ? M.n : bt.n, best: M ? M.best : bt.best, time: M ? M.time : pl.over.t, shattered: bt.shattered }); sfx.play(win ? 'win' : 'lose'); const how = { 'Spin out': 'outspun', Burst: 'burst', Shattered: 'shattered', 'Ring out': 'knocked out of the ring', 'Fly out': 'sent flying', Time: 'beaten on spin' }[pl.over.how] || 'beaten'; if (M) run.d.score = `${M.s[0]} to ${M.s[1]}`; mode = 'menu'; hud.innerHTML = ''; arenaKey = ''; beside();
-  if (win) { run.d.offer = run.offers(foe); run.d.last = { scrap: res.scrap, how, boss: foe.type === 'boss' }; pend('reward'); reward(); return; } if (res.dead) { over(false); return; }
-  if (foe.type === 'boss') { pend('prep'); } else pend(null); const p = $('#ui'); p.innerHTML = bar() + `<div class="panel short"><h2>You were ${how}</h2><p class="lead">${run.d.score ? `You lose the match ${run.d.score}. ` : ''}${run.d.lives === 1 ? 'One life left.' : `${run.d.lives} lives left.`} ${foe.type === 'boss' ? `${esc(foe.rival)} is waiting for another go.` : 'No reward, but the way ahead is open.'}</p>${run.wearPct() > 12 ? '<p class="sub">Your top is getting battered. The parts shop and the workbench can fix that.</p>' : ''}<div class="row end">${foe.type === 'boss' ? '<button class="go" data-a="again">Go again</button>' : '<button class="go" data-a="map">Back to the map</button>'}<button data-a="bench">Workshop</button></div></div>`;
-}
-acts.again = () => prep();
-function reward() { mode = 'menu'; beside(); const L = run.d.last; ui.innerHTML = bar() + `<div class="panel"><h2>${L.boss ? 'Boss down' : 'You win'}</h2><p class="lead">${esc(foe?.build.name || run.d.foe.build.name)} was ${L.how}${run.d.score ? `. You take the match ${run.d.score}` : ''}. You pick up ${L.scrap} scrap and one of these.</p><div class="cards">${run.d.offer.map((q, i) => card(q, `data-a="claim:${i}"`)).join('')}</div><div class="row end"><button class="quiet" data-a="claim:x">Take 12 scrap instead</button></div></div>`; }
-acts.claim = i => { let to = null; if (i === 'x') run.d.scrap += 12; else { const q = run.d.offer[+i]; to = run.take(q); sfx.play('get'); } if (run.d.last.boss) { pend('act'); return actEnd(); } pend(null); if (to === 'move') { look = -1; back = map; bench(); } else if (to === 'bag') { look = run.d.bag.length - 1; slot = 0; back = map; bench(); } else map(); };
-function actEnd() { if (run.d.act >= 2) return over(true); mode = 'menu'; beside(); const n = ACTS[run.d.act + 1]; ui.innerHTML = bar() + `<div class="panel short"><h2>On to ${n.name}</h2><p class="lead">Your top has room for one more gimmick now, and you find a spare life on the way out.</p><p class="sub">${['', 'Toothed rails that sling geared tips, and rivals who have found some moving parts of their own.', 'Craters, turning floors, prize metals. Nobody here is new to this.'][run.d.act + 1]}</p><div class="row end"><button class="go" data-a="next">Go</button></div></div>`; }
-acts.next = () => { run.nextAct(); arenaKey = ''; shown = ''; save(); const k = run.d.act; heard('act' + k) ? map() : story(ACT_STORY[k], map); };
-let ended = 0; function over(win) { if (win && !ended) { ended = 1; return story(ENDING(esc(run.boss.rival)), () => over(true)); } ended = 0; mode = 'menu'; beside(); const d = run.d; store.set('run', null); const b = store.get('best') || { wins: 0, runs: 0 }; b.runs++; if (win) b.wins++; store.set('best', b); sfx.play(win ? 'win' : 'lose'); ui.innerHTML = `<div class="panel"><h2>${win ? 'The Crown is yours' : 'Out of tops'}</h2><p class="lead">${win ? `${esc(run.boss.rival)}${/s$/.test(run.boss.rival) ? '’' : '’s'} top rattles to a stop. Yours is still going.` : `You made it to ${ACTS[Math.min(2, d.act)].name}, act ${Math.min(3, d.act + 1)}.`}</p><div class="nums"><div><b>${d.wins}</b>battles won</div><div><b>${d.clashes}</b>blows landed</div><div><b>${d.best.toFixed(0)}</b>newtons, hardest hit</div></div>${bars(run.spec, d.build)}<div class="tags">${[['blade', d.build.blade], ['metal', d.build.metal], ['core', d.build.core], ['tip', d.build.tip], ...d.build.gm.map(g => ['gimmick', g]), ...d.build.techs.map(g => ['tech', g]), ...d.build.charms.map(g => ['charm', g])].map(([k, id]) => `<span><b>${info({ k, id }).name}</b></span>`).join('')}</div><div class="row end"><button class="go" data-a="fresh">New run</button><button data-a="title">Title</button></div></div>`; }
-acts.fresh = () => choose(sel);
 
 // ---------- loop ----------
-let last = performance.now(), fps = 60, qAt = last + 4000; function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; stage.resize(innerWidth, innerHeight); fps += (1 / Math.max(dt, .001) - fps) * .04; if (now - qAt > 4000 && !document.hidden) { qAt = now; const L = ['low', 'phone', 'mid', 'desk'], i = L.indexOf(stage.qn); if (mode === 'battle') { if (fps < 34 && i > 0) { stage.setQuality(L[i - 1]); fps = 60; } } else if (fps < 42 && now > 12000 && stage.eyeLv < 3 && (mode === 'menu' || mode === 'clash')) { if (tick.slow) { stage.eyeLv++; fps = 60; } tick.slow = !tick.slow; } else tick.slow = false; }
-  try { if (mode === 'battle') battleTick(dt); else if (mode === 'clash') clashTick(dt); else if (mode === 'load') { if (!$('#veil').hidden && !$('#veil').className) view.frame(dt, null, { duo: 1 }); } else { arrTick(); view.frame(dt, null, { calm: 1, ...portrait, ...(portrait.solo ? seat : null), ...(portrait.safe?.call ? { safe: portrait.safe() } : null), turn: turned(dt) }); } } catch (x) { const k = String(x?.message), S = tick.said ||= new Set(); if (S.size < 20 && !S.has(k)) { S.add(k); console.error(x); } }   /* each kind of trouble once, not only the first */
+// ---------- keeping up ----------
+// Six settings from sharpest to quickest. What counts is how long an ordinary frame takes, the one in the middle, so a hitch while something loads is not mistaken for a slow
+// machine. Two slow seconds drop one; a fast screen, or a run of good seconds, wins it back, unless that one has already failed twice.
+// Where it settles is remembered, so the next visit starts there and not at the top.
+const RUNGS = [
+  ['desk', 0],
+  ['desk', 1],
+  ['mid', 2],
+  ['phone', 2],
+  ['low', 3],
+  ['least', 3],
+];
+
+const gait = { n: null, L: [], sum: 0, good: 0, bad: 0, last: 0, rest: 0, fell: {}, loading: true };
+
+function rung(n) {
+  gait.n = n = Math.max(0, Math.min(RUNGS.length - 1, n));
+  const [q, e] = RUNGS[n];
+  if (stage.qn !== q) stage.setQuality(q);
+  stage.eyeLv = e;
+  gait.L.length = gait.sum = gait.good = gait.bad = 0;
+  gait.rest = gait.last + 1500;
+  store.set('pace', n);
 }
-stage.full = true; stage.eyeLv = small ? 1 : 0; // a real photo studio for the metal to reflect; until it lands (or if it never does) the built one serves
-import('three/addons/loaders/HDRLoader.js').then(m => new m.HDRLoader().loadAsync(new URL('./hdr/studio.hdr', import.meta.url).href)).then(t => { t.mapping = THREE.UVMapping; t.minFilter = t.magFilter = THREE.LinearFilter; stage.setSky(t); }).catch(e => console.warn('studio light', e));
+
+function paceStep(now) {
+  const d = now - gait.last;
+  gait.last = now;
+  if (
+    setup.v.pic !== 'auto' ||
+    document.hidden ||
+    d > 3000 ||
+    game.mode === 'load' ||
+    ringUp.busy ||
+    document.body.classList.contains('setup') ||
+    ((gait.loading || game.warming) && game.mode !== 'battle')
+  )
+    return (gait.L.length = gait.sum = 0);
+  if (gait.n == null) return rung(store.get('pace') ?? (small ? 3 : 0));
+  if (now < gait.rest) return;
+  gait.sum += d;
+  gait.L.push(d);
+  if (gait.sum < 1000 || gait.L.length < 8) return;
+  const ms = gait.L.sort((a, b) => a - b)[gait.L.length >> 1];
+  gait.L.length = gait.sum = 0;
+  if (ms > 22) {
+    gait.good = 0;
+    if (++gait.bad >= 2 && gait.n < RUNGS.length - 1) {
+      gait.fell[gait.n] = (gait.fell[gait.n] || 0) + 1;
+      rung(gait.n + (ms > 45 ? 2 : 1));
+    }
+    return;
+  }
+  gait.bad = 0;
+  const floor = small ? 2 : 0;
+  if (ms >= 17.5 || gait.n <= floor || (gait.fell[gait.n - 1] || 0) >= 2) return;
+  // a screen that refreshes faster than 60 shows how much is to spare; one that does not has to be tried. The menus are lighter than a fight, so they only lift it off the bottom
+  const spare = ms < 10,
+    fight = game.mode === 'battle';
+  if (!fight && !spare && gait.n < 4) return;
+  if (++gait.good >= (spare ? 3 : fight ? 12 : 6)) rung(gait.n - 1);
+}
+
+let last = performance.now();
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  stage.resize(innerWidth, innerHeight);
+  paceStep(now);
+  stage.hot = game.mode === 'battle' || game.mode === 'load';
+  padStep(now);
+  if (document.body.dataset.m !== game.mode) {
+    document.body.dataset.m = game.mode;
+    if (game.mode !== 'prep') film('setup', false);
+  }
+  gui.tint(game.run?.d.build.avatar || null);
+  if (setup.shown && setup.busy && !game.net?.them) return;
+  const pace = game.net?.them ? 1 : setup.v.speed;
+  if (game.net) netTick(); // nobody can stop the clock or slow it down for the other one
+  if ((game.mode === 'menu' || game.mode === 'prep') && !game.lg && board.queue.length && !(tick.n = ((tick.n || 0) + 1) & 1)) board.work();
+  music.song(
+    game.foe?.versus && game.mode !== 'menu'
+      ? (game.foe.song ||= Object.keys(SONGS)[(Math.random() * 4) | 0])
+      : game.run?.d.map
+        ? songOf(regionOf(game.run.d.act, game.run.d.at?.[0] || 0))
+        : '',
+  );
+  music.step(
+    game.mode === 'battle'
+      ? !game.bt?.f || game.bt.tun != null
+        ? 'prep'
+        : game.bt.sta
+          ? game.bt.sta.t < 36
+            ? 'freeze'
+            : 'fight'
+          : game.bt.endT || game.bt.brink
+            ? 'freeze'
+            : 'spin'
+      : game.mode === 'prep' || game.mode === 'load'
+        ? 'prep'
+        : 'menu',
+    !!(game.bt?.f && game.mode === 'battle' && !game.bt.endT && game.bt.brawl.left(0) < (music.hot ? 0.4 : 0.34)),
+  );
+  try {
+    if (game.mode === 'battle') battleTick(dt * pace);
+    else if (game.mode === 'load') shotFrame(dt);
+    else if (!pactTick(dt) && !boardTick(dt)) {
+      board.show(false);
+      arrTick();
+      if (game.mode === 'prep' && document.body.classList.contains('setup') && (ringUp.busy || game.ringFor !== game.foe)) return;
+      /* the curtain is down: leave the graphics card to the arena */ const o = {
+        calm: 1,
+        ...portrait,
+        ...(portrait.solo ? seat : null),
+        ...(portrait.safe?.call ? { safe: portrait.safe() } : null),
+        turn: turned(dt),
+      };
+      game.mode === 'prep' && game.ringFor === game.foe && !ringUp.busy && !document.body.classList.contains('arrive')
+        ? tourTick(dt, o)
+        : game.view.frame(dt, null, o);
+    }
+  } catch (x) {
+    const k = String(x?.message),
+      S = (tick.said ||= new Set());
+    if (S.size < 20 && !S.has(k)) {
+      S.add(k);
+      console.error(x);
+    }
+  } /* each kind of trouble once, not only the first */
+}
+
+stage.full = true;
+stage.eyeLv = small ? 1 : 0; // a real photo studio for the metal to reflect; until it lands (or if it never does) the built one serves
+
+import('three/addons/loaders/HDRLoader.js')
+  .then((m) => new m.HDRLoader().loadAsync(new URL('./hdr/studio.hdr', import.meta.url).href))
+  .then((t) => {
+    t.mapping = THREE.UVMapping;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    stage.setSky(t);
+  })
+  .catch((e) => console.warn('studio light', e));
+
 // the sculpted fighters, a few at a time, whoever is on show first; a simple built one stands in until each arrives
-import('three/addons/loaders/GLTFLoader.js').then(m => {
-  const left = Object.keys(SCULPTED), now = () => AVATARS[$('.panel.pick') ? STARTERS[sel].avatar : cur || run?.d.build.avatar]?.look;
-  const next = async () => { while (left.length) { const i = Math.max(0, left.indexOf(now())), L = left.splice(i, 1)[0]; try { await fetchSculpt(L, new URL('./models/' + L + '.glb', import.meta.url).href, m.GLTFLoader); if ($('.panel.pick') && now() === L) { shown = ''; view.key = null; choose(sel); } else if ($('.panel.lore') && now() === L) acts.legends(); } catch (e) { console.warn('sculpt', L, e); } } }; for (let i = 0; i < 4; i++) next();
-}).catch(e => console.warn('sculpt', e));
-try { stage.resize(innerWidth, innerHeight); stage.setArena(makeArena(ARENA_PRESETS.basin), ACTS[0].pal); view = new FightView(stage); title(); requestAnimationFrame(tick); setTimeout(() => { if (mode === 'menu') warmUp(); }, 700); const h = self.claude?.hot; h?.ready?.(d => { if (d?.run && !store.get('run')) { store.set('run', d.run); title(); } }); } catch (x) { console.error(x); ui.innerHTML = '<p id="boot">This game needs WebGL 2, and this browser would not give it any.</p>'; }
-self.__gb = { get mode() { return mode; }, get run() { return run; }, get bt() { return bt; }, acts, stage, get view() { return view; }, press, lift, sound };
+import('three/addons/loaders/GLTFLoader.js')
+  .then((m) => {
+    const left = Object.keys(SCULPTED),
+      now = () => AVATARS[game.cur || game.run?.d.build.avatar]?.look;
+    const next = async () => {
+      while (left.length) {
+        const asked = left.findIndex((L) => game.asked.includes(L)),
+          i = asked < 0 ? Math.max(0, left.indexOf(now())) : asked,
+          L = left.splice(i, 1)[0];
+        try {
+          await fetchSculpt(L, new URL('./models/' + L + '.glb', import.meta.url).href, m.GLTFLoader);
+          if ($('#who') && now() === L) acts.book();
+          else if (game.mode === 'menu' && !game.cur && onStage && game.view.men.some((m) => m.look === L && !m.rig)) {
+            game.shown = '';
+            game.view.key = null;
+            show(onStage, portrait, 1);
+          } /* whoever was standing there in a rough shape steps out in the real one */
+        } catch (e) {
+          console.warn('sculpt', L, e);
+        }
+      }
+    };
+    Promise.all([next(), next(), next(), next()]).then(() => (gait.loading = false));
+  })
+  .catch((e) => {
+    gait.loading = false;
+    console.warn('sculpt', e);
+  });
+
+try {
+  stage.resize(innerWidth, innerHeight);
+  stage.setArena(makeArena(ARENA_PRESETS.basin), ACTS[0].pal);
+  game.view = new FightView(stage);
+  setup.start();
+  if (!knock()) title();
+  requestAnimationFrame(tick);
+  setTimeout(() => {
+    if (game.mode === 'menu') warmUp().then(readyPact);
+  }, 700);
+  const h = self.claude?.hot;
+  h?.ready?.((d) => {
+    if (d?.run && !store.get('run')) {
+      store.set('run', d.run);
+      title();
+    }
+  });
+} catch (x) {
+  console.error(x);
+  ui.innerHTML = '<p id="boot">This game needs WebGL 2, and this browser would not give it any.</p>';
+}
+
+self.__gb = {
+  get aim() {
+    return aim;
+  },
+  board,
+  music,
+  setup,
+  resume: () => resume(),
+  get ring() {
+    return [game.ringFor === game.foe, ringUp.busy, tour.t];
+  },
+  tourOn: () => tour.f === game.foe && tour.t > 0.2,
+  tourAt: (t) => {
+    tour.t = t;
+  },
+  dome,
+  energy,
+  PLACES,
+  replace(id) {
+    const k = game.arenaKey;
+    game.arenaKey = '';
+    arena(game.foe.arena, game.foe.theme, id);
+  },
+  get show() {
+    return show_;
+  },
+  get mode() {
+    return game.mode;
+  },
+  get run() {
+    return game.run;
+  },
+  get bt() {
+    return game.bt;
+  },
+  acts,
+  stage,
+  get worker() {
+    return game.worker;
+  },
+  get view() {
+    return game.view;
+  },
+  press,
+  lift,
+  sound,
+  get net() {
+    return game.net;
+  },
+  netEnd,
+};

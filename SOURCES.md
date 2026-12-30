@@ -41,8 +41,8 @@ Thank you to the people behind these.
 | [gkjohnson/three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.23 | Garrett Johnson | MIT | Path-traced photos, loaded as published |
 | [gkjohnson/three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.7.8 | Garrett Johnson | MIT | Needed by the path tracer, loaded as published |
 | [owenisas/bx-bench](https://github.com/owenisas/bx-bench) | owenisas | MIT (code) | Published figures from real battles, as a rough check. None of its code or assets are used. Its comparisons draw on footage by THIAGO BEYGEEK |
-| [Blender](https://www.blender.org) 5.3 | Blender Foundation | GPL (the tool; what it makes is ours) | Sculpting Gyrebound's avatars, by script (`tools/blender`) |
-| [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Poly Haven | CC0 | The photographed studio that metal reflects in Gyrebound (`rogue/hdr/studio.hdr`) |
+| [Blender](https://www.blender.org) 5.3 | Blender Foundation | GPL (the tool; what it makes is ours) | Sculpting Gyromancer's avatars, by script (`tools/blender`) |
+| [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Poly Haven | CC0 | The photographed studio that metal reflects in Gyromancer (`rogue/hdr/studio.hdr`) |
 | [jpt/barlow](https://github.com/jpt/barlow) | Jeremy Tribby | SIL OFL 1.1 | Interface font, through Google Fonts |
 | [googlefonts/AntonFont](https://github.com/googlefonts/AntonFont) | Vernon Adams | SIL OFL 1.1 | Lettering in the video |
 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | JetBrains | SIL OFL 1.1 | Small text in the video |
@@ -51,7 +51,7 @@ Tests and the video were made with [Node.js](https://github.com/nodejs/node), [P
 
 ## What the avatars were modelled on
 
-Anatomy and design reading behind Gyrebound's sculpts. Some were read only as search summaries.
+Anatomy and design reading behind Gyromancer's sculpts. Some were read only as search summaries.
 
 - Minotaur: [cattle anatomy terms](https://agriculture.auburn.edu/wp-content/uploads/2023/10/Livestock-Judging-Cattle-Terminology.pdf), [drawing bovines](https://design.tutsplus.com/tutorials/how-to-draw-animals-cows-and-other-bovines--cms-21683)
 - Falcon: [flight feathers](https://en.wikipedia.org/wiki/Flight_feather), [Rito](https://zeldawiki.wiki/wiki/Rito)
@@ -70,3 +70,11 @@ Anatomy and design reading behind Gyrebound's sculpts. Some were read only as se
 - Music: "Fucking It Up" by Sex Mex. The song belongs to its owners and is not covered by this repository's license.
 
 Every sound in Gyre itself is computed, with no recordings.
+
+## Gyromancer: part ratings (rogue/xparts.js)
+
+The attack, defence, stamina, dash and lock numbers on bits, and the three numbers on ratchets and assist blades, follow the published ratings for the real parts, checked across fan databases in December 2026: byybladebuilder.com/parts, beybladebrew.com/parts.html, beybase.com (measured weights), xciclopedia.com and beycommunity.com. How each bit moves also draws on the bit guides at note.com/kamen_a and monkeemods.com. Shapes, models, blade names, blade tricks and what a part does inside a freeze are this game's own. Not affiliated with or endorsed by the makers of the toys.
+
+## Gyromancer: paintings (rogue/people, rogue/arenas, rogue/spots, rogue/ground, rogue/back, rogue/made, rogue/pics)
+
+The nine people of the Circuit, the 31 arena paintings, the ground, backdrop and building material of each arena (rogue/ground, rogue/back, rogue/made) the 12 shops and meeting places (rogue/spots), and the pictures on moves, abilities, techniques, charms, gimmicks, launchers, rings and map stops with the launching hand (rogue/pics) were generated for this game with Higgsfield, from descriptions written for it. The blinking, talking, breathing and swaying is done by rogue/cast.js.

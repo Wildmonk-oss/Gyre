@@ -7,12 +7,13 @@ feather, claw) are laid over it as clean separate surfaces. Everything is bound 
 The model has no colours of its own, only which of the fighter's five goes where, so it follows the paint of the top it stands on:
   COLOR_0 = main, acc, steel, glow (what is left is dark)     _DET = open to the light, how far along a horn, how sharp the edge (on hair: how far round the lock), 1 for a smooth claw
 """
-import json, math, struct
+import gzip, contextlib, json, math, struct
 import bpy, bmesh
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+PARTS = ['body', 'head', 'shoulders', 'arms', 'legs', 'bare:head', 'bare:shoulders', 'bare:arms', 'bare:legs']      # the order they are written in
 COL = ['main', 'dark', 'acc', 'steel', 'glow']
 A = lambda *p: np.array(p, float)
 unit = lambda v: np.asarray(v, float) / max(1e-9, np.linalg.norm(v))
@@ -41,7 +42,7 @@ class Geo:
     def flip(s): g = s.copy(); g.v[:, 1] *= -1; g.f = [q[::-1] for q in g.f]; g.on = SWAP(g.on); return g
 def forged(gs):
     """Dark parts that are blackened steel, not leather."""
-    for g in gs: g.iron = g.col == 'dark'
+    for g in gs if isinstance(gs, list) else [gs]: g.iron = g.col == 'dark'
     return gs
 def crisp(gs, w=.03, seg=2):
     """Pieces with true flat faces: every sharp edge is planed off w wide and worn bright, instead of being shaded round. seg=1 costs half as much, for small or many."""
@@ -188,6 +189,11 @@ class Fighter:
         elif reg in ('wingL', 'wingR') and 'wing' in s.rig: q = reg[-1]; Q = P * A(1, 1 if q == 'L' else -1, 1); d = s.wt - s.wh; t = step(.45, 1.35, ((Q - s.wh) @ d) / (d @ d)); W[:, I[reg]] = 1 - t; W[:, I['tip' + q]] = t
         else: W[:, I[reg]] = 1
         return W
+    @contextlib.contextmanager
+    def part(s, name):
+        """Whatever is made inside belongs to a piece of armour that can come off: head, shoulders, arms or legs. 'bare:arms' is what shows only once that piece is off."""
+        n = len(s.out); yield
+        for q in s.out[n:]: q['part'] = name
     def flesh(s, gs, vox=.07, smooth=6, tris=12000, marks=(), paint=None, soft=.35, wblur=4, keep=None, long=.6):
         """Fuse overlapping pieces into one skin. vox: cell size; smooth: how far neighbouring masses melt together; marks: functions of points -> height;
         paint: function (points, normals) -> list of (colour, strength 0 to 1) laid over the pieces' own colours. long: the longest edge allowed, so that
@@ -231,12 +237,15 @@ class Fighter:
             v, N, t = arrays(ob.data); N = N if wear is None else hardN; bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=wear if wear is not None else g.k if g.k is not None and len(g.k) == len(v) else np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on), soft=False))
         return s
     def write(s, path):
-        o = s.out; b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())
+        o = s.out = sorted(s.out, key=lambda q: PARTS.index(q.get('part', 'body'))); b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())
         g = np.arange(28) + .5; ph = np.arccos(1 - g / 28); th = math.pi * (1 + 5 ** .5) * g; H = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); ao = np.empty(len(v)); far = 1.5      # how open each point is: rays over the half-dome above it
-        for i in range(len(v)): N = n[i]; x = unit(np.cross(N, [0, 0, 1] if abs(N[2]) < .9 else [1, 0, 0])); D = H @ np.array([x, np.cross(N, x), N]); p = Vector(v[i] + N * .035); r = [T.ray_cast(p, Vector(d), far)[3] for d in D.tolist()]; w = H[:, 2]; ao[i] = 1 - (w * [0 if q is None else 1 - (q / far) ** .7 for q in r]).sum() / w.sum()
+        at_ = np.repeat([PARTS.index(q.get('part', 'body')) for q in o], [len(q['v']) for q in o]); tp = np.repeat([PARTS.index(q.get('part', 'body')) for q in o], [len(q['t']) for q in o]); two = tp.max() > 0
+        if two: s.rig['parts'] = {PARTS[k]: [int(np.argmax(tp == k)) * 3, int((tp == k).sum()) * 3] for k in np.unique(tp)}; full = BVHTree.FromPolygons(v.tolist(), t[tp < 5].tolist()); T = BVHTree.FromPolygons(v.tolist(), t[(tp == 0) | (tp > 4)].tolist())
+        def open_(T, p, D): r = [T.ray_cast(p, Vector(d), far)[3] for d in D.tolist()]; w = H[:, 2]; return 1 - (w * [0 if q is None else 1 - (q / far) ** .7 for q in r]).sum() / w.sum()
+        for i in range(len(v)): N = n[i]; x = unit(np.cross(N, [0, 0, 1] if abs(N[2]) < .9 else [1, 0, 0])); D = H @ np.array([x, np.cross(N, x), N]); p = Vector(v[i] + N * .035); pt = at_[i]; ao[i] = open_(T, p, D) if not two or pt > 4 else open_(full, p, D) if pt else .7 * open_(T, p, D) + .3 * open_(full, p, D)      # what may be bared is not left black where the plate sat
         I = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, I, 1); w /= w.sum(1)[:, None]; w8 = np.round(w * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); I[w8 == 0] = 0; q8 = lambda x: np.round(np.clip(x, 0, 1) * 255).astype(np.uint8)
-        c = c / np.maximum(1, c.sum(1))[:, None]; P = v.astype('<f4'); B, V, Ac = b'', [], []
+        c = c / np.maximum(1, c.sum(1))[:, None]; P = (np.round(v * 512) / 512).astype('<f4'); B, V, Ac = b'', [], []
         def put(a, typ, ct, target=34962, stride=None, **o): nonlocal B; V.append(dict(buffer=0, byteOffset=len(B), byteLength=a.nbytes, target=target, **({'byteStride': stride} if stride else {}))); B += a.tobytes() + b'\0' * (-a.nbytes % 4); Ac.append(dict(bufferView=len(V) - 1, componentType=ct, count=len(a) if target == 34962 else a.size, type=typ, **o)); return len(Ac) - 1
         nb = np.zeros((len(v), 4), np.int8); nb[:, :3] = np.round(n * 127); at = dict(POSITION=put(P, 'VEC3', 5126, min=P.min(0).tolist(), max=P.max(0).tolist()), NORMAL=put(nb, 'VEC3', 5120, stride=4, normalized=True), COLOR_0=put(q8(c[:, [0, 2, 3, 4]]), 'VEC4', 5121, normalized=True), _DET=put(q8(np.stack([ao, u, k, z], 1)), 'VEC4', 5121, normalized=True), JOINTS_0=put(I.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=put(w8.astype(np.uint8), 'VEC4', 5121, normalized=True))
         big = len(v) > 65535; idx = put(t.ravel().astype('<u4' if big else '<u2'), 'SCALAR', 5125 if big else 5123, 34963); J = dict(asset=dict(version='2.0', generator='gyre tools/blender'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name='skin', mesh=0, rotation=[-math.sqrt(.5), 0, 0, math.sqrt(.5)])], meshes=[dict(name='skin', extras=dict(rig=s.rig), primitives=[dict(attributes=at, indices=idx)])], accessors=Ac, bufferViews=V, buffers=[dict(byteLength=len(B))])
-        js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(b'glTF' + struct.pack('<II', 2, 28 + len(js) + len(B)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(B)) + b'BIN\0' + B); print(f'{path}: {len(t)} triangles, {len(v)} points, {len(s.bones)} joints, {(len(js) + len(B)) // 1024} KB')
+        js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(gzip.compress(b'glTF' + struct.pack('<II', 2, 28 + len(js) + len(B)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(B)) + b'BIN\0' + B, 9, mtime=0)); print('  '.join(f'{k} {q[1] // 3}' for k, q in s.rig.get('parts', {}).items())); print(f'{path}: {len(t)} triangles, {len(v)} points, {len(s.bones)} joints, {(len(js) + len(B)) // 1024} KB')

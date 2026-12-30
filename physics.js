@@ -10,7 +10,7 @@ import * as dm from './dmath.js';
 import { N, TIPS, fragment } from './parts.js';
 import { solveModes } from './modes.js';
 export const RATE = 24000, DT = 1 / RATE;
-const TAU = Math.PI * 2, K8 = 8 / (3 * Math.PI);
+const sc = new Float64Array(2), TAU = Math.PI * 2, K8 = 8 / (3 * Math.PI);
 const AIR_NU = 1.5e-5;
 
 // state layout
@@ -195,7 +195,7 @@ export class Sim {
     this.arena = arena; this.g = opt.g ?? 9.81; this.rho = opt.rho ?? 1.2; this.muK = opt.mu ?? 1; this.lockK = opt.lock ?? 1;
     this.spinFloor = opt.floorRpm != null ? opt.floorRpm * TAU / 60 : (arena.floorW || 0);
     this.t = 0; this.n = 0; this.events = []; this.over = null; this.floorAng = 0;
-    this.tops = defs.length; this.bodies = defs.map((d, i) => makeBody(d, i)); this.pairs = {};
+    this.tops = defs.length; this.bodies = defs.map((d, i) => makeBody(d, i)); this.pairs = {}; this.onN = 0;      // touches, and how many are on right now
     this.rand = rng(opt.seed || 1); this.av = new Float64Array(this.tops * 3 + 2);              // sound channels: force on each top, on the walls, on the floor
     this.burstsOn = opt.bursts !== false;
     this.model = { ...MODEL, ...(opt.model || {}) }; this.laws = new Map(); this.fid = opt.fid || 1; this.fine = opt.fine || 2; this.record = !!opt.record; this.airK = opt.air || 1; this.film = FILMS[opt.film] || FILMS.clean; this.pol = new Float32Array(48).fill(opt.polish || 0); this.wallModes(); this.seat2 = this.model.seat * this.model.seat; this.ls = arena.lid ? { z: 0, a: 0, b: 0, vz: 0, va: 0, vb: 0, F: 0, A: 0, B: 0, on: 0, clip: [1, 1, 1, 1], off: false } : null; this.su = [0, 0, 0, 0, 0, 0]; this.sax = this.say = 0; this.whole = !!opt.whole;      // stadium: position, velocity, anchor of its feet
@@ -307,10 +307,10 @@ export class Sim {
       else if (vt > 0.8 && Fn > 0.6) { b.scr = (b.scr || 0) + Fn * vt * this.dt; b.sx = px; b.sy = py; b.sz = pz; b.svx = vx; b.svy = vy; }
     }
     b.grounded = load;
-    if (ar.rail && d.gear) this.rail(b);
+    if (ar.rail && d.gear && !this.railOff) this.rail(b);
   }
   // A moulded floor is not perfectly true: a few hundredths of a millimetre of sink and warp over a couple of centimetres. Estimated size.
-  ripple(x, y, f) { const k = this.flK; for (let i = 0; i < 9; i += 3) { const kx = RP[i], ky = RP[i + 1], a = RP[i + 2] * k, p = kx * x + ky * y + i; f[0] += a * dm.sin(p); const c = a * dm.cos(p); f[1] += c * kx; f[2] += c * ky; } }
+  ripple(x, y, f) { const k = this.flK; for (let i = 0; i < 9; i += 3) { const kx = RP[i], ky = RP[i + 1], a = RP[i + 2] * k; dm.sincos(kx * x + ky * y + i, sc); f[0] += a * sc[0]; const c = a * sc[1]; f[1] += c * kx; f[2] += c * ky; } }
   // Friction of the floor at a point: surface film (dust, oil, damp) with patchiness, and polishing where tips have rubbed
   floorMu(x, y, work) {
     const q = this.film, r = Math.min(47, Math.sqrt(x * x + y * y) * 240 | 0), p = this.pol[r] += work; let f = q[0] * (1 - 0.16 * p / (p + 12));
@@ -321,7 +321,7 @@ export class Sim {
     if (r.guides.length) { this.arena.floor(px, py, fl); if (pz - fl[0] < r.h + 0.003) { let bd = 0, bx = 0, by = 0, bnx = 0, bny = 0, bk = 0;       // low plain ridges: only the nearest one pushes
       for (const g of r.guides) { const ux = g[2] - g[0], uy = g[3] - g[1]; let t = ((px - g[0]) * ux + (py - g[1]) * uy) / (ux * ux + uy * uy); t = t < 0 ? 0 : t > 1 ? 1 : t; const cx = g[0] + ux * t, cy = g[1] + uy * t, nx = px - cx, ny = py - cy, l = Math.sqrt(nx * nx + ny * ny) + 1e-9, dp = d.gear + 0.001 - l; if (dp > bd && dp < 0.006) { bd = dp; bx = cx; by = cy; bnx = nx / l; bny = ny / l; bk = g[4]; } }
       if (bd > 0) this.solid(b, bx, by, pz, bnx, bny, 0, Math.min(bd, 0.003), 0.1, 0.4, 'g' + b.id + bk); } }
-    this.arena.rho(px, py, rh); const g0 = 1 / (rh[3] + 1e-12), ex = rh[1] * g0, ey = rh[2] * g0, dep = d.gear - (r.R - rh[0]) * g0; b.onRail *= 0.9995;
+    (r.rho || this.arena.rho)(px, py, rh); const g0 = 1 / (rh[3] + 1e-12), ex = rh[1] * g0, ey = rh[2] * g0, dep = d.gear - (r.R - rh[0]) * g0; b.onRail *= 0.9995;
     if (dep <= 0) { b.railArm = true; return; } if (dep > 0.003) b.railArm = false; if (!b.railArm) return;   // tip centre has jumped the rail
     this.arena.floor(px, py, fl); if (pz - fl[0] > r.h + 0.003) return;
     if (r.gap) { const a = dm.atan2(py, px); for (const g of r.gap) { let q = a - g[0]; q -= Math.floor(q / TAU) * TAU; if (q < g[1]) return; } }
@@ -331,7 +331,8 @@ export class Sim {
     // Teeth: gear and rail are two rows of 0.8 mm teeth every 2.4 mm. Where a tooth meets a gap they sink together, where tooth meets tooth they ride up.
     // The push comes from one stored-energy function of depth and phase, so meshing, skipping and being thrown off all follow from it.
     b.rph = (b.rph || 0) + vt / PITCH * this.dt; b.rph -= Math.floor(b.rph); const h2 = 0.5 * TOOTH, c0 = dm.cos(TAU * b.rph), ov = dep - h2 * (1 + c0); if (ov <= 0) return;
-    const sl = h2 * TAU / PITCH * dm.sin(TAU * b.rph), Fn = Math.min(400, Math.max(0, 6e4 * this.model.rail * ov + 25 * (vn + sl * vt))); let ft = -Fn * sl - 0.15 * Fn * vt / (Math.abs(vt) + 0.05);
+    let sl = h2 * TAU / PITCH * dm.sin(TAU * b.rph), mu = 0.15; if (r.smooth) { const a = dm.atan2(py, px); for (const g of r.smooth) { let q = a - g[0]; q -= Math.floor(q / TAU) * TAU; if (q < g[1]) { sl = 0; mu = 0.04; break; } } }      // a stretch without teeth: something to lean on
+    const Fn = Math.min(400, Math.max(0, 6e4 * this.model.rail * ov + 25 * (vn + sl * vt))); let ft = -Fn * sl - mu * Fn * vt / (Math.abs(vt) + 0.05);
     b.loss[3] -= this.dt * this.push(b, qx, qy, pz, -Fn * ex + ft * tx, -Fn * ey + ft * ty, 0); if (b.jt) jointPush(b, 1, qx, qy, pz, -Fn * ex + ft * tx, -Fn * ey + ft * ty, 0);
     { const q = Fn + Math.abs(ft); this.av[this.tops] += q; this.av[b.owner] += 0.4 * q; }
     if (Fn > 0.2) { b.onRail = 1; b.railT += this.dt; b.railP = Math.abs(ft * vt); b.rx = qx; b.ry = qy; b.rz = pz; }
@@ -372,13 +373,13 @@ export class Sim {
       const nx = side * k * rh[1] * ln, ny = side * k * rh[2] * ln, nz = side * ln, ca = nx * s[A] + ny * s[A + 1] + nz * s[A + 2]; let ux = nx - ca * s[A], uy = ny - ca * s[A + 1], uz = nz - ca * s[A + 2]; const sn = Math.sqrt(ux * ux + uy * uy + uz * uz); if (sn < 1e-6) continue; ux /= sn; uy /= sn; uz /= sn;
       let R = q === 3 ? d.trimR || 0.012 : 0.001; if (q < 2) { let i = atan2f(ux * s[E2] + uy * s[E2 + 1] + uz * s[E2 + 2], ux * s[E1] + uy * s[E1 + 1] + uz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; R = b.c.R[i | 0] || d.Rm; }
       const px = s[X] + s[A] * h + ux * R, py = s[X + 1] + s[A + 1] * h + uy * R, pz = s[X + 2] + s[A + 2] * h + uz * R; ar.rho(px, py, rq); if (rq[0] < L.ro || rq[0] > ar.R + 0.004) continue;
-      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, 0.5, 'd' + b.id + q);
+      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, 0.5, (b.kD ??= [0, 1, 2, 3].map(j => 'd' + b.id + j))[q]);
       ar.rho(s[X], s[X + 1], rh);
     }
     if (rc > 1e-4 && rc + d.Rm * 1.1 > L.ro && rc < L.ro + d.Rm) { // lip of the opening: nearest point of the ring, tested against the blade's side
       const f = L.ro / rc, qx = s[X] * f - s[X], qy = s[X + 1] * f - s[X + 1], qz = L.zo + lift - s[X + 2], h = qx * s[A] + qy * s[A + 1] + qz * s[A + 2]; if (h < d.zlo - d.zc - 0.001 || h > d.zhi - d.zc + 0.001) return;
       const rx = qx - h * s[A], ry = qy - h * s[A + 1], rz = qz - h * s[A + 2], r = Math.sqrt(rx * rx + ry * ry + rz * rz) + 1e-9; let i = atan2f(rx * s[E2] + ry * s[E2 + 1] + rz * s[E2 + 2], rx * s[E1] + ry * s[E1 + 1] + rz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; const dep = (b.c.R[i | 0] || d.Rm) - r, lo = h - d.zlo + d.zc + 0.001, hi = d.zhi - d.zc + 0.001 - h, ax = Math.min(lo, hi); if (dep <= 0 || r < 0.008) return;
-      const kq = 'q' + b.id; let m = this.lipm ||= {}; if (!(this.n - (m[kq + 'n'] ?? -9) <= 1)) m[kq] = dep <= ax ? 0 : lo < hi ? 1 : -1; m[kq + 'n'] = this.n;      // first touch decides: side of the blade, underside or top face
+      const kq = b.kQ ??= 'q' + b.id, kn = b.kN ??= kq + 'n'; let m = this.lipm ||= {}; if (!(this.n - (m[kn] ?? -9) <= 1)) m[kq] = dep <= ax ? 0 : lo < hi ? 1 : -1; m[kn] = this.n;      // first touch decides: side of the blade, underside or top face
       const f0 = m[kq]; if (f0 === 0) { const a = b.c.nx[i | 0] || rx / r, e = b.c.ny[i | 0] || 0, cr = Math.max(0.2, (a * (rx * s[E1] + ry * s[E1 + 1] + rz * s[E1 + 2]) + e * (rx * s[E2] + ry * s[E2 + 1] + rz * s[E2 + 2])) / r); this.solid(b, s[X] + qx, s[X + 1] + qy, s[X + 2] + qz, -(a * s[E1] + e * s[E2]), -(a * s[E1 + 1] + e * s[E2 + 1]), -(a * s[E1 + 2] + e * s[E2 + 2]), Math.min(dep * cr, 0.003), 0.16, 0.42, kq); }      // true outline normal, so notches don't pump energy
       else this.solid(b, s[X] + qx, s[X + 1] + qy, s[X + 2] + qz, f0 * s[A], f0 * s[A + 1], f0 * s[A + 2], Math.min(f0 > 0 ? lo : hi, 0.003), 0.16, 0.15, kq);
     }
@@ -392,7 +393,7 @@ export class Sim {
   }
   kerb(b, nx, ny, off, lip) {                              // low edge that stops the tip, not the blade
     const s = b.s, h = 0.0025 - b.def.zc, px = s[X] + s[A] * h, py = s[X + 1] + s[A + 1] * h, pz = s[X + 2] + s[A + 2] * h, dep = nx * px + ny * py + 0.004 - off;
-    if (dep > 0 && dep < 0.004 && pz - 0.0025 < lip) this.solid(b, px + nx * 0.004, py + ny * 0.004, pz, -nx, -ny, 0, Math.min(dep, 0.002), 0.16, 0.35, 'l' + b.id);
+    if (dep > 0 && dep < 0.004 && pz - 0.0025 < lip) this.solid(b, px + nx * 0.004, py + ny * 0.004, pz, -nx, -ny, 0, Math.min(dep, 0.002), 0.16, 0.35, b.kL ??= 'l' + b.id);
   }
   skirt(b) {                                               // outside of the stadium, for tops that have fallen beside it
     const s = b.s, ar = this.arena, Rs = ar.R + (ar.open ? 0.002 : 0.006); ar.rho(s[X], s[X + 1], rh); const g = 1 / rh[3], nx = rh[1] * g, ny = rh[2] * g, dep = b.def.Rm - (rh[0] - Rs) * g;
@@ -409,7 +410,7 @@ export class Sim {
     if (ar.gap) {
       const a = dm.atan2(s[X + 1], s[X]);
       for (let k = 0; k < ar.gap.length; k++) {
-        const gp = ar.gap[k]; let q = a - gp[0]; q -= Math.floor(q / TAU) * TAU; if (q < gp[1]) open = true;
+        const gp = ar.gap[k]; let q = a - gp[0]; q -= Math.floor(q / TAU) * TAU; if (q < gp[1] && !(this.lip && this.lip(k) > .4)) open = true;      // lip: how far the lip of exit k is raised, 0 to 1 (Gyrebound)
         for (let e = 0; e < 2; e++) {                     // rounded posts at the mouth of each pocket
           const P = ar.posts[k * 2 + e], dx = P[0] - s[X], dy = P[1] - s[X + 1], dd = Math.sqrt(dx * dx + dy * dy);
           if (dd > d.Rm + 0.004 || s[X + 2] - d.zc + d.zlo > w.top) continue;
@@ -417,12 +418,12 @@ export class Sim {
           if (dep > 0) this.solid(b, s[X] + dx / dd * R, s[X + 1] + dy / dd * R, s[X + 2] + ((d.zlo + d.zhi) / 2 - d.zc), -dx / dd, -dy / dd, 0, Math.min(dep, 0.003), 0.16, 0.42, 'p' + b.id + k + e);
         }
       }
-      if (open && rc > w.R - 0.03) this.kerb(b, nx, ny, off, w.lip);
+      if (open && rc > w.R - 0.03) this.kerb(b, nx, ny, off, this.lip ? w.lip - 0.0055 : w.lip);
     }
     if (ar.cfg.fade && this.panels && this.panels[panelAt(s[X], s[X + 1], this.panels.length)] <= 0) open = true;
     if (!open && rc < w.R + 0.01) {
       let o = off, a = 0; if (this.wm) { a = dm.atan2(ny, nx); const y = this.wallAt(a), f = this.wphi(b); o += y * f; }
-      const F0 = this.wallF; this.wallPlane(b, nx, ny, o, w.top, 'w' + b.id); if (this.wm && this.wallF > F0) this.pushWall(a, (this.wallF - F0) * this.wphi(b));
+      const F0 = this.wallF; this.wallPlane(b, nx, ny, o, w.top, b.kW ??= 'w' + b.id); if (this.wm && this.wallF > F0) this.pushWall(a, (this.wallF - F0) * this.wphi(b));
     }
   }
   // The wall is a 2 mm polycarbonate strip fixed at its foot. It carries cantilever-strip modes cos(n a), sin(n a) that travel round as ripples.
@@ -514,6 +515,7 @@ export class Sim {
     ci[0] = ci[1] = 0; this.touch(key, a, b, px, py, pz, nx, ny, nz, Fn, Ft * vt * vt, vx, vy, vz, vn); this.pairs[key].part = [P.def.part || 'blade', R.def.part || 'blade']; this.hitF += Fn;
   }
   pair(a, b) {
+    if (a.ghost || b.ghost || a.veil || b.veil) return;       // hanging in the air past the edge, or gone thin for a moment
     if (a.piece != null && a.owner === b.owner && this.n - a.born < 4800) return;      // halves of one top start inside each other
     const s = a.s, q = b.s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], rr = a.Rm + b.Rm;
     if (dx * dx + dy * dy + dz * dz > rr * rr) return;
@@ -609,14 +611,14 @@ export class Sim {
   }
   touch(key, a, b, px, py, pz, nx, ny, nz, Fn, pow, vx, vy, vz, vn) {
     let t = this.pairs[key]; if (!t) t = this.pairs[key] = blank(false); if (!t.on) t.tr = 0;
-    if (!t.on) { t.on = true; t.J = 0; t.peak = 0; t.E = 0; t.d = 0; t.wave = this.record && b ? [] : null; t.n0 = this.n; t.a = a.id; t.b = b ? b.id : -1; t.vn = Math.abs(vn); }
+    if (!t.on) { t.on = true; this.onN++; t.J = 0; t.peak = 0; t.E = 0; t.d = 0; t.wave = this.record && b ? [] : null; t.n0 = this.n; t.a = a.id; t.b = b ? b.id : -1; t.vn = Math.abs(vn); }
     t.J += Fn * this.dt; t.E += pow * this.dt; t.last = this.n; t.d += this.dt; if (t.wave && t.wave.length < 600) t.wave.push(Fn, pow);
     if (Fn > t.peak) { t.peak = Fn; t.p = [px, py, pz]; t.nrm = [nx, ny, nz]; t.v = [vx, vy, vz]; if (b) { t.pa = ci[0] / N; t.pb = ci[1] / N; const s = a.s, q = b.s; t.za = (px - s[X]) * s[A] + (py - s[X + 1]) * s[A + 1] + (pz - s[X + 2]) * s[A + 2] + a.def.zc - a.def.zlo; t.zb = (px - q[X]) * q[A] + (py - q[X + 1]) * q[A + 1] + (pz - q[X + 2]) * q[A + 2] + b.def.zc - b.def.zlo; t.xa = (vx * s[A] + vy * s[A + 1] + vz * s[A + 2]) / 2; t.xb = -(vx * q[A] + vy * q[A + 1] + vz * q[A + 2]) / 2; } }
   }
   flush() {                                               // turn finished touches into events
-    for (const k in this.pairs) {
+    if (this.onN) for (const k in this.pairs) {
       const t = this.pairs[k]; if (!t.on || (this.n - t.last < 3 && this.n - t.n0 < 72)) continue;
-      t.on = false; let dent = 0; if (t.la && this.n - t.last >= 3) { const A = this.bodies[t.a], B = this.bodies[t.b], M = this.law(A.def, B.def); t.da = this.emboss(A, t.va, t.la, M.kp, M.soft ? 1 : 0.5); t.db = this.emboss(B, t.vb, t.lb, M.kp, M.soft ? 1 : 0.5); dent = Math.max(t.da, t.db); t.w = Math.sqrt(t.peak / (Math.PI * M.pc)) * 1e3; if (t.p) {
+      t.on = false; this.onN--; let dent = 0; if (t.la && this.n - t.last >= 3) { const A = this.bodies[t.a], B = this.bodies[t.b], M = this.law(A.def, B.def); t.da = this.emboss(A, t.va, t.la, M.kp, M.soft ? 1 : 0.5); t.db = this.emboss(B, t.vb, t.lb, M.kp, M.soft ? 1 : 0.5); dent = Math.max(t.da, t.db); t.w = Math.sqrt(t.peak / (Math.PI * M.pc)) * 1e3; if (t.p) {
           this.chip(A, t, t.pa); this.chip(B, t, t.pb); this.attack(A, B, t); this.attack(B, A, t); this.fatigue(A, t, t.pa); this.fatigue(B, t, t.pb);
           for (const q of [A, B]) if (q.def.ringM) q.warm += (t.E + t.Wp) / 2 / (q.def.ringM * q.def.met.cp);
           // adhesive transfer (Archard, k = 1e-3): the softer metal smears onto the harder one
@@ -659,7 +661,7 @@ export class Sim {
     return n;
   }
   nearWall() {
-    let n = false; if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) n = b.fine = true; }
+    let n = false; if (this.arena.rail) for (const b of this.bodies) if (b.active && b.def.gear) { (this.arena.rail.rho || this.arena.rho)(b.s[X], b.s[X + 1], rh); if (Math.abs((this.arena.rail.R - rh[0]) / rh[3] - b.def.gear) < 0.0035) n = b.fine = true; }
     const w = this.arena.wall; if (!w) return n;
     for (const b of this.bodies) if (b.active) { this.arena.rho(b.s[X], b.s[X + 1], rh); if (rh[0] + b.def.Rm * rh[3] * 1.1 > w.R) n = b.fine = true; }
     return n;
@@ -673,7 +675,7 @@ export class Sim {
     for (let i = 0; i < B.length; i++) {
       const b = B[i]; if (!b.active || b.off) continue; const s = b.s;
       s[F] = 0; s[F + 1] = 0; s[F + 2] = -b.def.m * this.g; s[T] = 0; s[T + 1] = 0; s[T + 2] = 0; b.bladeT = 0; b.coreT = 0;
-      this.floorContact(b); this.walls(b);
+      if (!b.ghost) { this.floorContact(b); this.walls(b); }
     }
     // Wind. A spinning blade drags air round with it; a neighbour sits in that swirl, is pushed sideways and has its near side slowed or helped.
     // Swirl taken as 0.15 of rim speed at the rim, falling as 1/d^2 (an estimate). The push is a few millinewtons at most.
@@ -693,7 +695,7 @@ export class Sim {
       this.sax = ax; this.say = ay; for (const b of B) if (b.active && !b.off && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * ax; b.s[F + 1] -= b.def.m * ay; }
     }
     for (let i = 0; i < this.tops; i++) for (let j = i + 1; j < this.tops; j++) if (B[i].active && B[j].active && ((B[i].def.met.Br || 0) + (B[j].def.met.Br || 0) > 0)) this.magnets(B[i], B[j]);
-    if (part !== 1) for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (part && B[i].off && B[j].off) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
+    if (part !== 1) for (let i = 0; i < B.length; i++) if (B[i].active) for (let j = i + 1; j < B.length; j++) if (B[j].active) { if (B[i].asleep && B[j].asleep) continue; if (part && B[i].off && B[j].off) continue; if (B[i].asleep || B[j].asleep) this.rouse(B[i], B[j]); this.pair(B[i], B[j]); const s = B[i].s, q = B[j].s, dx = q[X] - s[X], dy = q[X + 1] - s[X + 1], dz = q[X + 2] - s[X + 2], l = B[i].Rm + B[j].Rm; if (B[i].veil || B[j].veil || B[i].ghost || B[j].ghost) continue; if (dx * dx + dy * dy + dz * dz < l * l) this.parts(B[i], B[j]); }
     for (let i = 0; i < B.length; i++) {
       const b = B[i]; if (!b.active || b.asleep || b.off) continue; const s = b.s, d = b.def, im = b.im * dt;
       if (b.md && b.md.on) flexStep(b.md, dt); if (b.jt) { jointStep(b, dt); if (i < this.tops) { this.av[this.tops + 2 + i] += b.jt.A; this.av[this.tops * 2 + 2 + i] += b.jt.B; } b.jt.A = b.jt.B = 0; }
@@ -701,19 +703,19 @@ export class Sim {
       const sp = b.spin, as = Math.abs(sp), R = d.Rm;
       if (as > 1) { const Re = as * R * R / AIR_NU, sq = Math.sqrt(Re), G = d.G || 0.5,
         // open air above (von Karman), a rotor-stator gap below (Daily and Nece regimes I and II)
-        Cm = (1.935 / sq + Math.max(Math.PI / (G * Re), 1.85 * dm.pow(G, 0.1) / sq) + d.dragK) * this.airK, tq = -0.5 * this.rho * sp * as * R * R * R * R * R * Cm; s[T] += tq * s[A]; s[T + 1] += tq * s[A + 1]; s[T + 2] += tq * s[A + 2]; b.loss[1] -= tq * sp * dt; }
+        Cm = (1.935 / sq + Math.max(Math.PI / (G * Re), 1.85 * (d.G1 ??= dm.pow(G, 0.1)) / sq) + d.dragK) * this.airK, tq = -0.5 * this.rho * sp * as * R * R * R * R * R * Cm; s[T] += tq * s[A]; s[T + 1] += tq * s[A + 1]; s[T + 2] += tq * s[A + 2]; b.loss[1] -= tq * sp * dt; }
       // a tumbling shard is a small flat plate: about 1.1 dynamic heads on, averaged over its tumbling, half its face
       if (b.ring) { const A2 = d.m / (d.zhi - d.zlo) / (d.mat ? d.mat.rho : 2500) * 0.3 * this.rho * Math.sqrt(s[V] * s[V] + s[V + 1] * s[V + 1] + s[V + 2] * s[V + 2]); s[F] -= A2 * s[V]; s[F + 1] -= A2 * s[V + 1]; s[F + 2] -= A2 * s[V + 2]; }
       s[F] -= s[V] * 2e-4 * this.rho; s[F + 1] -= s[V + 1] * 2e-4 * this.rho; s[F + 2] -= s[V + 2] * 2e-4 * this.rho;
       // lock between blade and core: the core wants to keep turning when the blade is stopped
       if (this.burstsOn && b.id < this.tops && b.alive) {
-        const tr = (sp > 0 ? 1 : -1) * (b.coreT * (1 - d.Il * b.iIa) - b.bladeT * d.Il * b.iIa), hold = d.lock * this.lockK * (1 - 0.3 * b.lockPhi);
+        const tr = (sp > 0 ? 1 : -1) * (b.coreT * (1 - d.Il * b.iIa) - b.bladeT * d.Il * b.iIa), hold = d.lock * this.lockK * (1 - (this.loosen ?? 0.3) * b.lockPhi);
         // The lock is a ratchet with three clicks. Each click is a ramp: the holding torque climbs to its peak, then the tooth drops into the next notch.
         // Short of the peak it springs back, giving up some of the energy to friction, so only a hard enough twist counts.
         // The core hangs on the blade through a sprung joint with a little play, so a hit makes it rattle at about 1.2 kHz; only torque that gets through can work the lock loose.
         // Twisted the other way it wedges against a solid stop, which gives little back
         const pl = PLAY * Math.max(0.3, this.model.play * b.fit), K = d.Il * 5.6e7, x = b.tw - b.slip; let e = x > pl ? x - pl : x < -pl ? x + pl : 0, Tq = e ? K * e + d.Il * (e < 0 ? 5200 : 1500) * b.tww : 0; const u = b.slip / CLICK, T0 = d.lock * this.lockK, up = T0 * (0.45 + 0.55 * u), dn = 0.35 * T0 * u;
-        if (Tq > up) { b.slip += (Tq - up) / (K + 0.55 * T0 / CLICK); Tq = up; if (b.slip >= CLICK) { b.tw -= CLICK; b.slip = 0; b.clicks++; b.lockPhi = b.clicks / 3; this.events.push({ type: 'click', t: this.t, a: b.id, n: b.clicks }); this.av[b.owner] += 260; if (b.clicks >= 3) { this.burst(b); continue; } } }
+        if (Tq > up) { b.slip += (Tq - up) / (K + 0.55 * T0 / CLICK); Tq = up; if (b.slip >= CLICK && this.loosen != null && this.t - (b.clickT ?? -9) < 0.35) b.slip = CLICK * 0.98; if (b.slip >= CLICK) { b.clickT = this.t; b.tw -= CLICK; b.slip = 0; b.clicks++; b.lockPhi = b.clicks / 3; this.events.push({ type: 'click', t: this.t, a: b.id, n: b.clicks }); this.av[b.owner] += 260; if (b.clicks >= 3) { this.burst(b); continue; } } }
         else if (b.slip > 0 && Tq < dn) { b.slip = Math.max(0, b.slip - (dn - Tq) / K); if (Tq > 0 || b.slip > 0) Tq = Math.max(Tq, 0); }
         b.tww += (tr - Tq) / d.Il * dt; b.tw += b.tww * dt; if (e) { const q = this.model.play > 0 ? this.tops + 2 + b.owner : b.owner; this.av[q] += Math.min(120, Math.abs(Tq) * 118); }
       }
@@ -867,7 +869,10 @@ export function makeArena(cfg) {
   const n = K.length, prof = (r, o) => { let i = 1; while (i < n && r > K[i][0]) i++; const k = K[i - 1], u = r - k[0]; o[0] = k[1] + u * (k[2] + 0.5 * k[3] * u); o[1] = k[2] + k[3] * u; };
   const R = F.R * 1e-3, rho = outline(cfg.shape), t = new Float64Array(4), e = [0, 0], open = !(cfg.wall > 0), tray = cfg.frame ? cfg.tray * 1e-3 : 0.077; prof(R, e); const hR = e[0];
   const gap = !open && cfg.pockets ? POCKETS[cfg.pockets].map(([a, w]) => { const q = w * (cfg.mouth ?? 1); return [(a - q / 2) * deg, q * deg]; }) : null;
+  // the plain part of a round floor, in one go: the same sums as below without the calls in between
+  const flat = new Float64Array(n * 4); K.forEach((q, i) => flat.set(q, i * 4)); const rounds = !SHAPES[cfg.shape].n && cfg.shape !== 'oval', rim = open ? (cfg.kerb ? R : Math.min(R, R - 0.008)) : R;
   const floor = (x, y, o) => {
+    if (rounds) { const r = Math.sqrt(x * x + y * y) + 1e-12; if (r <= rim) { const gx = x / r, gy = y / r; let i = 4; while (i < n * 4 && r > flat[i]) i += 4; i -= 4; const u = r - flat[i]; o[0] = flat[i + 1] + u * (flat[i + 2] + 0.5 * flat[i + 3] * u); const d = flat[i + 2] + flat[i + 3] * u; o[1] = d * gx; o[2] = d * gy; return; } }
     rho(x, y, t); const r = t[0], gx = t[1], gy = t[2];
     if (r > R) {
       if (open) { o[0] = x * x + y * y > 3.1 ? -1 : BENCH; o[1] = o[2] = 0; return; }
@@ -886,7 +891,17 @@ export function makeArena(cfg) {
   const railR = { bowlwide: 0.127, bowl: 0.098, ridge: 0.121, dish: 0.122, crater: 0.118, flat: 0.112, rail3: 0.166, small: 0.126, three: 0.155 }[cfg.floor];
   // A clear dome resting on the wall, with a round launch opening. Height above the wall: H (1 - (rho / R)^2).
   const lid = !open && cfg.lid ? { clip: cfg.clip ?? 25, H: (cfg.dome ?? 34) * 1e-3, ro: Math.min(R * 0.9, (cfg.hole ?? 170) * 5e-4), zt: hR + cfg.wall * 1e-3 } : null; if (lid) lid.z = r => lid.zt + lid.H * (1 - r * r / (R * R)), lid.zo = lid.z(lid.ro);
-  const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? [[(-90 - (15 + 19 * (cfg.mouth ?? 1))) * deg, (30 + 38 * (cfg.mouth ?? 1)) * deg]] : null, guides: [] } : null;
+  const rail = cfg.rail ? { R: railR, h: 0.005, gap: cfg.railGaps ? cfg.railGaps.map(([a, w]) => [(a - w / 2) * deg, w * deg]) : gap ? gap.filter((_, i) => !i || cfg.railOpen).map((g, i) => { const m = 15 + 19 * (cfg.mouth ?? 1); if (!i) return [(-90 - m) * deg, 2 * m * deg];
+    // a corner pocket: the rail stops short of it too, by a little more than its own width, without running into the main opening
+    const c = (g[0] + g[1] / 2) / deg + 90, h = Math.max(4, Math.min(g[1] / deg / 2 + 4, Math.abs(c) - m - 1.5)); return [(c - 90 - h) * deg, 2 * h * deg]; }) : null, guides: [] } : null;
+  if (rail && cfg.smooth) rail.smooth = cfg.smooth.map(([a, w]) => [(a - w / 2) * deg, w * deg]);
+  // kicks: places where the rail leaves the outline and bends in toward the middle, a flat nose between two hollow flanks. [angle, half the nose, a flank, depth], degrees and a share of the radius
+  if (rail && cfg.kicks) {
+    const K = cfg.kicks.map(([a, n, w, d]) => [a * deg, n * deg, w * deg, d]);
+    const bend = (a, q) => { q[0] = 1; q[1] = 0; for (const [c, n, w, d] of K) { let u = a - c; u -= Math.round(u / TAU) * TAU; const m = Math.abs(u); if (m >= n + w) continue; if (m <= n) { q[0] = 1 - d; return; } const t = (n + w - m) / w, g = t * t * (1.6 - .6 * t); q[0] = 1 - d * g; q[1] = d * (3.2 * t - 1.8 * t * t) / w * (u > 0 ? 1 : -1); return; } };
+    const q = [1, 0], e = [0, 0, 0, 0]; rail.bend = a => { bend(a, q); return q[0]; }; rail.kicks = K;
+    rail.rho = (x, y, o) => { rho(x, y, e); const l = x * x + y * y + 1e-12; bend(dm.atan2(y, x), q); const f = q[0], g = e[0] * q[1] / (f * f * l); o[0] = e[0] / f; o[1] = e[1] / f + g * y; o[2] = e[2] / f - g * x; o[3] = Math.sqrt(o[1] * o[1] + o[2] * o[2]) + 1e-12; };
+  }
   // where the rail stops for the main exit, two low dividers run out from its ends to the exit posts, so the outer shelf isn't a racetrack
   if (rail && gap) rail.gap.forEach((g, i) => { for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[2 * i + k]; if (P) rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], 2 * i + k]); } });
   return {
