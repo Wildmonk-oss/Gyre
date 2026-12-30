@@ -2,24 +2,25 @@
 From life: the hood is the neck's own ribs swung outward, cupped forward, widest a third of the way down; the head is a flat wedge, broadest at the venom glands
 behind the eyes, with a hard ridge over each eye that makes the stare; the pupil is a slit; one row of broad plates runs from the throat to the tail; the two
 fangs lie folded back along the roof of the mouth and swing down as it opens.
-The hide (`main`) is one skin. All else is a piece of its own: belly plates that lap, a gorget, ribs on the back of the hood and a drum on each side of its face, a
-helmet that stops at the brow, plates bolted along the back of the coil, and a blade on the end of it."""
+The hide (`main`) is one skin, the belly and the inside of the hood `acc` and `dark`. She sits on three coils of herself, wears four rings and a seal round the neck, one
+plain band lower down, and a clasp on each wing of the hood.
+"""
 from kit import *
 from bull import Skin
 from parts import *
 
 def build():
-    F = Fighter('serpent', dict(u=2.6, f=2.7, sh=[-.15, 2.1, 1.9], rest=[1.5, 3.3, -2.5], head=[.45, 2.8], r0=.55, r1=.44, r2=.5, tor=dict(w=1.1, d=1.0, h=2.8), lift=.6, armless=[[29, 27, .42, .50], [25, 23, .56, .62]],
-        chain=dict(kind='coil', at=[-.1, 0, -1.7], dir=[0, 0, -1], up=[-1, 0, 0], len=25, n=36),
-        hang=[dict(name='jaw', on='head', at=[.30, 0, 2.62], jaw=.75), dict(name='fangs', on='head', at=[2.02, 0, 2.62], jaw=-.75)],
+    F = Fighter('serpent', dict(u=2.6, f=2.7, sh=[-.15, 2.1, 1.9], rest=[1.5, 3.3, -2.5], head=[.80, 2.95], r0=.55, r1=.44, r2=.5, tor=dict(w=1.1, d=1.0, h=2.8), feet=.62, tall=1.7, aside=6.4, wide=1.25, whirl=.5, panel=.92, armless=[[40, 37, .42, .50], [36, 33, .56, .62]],
+        chain=dict(kind='pile', at=[-.1, 0, -1.7], dir=[-.25, 0, -1], up=[-1, 0, .25], len=43, n=46),
+        hang=[dict(name='jaw', on='head', at=[.65, 0, 2.77], jaw=.75), dict(name='fangs', on='head', at=[2.37, 0, 2.77], jaw=-.75), dict(name='seal', on='chest', at=[1.05, 0, 1.05], y=.10, x=.06, drag=.6, rate=2.2)],
         gear=dict(head=dict(t=[-.5, 1.0, .35], b=[.75, .95], c=1.35, r=1.0), sh=.70)))
     K = 1.38; H = lambda P: F.hd + np.atleast_2d(np.asarray(P, float)) * K; hd = lambda *p: H(p)[0]; X, Y, Z = A(1, 0, 0), A(0, 1, 0), A(0, 0, 1)
     # ---- the hide: one long body, bent like a drawn bow, and the hood that opens out of it
     AX = [(-.10, 0, -2.6), (-.05, 0, -1.7), (.14, 0, -.8), (.16, 0, .1), (-.05, 0, 1.0), (-.32, 0, 1.8)]; axis = lambda z: A(np.interp(z, [q[2] for q in AX], [q[0] for q in AX]), 0, z)
     body = [loft(AX, [(.80, .82), (.84, .88), (.92, 1.0), (.90, 1.04), (.78, .95), (.60, .74)], 24, up=X)]
-    neck = [loft([(-.25, 0, 1.4), (-.36, 0, 2.0), (-.18, 0, 2.6), (.30, 0, 2.86)], [(.64, .80), (.56, .70), (.52, .66), (.50, .64)], 20, up=X, on='neck')]
-    RIM = lambda v: float(spline([.80, .94, 1.16, 1.60, 2.28, 2.86, 3.14, 2.72, 1.25], 97)[int(round(np.clip((v + .36) / 1.36, 0, 1) * 96))][0])      # v below 0 is the root: it leaves the flanks slowly, well down the body
-    def sail(u, v, off=0): y = 2 * u - 1; return A(-.62 + .62 * abs(y) ** 1.9 + .14 * v + off, y * RIM(v), -.15 + 3.75 * v - .42 * y * y * max(0, v - .25))
+    neck = [loft([(-.25, 0, 1.4), (-.36, 0, 2.0), (-.12, 0, 2.62), (.62, 0, 3.0)], [(.64, .80), (.56, .70), (.52, .66), (.50, .64)], 20, up=X, on='neck')]
+    RIM = lambda v: float(spline([.82, .98, 1.26, 1.84, 2.72, 3.52, 3.92, 3.45, 1.75], 97)[int(round(np.clip((v + .36) / 1.36, 0, 1) * 96))][0])      # v below 0 is the root: it leaves the flanks slowly, well down the body
+    def sail(u, v, off=0): y = 2 * u - 1; return A(-.62 + .80 * abs(y) ** 1.9 + .14 * v + off, y * RIM(v), -.35 + 4.25 * v - .50 * y * y * max(0, v - .25))
     hood = shell(lambda u, v: sail(u, 1.36 * v - .36), 44, 34, .30) + pair([loft([(-.08, .55, -1.3), (-.16, .85, -.5), (-.30, 1.02, .4), (-.42, 1.05, 1.3), (-.45, .80, 2.2)], [(.40, .40), (.50, .46), (.46, .56), (.34, .60), (.20, .40)], 16, up=X)])      # and muscle under it, so there is no crease where it starts
     soft = body + neck + hood; [g.set('main') for g in soft]; [setattr(g, 'on', 'body') for g in hood]; S = Skin(F.flesh(soft, vox=.08, smooth=9, keep='geo')); F.flesh(soft, vox=.07, smooth=10, tris=8800)
     # ---- head: a broad blunt wedge, flat on top, with no helmet: its own hide is the armour. Big cracked plates over the crown, a row of square ones along both
@@ -50,7 +51,7 @@ def build():
     F.add(pair([g for c in ([(1.64, .01), (1.60, .30), (1.30, .29), (1.34, .01)], [(1.31, .01), (1.27, .30), (.92, .36), (1.02, .01)], [(.99, .01), (.89, .37), (.50, .42), (.42, .01)], [(.39, .01), (.47, .43), (.02, .60), (-.10, .20)], [(.39, -.01), (-.10, .18), (-.52, .24), (-.40, .01)], [(-.02, .62), (-.13, .22), (-.52, .27), (-.48, .62)]) for g in stone(c)]))
     F.add(pair(ball(top(1.50, .15) + Z * .10, (.085, .045, .04), rot(0, 20, 35), 'dark', 'head', 10)))
     # eyes: small, in a dark socket: a lit iris, a slit, one spark
-    look = unit(A(.70, .71, .10)); EP = face.out(hd(.62, .30, .235), look, 4); ER = .30; E = EP - look * .185; b1 = unit(np.cross(Z, look)); b2 = np.cross(look, b1)
+    look = unit(A(.70, .71, .10)); EP = face.out(hd(.62, .30, .235), look, 4); ER = .37; E = EP - look * .235; b1 = unit(np.cross(Z, look)); b2 = np.cross(look, b1)
     def disc(R, a, b, col, lift=(0, 0), n=24): c = unit(look + b1 * lift[0] + b2 * lift[1]); u1 = unit(np.cross(Z, c)); u2 = np.cross(c, u1); return shell(lambda u, v: E + unit(c + (u1 * math.cos(u * 2 * math.pi) * a + u2 * math.sin(u * 2 * math.pi) * b) * v) * R, n, 5, .03, col=col, on='head', closed=True)
     b3 = unit(b1 * .96 + b2 * .28); sock = [ball(EP - look * .035 - b1 * .10, (.17, .50, .245), np.array([look, b3, np.cross(look, b3)]).T, 'dark', 'head', 22)]
     F.add(pair(sock + [ball(E, ER, None, 'dark', 'head', 20)] + disc(ER + .012, .92, .92, 'acc') + disc(ER + .026, .17, .84, 'dark') + disc(ER + .04, .12, .12, 'glow', (.30, .20), 10)))
@@ -63,33 +64,32 @@ def build():
     # ---- hood. Behind: ribs from the spine to the rim, and a keel of plates down the middle. In front: a dark lining, a drum each side
     edge = [sail(1, v) for v in np.linspace(-.02, .98, 28)]; F.add(pair(loft(edge, list(np.interp(np.arange(28), [0, 9, 26, 27], [.02, .085, .085, .05])), 8, 44, cap=.4, col='acc')))
     F.add(loft([sail(u, 1) + A(0, 0, .02) for u in np.linspace(0, 1, 15)], [.085] * 15, 8, 30, cap=.4, col='acc'))
-    for v in (.22, .37, .52, .67, .82): F.add(pair(forged([loft([sail(u, v + .10 * (u - .5), -.17) for u in (.54, .68, .82, .97)], [(.07, .15), (.06, .12), (.05, .09), (.04, .05)], 8, 14, up=X, col='dark')]) + [rivet(sail(.955, v + .045, -.19), -X, .065)]))
-    for i in range(5): v = .16 + .155 * i; F.add(forged([crisp(bar([(sail(.5, v + d, -.20 - o), w, .10, .06) for d, w, o in ((.155, .13, .02), (.08, .27, .07), (-.015, .20, .13))], -Y, .5, col='dark'), .022, 1)])); F.add(rivet(sail(.5, v + .06, -.38), -X, .06))
-    lin = lambda u, v: sail(.5 + (.17 + .27 * u), .30 + .56 * v, .175); F.add(pair(shell(lin, 9, 12, .05, .04, 'acc', 'dark')))
-    dp = sail(.80, .64, .20); dn = unit(np.cross(sail(.84, .64) - sail(.76, .64), sail(.80, .70) - sail(.80, .58))); F.add(pair([crisp(lathe([(.34, -.08), (.45, -.04), (.45, .06), (.36, .11), (.30, .05)], dp, dn, 14, col='acc'), .018, 1), ball(dp + dn * .02, (.13, .31, .31), np.array([dn, unit(np.cross(Z, dn)), np.cross(dn, unit(np.cross(Z, dn)))]).T, 'dark', n=16), ball(dp + dn * .10, (.08, .10, .19), np.array([dn, unit(np.cross(Z, dn)), np.cross(dn, unit(np.cross(Z, dn)))]).T, 'glow', n=12)]))
-
-    # ---- trunk: belly plates, each over the next; a gorget hung over them; laps of plate down the back
+    # spines along the top of it, longest next to the head
+    F.add(pair([horn([sail(u, 1) - A(0, 0, .05), sail(u, 1) + A(-.06, 0, h * .5), sail(u, 1) + A(-.22, (u - .5) * .8, h)], .16, 8, 8, col='main', on='body') for u, h in ((.64, .70), (.725, .80), (.805, .78), (.88, .66), (.95, .48))]))
+    # the inside: dark, with a great false eye on each side, and pale webbing under it
+    lin = lambda u, v: sail(.5 + (.13 + .335 * u), .34 + .60 * v, .175); F.add(pair(shell(lin, 13, 16, .05, .035, 'acc', 'dark')))
+    def eye_(a, b, col, off, dy=0, dv=0, pt=0): return shell(lambda q, k: (lambda t: sail(.795 + dy + k * a * math.cos(t), .665 + dv + k * b * (math.sin(t) + pt * .28 * math.sin(t) ** 3 * (1 if math.sin(t) < 0 else .4)) + k * pt * .06 * math.cos(t), off))(q * 2 * math.pi), 28, 6, .05, col=col, on='body', closed=True)
+    F.add(pair(eye_(.105, .175, 'main', .22, pt=1) + eye_(.082, .135, 'acc', .27, pt=1) + eye_(.046, .080, 'dark', .32) + eye_(.022, .040, 'glow', .36)))
+    # a clasp on each wing: two swept points and a stone
+    c0 = lambda y, v, o=0: sail(y, v, o); cl = [((.945, .42), (1.00, .50), (1.075, .74)), ((.945, .42), (1.01, .45), (1.09, .56)), ((.93, .44), (.965, .37), (1.02, .30))]
+    F.add(pair([loft([c0(*q, .10) for q in P], [(.10, .30), (.09, .26), (.015, .02)], 10, 12, up=X, sec='lens', cap=.2, col='acc') for P in cl] + [loft([c0(.955, .46, .20), c0(1.005, .54, .20), c0(1.05, .66, .16)], [(.05, .10), (.07, .15), (.01, .02)], 10, 10, up=X, sec='lens', cap=.2, col='main')]))
+    # ---- trunk: belly plates, each over the next
     def girdle(m, a0, a1, z0, z1, l0, l1, bow=0, nu=13, col='acc', **k):
         def f(u, v): a = m + a0 + (a1 - a0) * u; z = z0 + (z1 - z0) * v - bow * (1 - (2 * u - 1) ** 2) * v; d = A(math.cos(a), math.sin(a), 0); return S.out(axis(z), d, 1.6) + d * (l0 + (l1 - l0) * v)
         return shell(f, nu, 4, .11, col=col, **k)
-    for i in range(9): z = 1.62 - .46 * i; w = .52 + .16 * min(1, i / 3); F.add(crisp(girdle(0, -w, w, z, z - .56, .04, .16, .06), .025, 1))
-    F.add(forged(girdle(0, -.86, .86, .74, .02, .15, .25, .22, 15, 'dark', rim=.045, rimcol='acc')))
-    kn = S.out(axis(.30), X, 3) + X * .27; F.add(crisp(lathe([(.27, -.08), (.33, 0), (.25, .10), (.12, .13)], kn, X, 8, col='acc'), .02, 1), ball(kn + X * .13, (.08, .14, .14), None, 'glow', n=12)); F.add(pair([rivet(S.out(axis(.42), A(math.cos(q), math.sin(q), 0), 3) + A(math.cos(q), math.sin(q), 0) * .27, A(math.cos(q), math.sin(q), 0), .06) for q in (.45, .72)]))
-    F.add(pair(S.strap([S.out(axis(.12), A(math.cos(q), math.sin(q), 0), 1.6) for q in (.80, 1.3, 1.9, 2.5, 3.1)], .24, off=.05, th=.08, n=15)))
-    for i in range(4): z = -.05 - .58 * i; F.add(forged(girdle(math.pi, -.95, .95, z, z - .70, .05, .20, .10, 13, 'dark', rim=.04, rimcol='acc')))
-
-    # ---- the coil: a plate over the back at every other joint, stiff, bolted; scales and a pale belly show between; then the blade
-    L, n = F.rig['chain']['len'], F.rig['chain']['n']; R = lambda q: float(np.interp(q, [-.9, 1, 6, 12, 18, 22, 25], [.82, .82, .82, .72, .52, .34, .20])); jt = lambda z: f"chain{int(round(np.clip(z / L, 0, 1) * (n - 1)))}"; T = way(F.tail); tx, ty, tz = T(1, 0, 0), T(0, 1, 0), T(0, 0, 1); Q = np.array([-.9, .5, 3, 6, 9, 12, 15, 18, 21, 23, 25])
-    F.flesh([loft(F.tail([(0, 0, q) for q in Q]), [(R(q) * .96, R(q)) for q in Q], 20, 70, up=(-1, 0, 0), on='tail')], vox=.08, smooth=2, tris=5200)
-    step_ = L / (n - 1); wrap = lambda q, a, o: one(F.tail, math.cos(a) * (R(q) * .96 + o), math.sin(a) * (R(q) + o), q)
-    for i in range(2, 32, 2):
-        q0 = i * step_; w = 1.12; r = R(q0)
-        F.add(forged(shell(lambda u, v: wrap(q0 + (v - .5) * 1.12 + .10 * (1 - abs(2 * u - 1)) * v, (2 * u - 1) * w, .03 + .12 * r * v + .04 * (1 - abs(2 * u - 1))), 9, 4, .09, .035, 'acc', 'dark', jt(q0))))
-        F.add([rivet(wrap(q0 + .1, s * .80, .12), tx * math.cos(.8) + ty * math.sin(.8) * s, .05, on=jt(q0)) for s in (1, -1)])
-    for i in range(1, 60):
-        q0 = .2 + i * .39; r = R(q0)
-        if q0 < 22.5: F.add(shell(lambda u, v: wrap(q0 + (v - .5) * .44, math.pi + (2 * u - 1) * .78, .015 + .045 * v), 7, 3, .06, col='acc', on=jt(q0)))
-    j = jt(24.6); o = one(F.tail, 0, 0, 23.3); F.add(forged([sleeve(o, tz, [(.36, -.55), (.42, -.40), (.40, .30), (.46, .48)], jt(23.3), 10, x=tx)]) + [band(o, tz, .46, .44, jt(23.3), .06, .05, 20), band(o, tz, -.42, .40, jt(23.3), .05, .04, 20)])
-    B = [(0, .5, .20, .12), (.02, .95, .34, .13), (.0, 1.5, .27, .11), (-.10, 2.3, .16, .08), (-.30, 3.0, .01, .01)]; F.add(crisp(bar([(one(F.tail, x, 0, 23.3 + h), d, w, w) for x, h, w, d in B], ty, .92, .92, 'steel', jt(23.8)), .014))
-    F.add(bar([(one(F.tail, x, 0, 23.3 + h), d * 1.12, w * .22, w * .22) for x, h, w, d in B[1:4]], ty, .5, .5, 'glow', jt(23.8)))
+    for i in range(9): z = 1.72 - .46 * i; w = .56 + .22 * min(1, i / 4); F.add(crisp(girdle(0, -w, w, z, z - .56, .03, .13, .06), .025, 1))
+    gold = lambda gs: [(F.add(g), F.out[-1]['u'].__setitem__(slice(None), .30)) for g in gs]
+    hoop = lambda z, tilt, r: (lambda P: loft(P, [.095] * len(P), 8, 60, cap=.2, col='steel'))([axis(z) + A((.70 + r) * math.cos(a), (.90 + r) * math.sin(a), -tilt * math.cos(a)) for a in np.linspace(-2.25, 2.25, 31)])      # the hood closes them behind
+    # four rings, the last one loose with the seal on it, and a carved band further down
+    F.add([hoop(1.42 - .175 * i, .16, .26 + .02 * i) for i in range(4)], hoop(.62, .40, .40)); sc = A(1.36, 0, -.24)
+    F.add(lathe([(.02, .12), (.28, .10), (.34, .05), (.44, .09), (.50, .02), (.44, -.06), (.02, -.08)], sc, (1, 0, .05), 24, col='steel', on='seal'), lathe([(.02, .15), (.12, .14), (.16, .09)], sc, (1, 0, .05), 14, col='glow', on='seal'), ring([sc + A(0, .10 * math.cos(a), .46 + .12 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]], .045, 'steel', 'seal', 6))
+    zz = lambda a: .16 * abs(((a / (2 * math.pi) * 10) % 1) * 2 - 1)
+    def cuff(u, v): a = u * 2 * math.pi; d = A(math.cos(a), math.sin(a), 0); z = -.92 - .10 * math.cos(a) + (.30 + zz(a)) * (1 - 2 * v); return S.out(axis(z), d, 1.8) + d * .17
+    F.add(shell(cuff, 60, 5, .12, col='acc', closed=True)); F.add([ring([cuff(u, v) + unit(cuff(u, v) * A(1, 1, 0)) * .03 for u in np.linspace(0, 1, 61)[:-1]], .06, 'main', 'body', 6) for v in (0, 1)])
+    # ---- the coils: thick, plain and wet, pale underneath, down to a tail like a whip
+    L, n = F.rig['chain']['len'], F.rig['chain']['n']; R = lambda q: float(np.interp(q, [-.9, 1, 6, 14, 24, 33, 39, 43], [.84, .86, .98, 1.04, .98, .74, .44, .10])); jt = lambda z: f"chain{int(round(np.clip(z / L, 0, 1) * (n - 1)))}"; Q = np.linspace(-.9, 43, 22)
+    F.flesh([loft(F.tail([(0, 0, q) for q in Q]), [(R(q) * .92, R(q)) for q in Q], 20, 110, up=(-1, 0, 0), on='tail')], vox=.10, smooth=2, tris=7600)
+    wrap = lambda q, a, o: one(F.tail, math.cos(a) * (R(q) * .92 + o), math.sin(a) * (R(q) + o), q); q0 = .3
+    while q0 < 40.5: h = .62 * (.45 + .55 * R(q0)); F.add(shell(lambda u, v: wrap(q0 + (v - .5) * h * 1.12, math.pi + (2 * u - 1) * .88, .012 + .045 * v), 7, 3, .06, col='acc', on=jt(q0))); q0 += h
+    F.add([loft(F.tail([(R(40) * .2, s * .2, 39.6), (R(40) + .15, s * .55, 40.6), (R(40) + .25, s * .9, 42.0)]), [(.06, .22), (.05, .26), (.01, .02)], 8, 10, sec='lens', cap=.2, col='acc', on='tail') for s in (-1, 1)])
     return F
