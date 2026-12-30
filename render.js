@@ -23,7 +23,7 @@ function studio(renderer, mood, sky, size) {
   const room = add(mood.room, 1, 40, 40, 24, 0, 0, 6); room.material.side = THREE.BackSide; if (sky) { room.visible = false; const s = new THREE.Mesh(new THREE.SphereGeometry(30, 48, 24), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, color: new THREE.Color(mood.room).lerp(new THREE.Color('#ffffff'), .8).multiplyScalar(mood.sky ?? .3) })); s.rotation.x = Math.PI / 2; s.position.z = 4; sc.add(s); }
   add('#ffffff', 11, 9, 5, .2, 2, 3, 13); add('#ffffff', 5, .3, 14, 2.4, -16, 0, 7); add(mood.rim, 9, 12, .3, 1.2, 4, 17, 8); add('#ffffff', 6, .3, 9, 6, 17, -6, 6); add('#dfe8f5', .9, 26, 26, .2, 0, 0, 16);
   add('#ffffff', 16, .8, 8, .2, -6, -2, 13); add(mood.fill, 3, 14, .3, 3, -3, -18, 5); add(mood.floor, .42, 30, 30, .2, 0, 0, -3);
-  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(sc, size > 256 ? .006 : .015, .1, 100, { size }); p.dispose(); return rt.texture;
+  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(sc, size > 256 ? .006 : .015, .1, 100, { size }); p.dispose(); sc.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); rt.texture.userData.of = rt; return rt.texture;      // the light belongs to a render target, and only that can give its memory back
 }
 
 // ---------- meshes for one top ----------
@@ -256,7 +256,7 @@ export class Stage {
   // soft shade where surfaces meet, worked out from the depth of the picture
   shade(E, cam, rad = 1.7) { if (!E.ao) return; const f = this.m.ao.uniforms; f.t.value = E.depthTexture; f.px.value.set(1 / E.width, 1 / E.height); f.pi.value.copy(cam.projectionMatrixInverse); f.rr.value.set(rad, cam.projectionMatrix.elements[5] * .5, E.width / E.height); this.pass(this.m.ao, E.ao, true); }
   setSky(t) { this.sky = t; if (this.pal) this.relight(); }
-  relight() { this.scene.environment?.dispose(); this.scene.environment = studio(this.r, { ...this.mood, floor: this.pal.floor }, this.sky, this.full && innerWidth > 900 ? 512 : 256); }
+  relight() { const was = this.lit; this.scene.environment = this.lit = studio(this.r, { ...this.mood, floor: this.pal.floor }, this.sky, this.full && innerWidth > 900 ? 512 : 256); was?.userData.of.dispose(); }
   setQuality(q) { this.q = { least: { k: 3, ms: 0, px: .8, dof: 0, sh: 512 }, low: { k: 4, ms: 0, px: 1, dof: 0, sh: 1024 }, phone: { k: 4, ms: 2, px: 1.3, dof: 0, sh: 1024 }, mid: { k: 6, ms: 2, px: 1.35, dof: 0, sh: 2048 }, desk: { k: 8, ms: 4, px: 1.5, dof: 0, sh: 2048 }, high: { k: 16, ms: 4, px: 1.6, dof: 1, sh: 2048 }, ultra: { k: 40, ms: 8, px: 2, dof: 1, sh: 4096 } }[q]; this.key.shadow.mapSize.set(this.q.sh, this.q.sh); this.key.shadow.map?.dispose(); this.key.shadow.map = null; this.qn = q; this.stale = true; }      // resize() makes the pictures again; until then the old size still stands, so nothing is ever drawn into a picture of no size
   resize(w, h) {
     const rough = this.chunky ? Math.min(.9, 660 / Math.max(1, Math.min(w, h))) : 0, p = rough || Math.min(devicePixelRatio || 1, this.q.px); if (w === this.w && h === this.h && !this.stale) return; this.stale = false; this.w = w; this.h = h; const c = this.full && !rough ? Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(5e6 / (w * h)))) : p, cw = Math.round(w * c), ch = Math.round(h * c), el = this.r.domElement; this.up = c / p; if (el.width !== cw || el.height !== ch || !this.m) { this.r.setPixelRatio(1); this.r.setSize(cw, ch, false); }
