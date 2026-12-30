@@ -102,10 +102,16 @@ export async function warmUp() {
     stage.cam.updateMatrixWorld();
     await stage.prime();
     if (!stop()) await game.view.prime();
-    if (!stop()) await stage.warm(stop);
+    // not while five fighters are stepping out of the circle: that wants every frame it can get
+    const later = async () => {
+      while (!stop() && $('.ritual')) await new Promise((q) => setTimeout(q, 200));
+      return stop();
+    };
+    if (!(await later())) await stage.warm(later);
   } catch (x) {
     console.error(x);
   }
+  if (game.warming === me) game.warming = null;
 }
 
 // What you see between pressing launch and the first frame of the fight: your top tearing down the tunnel. It lasts as long as the ring needs, and never less than a second

@@ -3,6 +3,7 @@ import { METALS, CORES, TIPS } from '../parts.js';
 import { RATCHETS, ASSISTS } from './xparts.js';
 
 // ---- avatars: the spirit that stands up out of a top when two of them meet hard ----
+// size: how big the body is drawn, and nothing else. Set so that everyone you can bind comes out about as big as the rest; bosses are bigger
 export const AVATARS = {
   cinderhorn: {
     name: 'Cinderhorn',
@@ -12,7 +13,7 @@ export const AVATARS = {
     special: 'Stampede',
     sp: 'Charges across the ring. Takes about 13% spin, then burns. Light hits cannot stop it.',
     st: { pow: 1.08, spd: 0.88, hp: 108, grd: 1 },
-    size: 1.12,
+    size: 1.06,
   },
   galewing: {
     name: 'Galewing',
@@ -22,7 +23,7 @@ export const AVATARS = {
     special: 'Feather volley',
     sp: 'Fires five feathers from any range. Each takes up to 3% spin.',
     st: { pow: 0.97, spd: 1.18, hp: 94, grd: 0.85 },
-    size: 1,
+    size: 1.08,
   },
   palisade: {
     name: 'Palisade',
@@ -32,7 +33,7 @@ export const AVATARS = {
     special: 'Gatefall',
     sp: 'Shield slam. Takes about 11% spin, goes through guards and refills your own guard.',
     st: { pow: 0.96, spd: 0.92, hp: 102, grd: 1.4 },
-    size: 1.06,
+    size: 1,
   },
   tidecoil: {
     name: 'Tidecoil',
@@ -42,7 +43,7 @@ export const AVATARS = {
     special: 'Riptide',
     sp: 'Drags the rival in and hits up to 4 times. Each hit takes about 2.5% spin and gives you 2.6%.',
     st: { pow: 1, spd: 1.04, hp: 100, grd: 1 },
-    size: 1,
+    size: 1.02,
   },
   stingshade: {
     name: 'Stingshade',
@@ -52,7 +53,7 @@ export const AVATARS = {
     special: 'Tail lance',
     sp: 'Long, very fast stab. Takes about 9% spin, then 6% more from poison.',
     st: { pow: 1.04, spd: 1.08, hp: 90, grd: 0.9 },
-    size: 0.98,
+    size: 1,
   },
   zephyrax: {
     name: 'Zephyrax',
@@ -74,7 +75,7 @@ export const AVATARS = {
     special: 'Eclipse dust',
     sp: 'A dust cloud that halves the rival’s speed for 3 seconds and takes about 2% spin every 0.4 seconds.',
     st: { pow: 0.97, spd: 1.1, hp: 102, grd: 1 },
-    size: 1,
+    size: 1.06,
   },
   longwei: {
     name: 'Longwei',
@@ -84,7 +85,7 @@ export const AVATARS = {
     special: 'Dragon pearls',
     sp: 'Fires three pearls across the ring. Each takes about 4% spin.',
     st: { pow: 1.05, spd: 0.98, hp: 102, grd: 1.1 },
-    size: 1.06,
+    size: 1.08,
     colors: ['#d81f2a', '#1f6b4a', '#ffcf2e'],
   },
   riverjaw: {
@@ -95,7 +96,7 @@ export const AVATARS = {
     special: 'Undertow wave',
     sp: 'A floor wave. Takes about 10% spin and halves the rival’s speed for 2.5 seconds. Can be dashed through.',
     st: { pow: 0.96, spd: 0.93, hp: 114, grd: 1.15 },
-    size: 1.04,
+    size: 1.44,
     colors: ['#1877c9', '#0d3550', '#6ff2ff'],
   },
   emberskink: {
@@ -106,7 +107,7 @@ export const AVATARS = {
     special: 'Flame breath',
     sp: 'Close-range flames. Up to 6 hits of about 2% spin, then burn.',
     st: { pow: 1.04, spd: 1.1, hp: 93, grd: 0.9 },
-    size: 1,
+    size: 1.44,
     colors: ['#ff5a1f', '#231418', '#ffd23a'],
   },
   orchid: {
@@ -117,7 +118,7 @@ export const AVATARS = {
     special: 'Petal storm',
     sp: 'Darts in and cuts 4 times, each taking up to 3% spin. Nothing can hit you while you do.',
     st: { pow: 0.98, spd: 1.16, hp: 92, grd: 0.9 },
-    size: 1,
+    size: 1.04,
     colors: ['#ff77b0', '#fff0f6', '#8be04a'],
   },
   kabuto: {
@@ -128,7 +129,7 @@ export const AVATARS = {
     special: 'Horn toss',
     sp: 'Charges and flips the rival. Takes about 10% spin and goes through guards.',
     st: { pow: 1.04, spd: 0.87, hp: 106, grd: 1.2 },
-    size: 1.08,
+    size: 0.94,
     colors: ['#3b4bd8', '#171a2c', '#ffb02e'],
   },
   vorhelm: {

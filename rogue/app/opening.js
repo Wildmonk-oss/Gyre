@@ -56,6 +56,9 @@ let souls = [];
 let told = 0;
 let pact = null;
 
+// made while nobody is waiting for it
+export const readyPact = () => (pact ||= new Pact(stage));
+
 // the circle and whoever stands on it, for as long as the page is asking who answers. True while it is up
 export function pactTick(dt) {
   const el = pact?.L && $('.ritual');
@@ -97,7 +100,7 @@ function summon() {
   tell(L[0], 1);
   clearTimeout(ansT);
   const at = (i) => (REDUCED ? 0 : 350 + i * 420 + 480);
-  (pact ||= new Pact(stage)).call(
+  readyPact().call(
     L.map((id) => ({ id, spec: assemble({ ...starter(id), items: [], charms: [], techs: [], gm: [] }), hue: hue(id)[0] })),
     L.map((_, i) => at(i) / 1000),
   );

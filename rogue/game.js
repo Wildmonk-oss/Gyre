@@ -14,7 +14,7 @@ import { title } from './app/title.js';
 import { arrTick } from './app/arrange.js';
 import './app/story.js';
 import './app/collection.js';
-import { pactTick, resume } from './app/opening.js';
+import { pactTick, readyPact, resume } from './app/opening.js';
 import { board, boardTick } from './app/drawing.js';
 import './app/climb.js';
 import './app/people.js';
@@ -56,7 +56,8 @@ const SCULPTED = {
 
 // ---------- loop ----------
 // ---------- keeping up ----------
-// Six settings from sharpest to quickest. A second of slow frames drops one; twenty good ones win one back, unless that one has already failed twice.
+// Six settings from sharpest to quickest. What counts is how long an ordinary frame takes, the one in the middle, so a hitch while something loads is not mistaken for a slow
+// machine. Two slow seconds drop one; a fast screen, or a run of good seconds, wins it back, unless that one has already failed twice.
 // Where it settles is remembered, so the next visit starts there and not at the top.
 const RUNGS = [
   ['desk', 0],
@@ -67,16 +68,16 @@ const RUNGS = [
   ['least', 3],
 ];
 
-const gait = { n: null, sum: 0, k: 0, good: 0, last: 0, rest: 0, fell: {} };
+const gait = { n: null, L: [], sum: 0, good: 0, bad: 0, last: 0, rest: 0, fell: {}, loading: true };
 
 function rung(n) {
   gait.n = n = Math.max(0, Math.min(RUNGS.length - 1, n));
   const [q, e] = RUNGS[n];
   if (stage.qn !== q) stage.setQuality(q);
   stage.eyeLv = e;
-  gait.sum = gait.k = gait.good = 0;
-  gait.rest = performance.now() + 1500;
-  store.set('gait', n);
+  gait.L.length = gait.sum = gait.good = gait.bad = 0;
+  gait.rest = gait.last + 1500;
+  store.set('pace', n);
 }
 
 function paceStep(now) {
@@ -89,31 +90,34 @@ function paceStep(now) {
     game.mode === 'load' ||
     ringUp.busy ||
     document.body.classList.contains('setup') ||
-    now < 5000
+    ((gait.loading || game.warming) && game.mode !== 'battle')
   )
-    return;
-  if (gait.n == null) return rung(store.get('gait') ?? (small ? 3 : 0));
+    return (gait.L.length = gait.sum = 0);
+  if (gait.n == null) return rung(store.get('pace') ?? (small ? 3 : 0));
   if (now < gait.rest) return;
   gait.sum += d;
-  gait.k++;
-  if (gait.sum < 1000 || gait.k < 8) return;
-  const ms = gait.sum / gait.k;
-  gait.sum = gait.k = 0;
+  gait.L.push(d);
+  if (gait.sum < 1000 || gait.L.length < 8) return;
+  const ms = gait.L.sort((a, b) => a - b)[gait.L.length >> 1];
+  gait.L.length = gait.sum = 0;
   if (ms > 22) {
     gait.good = 0;
-    if (++gait.bad >= (ms > 40 ? 1 : 2) && gait.n < RUNGS.length - 1) {
+    if (++gait.bad >= 2 && gait.n < RUNGS.length - 1) {
       gait.fell[gait.n] = (gait.fell[gait.n] || 0) + 1;
-      gait.bad = 0;
       rung(gait.n + (ms > 45 ? 2 : 1));
     }
-  } else {
-    gait.bad = 0;
-    if (ms < 17.5 && game.mode === 'battle' && ++gait.good > 20 && gait.n > (small ? 2 : 0) && (gait.fell[gait.n - 1] || 0) < 2)
-      rung(gait.n - 1);
+    return;
   }
+  gait.bad = 0;
+  const floor = small ? 2 : 0;
+  if (ms >= 17.5 || gait.n <= floor || (gait.fell[gait.n - 1] || 0) >= 2) return;
+  // a screen that refreshes faster than 60 shows how much is to spare; one that does not has to be tried. The menus are lighter than a fight, so they only lift it off the bottom
+  const spare = ms < 10,
+    fight = game.mode === 'battle';
+  if (!fight && !spare && gait.n < 4) return;
+  if (++gait.good >= (spare ? 3 : fight ? 12 : 6)) rung(gait.n - 1);
 }
 
-gait.bad = 0;
 let last = performance.now();
 
 function tick(now) {
@@ -219,9 +223,12 @@ import('three/addons/loaders/GLTFLoader.js')
         }
       }
     };
-    for (let i = 0; i < 4; i++) next();
+    Promise.all([next(), next(), next(), next()]).then(() => (gait.loading = false));
   })
-  .catch((e) => console.warn('sculpt', e));
+  .catch((e) => {
+    gait.loading = false;
+    console.warn('sculpt', e);
+  });
 
 try {
   stage.resize(innerWidth, innerHeight);
@@ -231,7 +238,7 @@ try {
   if (!knock()) title();
   requestAnimationFrame(tick);
   setTimeout(() => {
-    if (game.mode === 'menu') warmUp();
+    if (game.mode === 'menu') warmUp().then(readyPact);
   }, 700);
   const h = self.claude?.hot;
   h?.ready?.((d) => {

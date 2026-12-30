@@ -10,6 +10,8 @@ const C = (c) => new THREE.Color(c);
 const REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ease = (dt, k) => 1 - Math.exp(-dt * k);
 const N = 5;
+const TALL = 13; // how high and how wide a fighter is, in their own units, give or take a horn
+const WIDE = 9;
 const LATE = 9; // seconds to wait for a sculpted body before the plain one stands in
 
 const BACK = `varying vec2 u; uniform vec2 o; uniform float asp;
@@ -91,6 +93,7 @@ export class Pact {
       return o;
     });
     this.men = [];
+    stage.issue(this.scene, this.scene, this.cam);
   }
   // L: who answers, each { id, spec, hue }. at: when each of them comes, in seconds
   call(L, at) {
@@ -131,29 +134,8 @@ export class Pact {
     a.root.rotation.z = -1.5;
     this.scene.add(g);
     for (let j = 0; j < 40; j++) a.update(1 / 30, null, this.cam.position);
-    // how much room they take, in the pose they stand in
-    g.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    const v = new V3();
-    a.root.traverse((o) => {
-      if (!o.isMesh || o.visible === false || !o.geometry.attributes.position) return;
-      const n = o.geometry.attributes.position.count;
-      const step = Math.max(1, Math.floor(n / 4000));
-      for (let k = 0; k < n; k += step) box.expandByPoint(o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld));
-    });
     const cols = ['main', 'dark', 'acc', 'steel'].map((n) => a.k[n].uniforms.base.value);
-    return {
-      a,
-      g,
-      h: box.max.z,
-      w: Math.max(-box.min.x, box.max.x) * 2,
-      seen: 0,
-      lit: 1,
-      on: 0,
-      big: 1,
-      cols,
-      base: cols.map((c) => c.clone()),
-    };
+    return { a, g, seen: 0, lit: 1, on: 0, big: 1, cols, base: cols.map((c) => c.clone()) };
   }
   // spots: for each, the box on the screen they should fill, in page pixels, feet at the bottom of it. o.told: who is speaking; o.bound: who is chosen; o.full: three are
   step(dt, spots, o) {
@@ -172,7 +154,9 @@ export class Pact {
     const rows = low - high > 20;
     const el = rows ? 0.5 : 0.2;
     const tan = Math.tan((c.fov * Math.PI) / 360);
-    const unit = tall / (13 * Math.cos(el)); // pixels to one of the fighters' own units
+    const col = spots.reduce((n, b) => n + b.width, 0) / spots.length;
+    const unit = Math.min(tall / (TALL * Math.cos(el)), (col * 1.12) / WIDE); // pixels to one of the fighters' own units: the same for all of them, so nobody is shrunk to fit
+
     const D = H / 2 / tan / unit;
     c.aspect = W / H;
     c.position.set(0, -Math.cos(el) * D, Math.sin(el) * D);
@@ -212,10 +196,9 @@ export class Pact {
       const told = o.told === i;
       const out = o.full && !bound;
       // where the line of sight through their feet meets the floor. Whoever speaks takes a step towards you
-      const p = this.spot((b.left + b.right) / 2, b.bottom);
+      const p = this.spot(cx + ((b.left + b.right) / 2 - cx) * (rows ? 1 : 0.96), b.bottom);
       q.on += ((told ? 1 : 0) - q.on) * ease(dt, 7);
-      const size = c.position.distanceTo(p) / D;
-      const fit = Math.min((b.height / unit / Math.cos(el) / q.h) * size, ((b.width * 1.16) / unit / q.w) * size);
+      const fit = c.position.distanceTo(p) / D; // as big at the back as at the front
       q.big += (1 + 0.05 * q.on - (out ? 0.07 : 0) - q.big) * ease(dt, 8);
       const come = REDUCE ? 1 : Math.max(0, Math.min(1, (t - q.from) / 0.55));
       let rise = 1 - (1 - come) ** 3;
@@ -227,7 +210,7 @@ export class Pact {
         else gone = Math.min(1, e * 4);
       }
       q.g.scale.setScalar(fit * q.big);
-      q.g.position.set(p.x, p.y, (rise - 1) * q.h * fit * 0.55 + up);
+      q.g.position.set(p.x, p.y, (rise - 1) * TALL * fit * 0.55 + up);
       q.g.visible = t >= q.from && gone < 0.99;
       q.a.root.rotation.z = -1.5 - (p.x / Math.max(1, R)) * 0.55 * (1 - 0.7 * q.on);
       q.a.k.ghost.value = gone;
@@ -245,7 +228,7 @@ export class Pact {
       beam.visible = true;
       beam.position.set(p.x, p.y + 4, 0);
       const first = Math.max(0, 1 - (t - q.from) / 0.9);
-      beam.scale.set((q.w * fit * 0.5 + 2) * (0.7 + 0.5 * first), 1, (tall / unit) * 2.2);
+      beam.scale.set((WIDE * fit * 0.55 + 2) * (0.7 + 0.5 * first), 1, (tall / unit) * 2.2);
       beam.material.uniforms.k.value = 0.1 + first * 1.5 + q.glow * 0.35 + (this.end && bound ? 1.4 : 0);
     });
     if (this.end) this.end.t += dt;

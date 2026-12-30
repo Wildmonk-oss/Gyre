@@ -122,6 +122,7 @@ export async function ringUp(after = 60) {
     console.error(x);
   } finally {
     ringUp.busy = 0;
+    if (game.warming === me) game.warming = null;
   }
 }
 

@@ -1226,7 +1226,11 @@ export class FightView {
     T.userData.off = 1;
     T.scale.setScalar(1.04);
     T.rotation.set(0.98 + 0.05 * Math.sin(t * 1.3), dir * (0.3 + 0.06 * Math.sin(t * 0.9)), a);
-    T.position.set(x + dir * ((this.men[i].rig.aside || 5.6) + 0.15 * Math.sin(t * 0.8)), y - 2.4, z + 4.7 + 0.32 * Math.sin(t * 1.7));
+    T.position.set(
+      x + dir * ((this.men[i].rig.aside || 5.6) * Math.max(1, this.men[i].size / 1.3) + 0.15 * Math.sin(t * 0.8)),
+      y - 2.4,
+      z + 4.7 + 0.32 * Math.sin(t * 1.7),
+    );
   }
   ground(T) {
     T.userData.off = 0;

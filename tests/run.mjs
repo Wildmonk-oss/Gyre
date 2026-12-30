@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './lib.mjs';
 
-const SLOW = ['match', 'two', 'online', 'robot'];
+const SLOW = ['pace', 'match', 'two', 'online', 'robot'];
 const all = ['unit', 'browser'].flatMap((d) =>
   fs
     .readdirSync(path.join(ROOT, 'tests', d))

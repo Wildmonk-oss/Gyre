@@ -437,14 +437,14 @@ export class Stage {
     for (let i = 0; i < 200; i++) { await beat(); const s = gl.clientWaitSync(f, 0, 0); if (s !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f);
   }
   // Drivers finish a shader only when it is first drawn, and doing that for a whole arena at once freezes the page. Draw every new kind of thing once, out of
-  // sight, one at a time with a breather after each. Kinds already met are skipped. stop() ends it early.
+  // sight, one at a time with a breather after each. Kinds already met are skipped. stop() ends it early, and may take its time over the answer to make it wait.
   async warm(stop = () => false) {
     const { r, scene, cam, m } = this, met = this.warmed ||= new Set(), L = [], seen = new Set(); if (!this.K) return; scene.traverse(o => { if (o.isMesh && !o.isLight) L.push(o); });
     const tiny = this.tiny ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), draw = (o, sh) => { const k = o.layers.mask, f = o.frustumCulled, c = cam.layers.mask, t = r.getRenderTarget(), on = []; for (let p = o; p; p = p.parent) if (!p.visible) { p.visible = true; on.push(p); }
       o.layers.set(31); o.frustumCulled = false; cam.layers.set(31); r.shadowMap.needsUpdate = sh; r.setRenderTarget(tiny); r.render(scene, cam); r.shadowMap.needsUpdate = false; o.layers.mask = k; o.frustumCulled = f; cam.layers.mask = c; for (const p of on) p.visible = false; r.setRenderTarget(t); };
-    for (const o of L) { const a = o.material, id = [r.properties.get(a).currentProgram?.id ?? a.uuid, o.isInstancedMesh, a.side, a.transparent, o.castShadow].join(); if (met.has(id) || seen.has(id)) continue; seen.add(id); draw(o, false); await this.settled(); if (stop()) return; if (o.castShadow) { draw(o, true); await this.settled(); if (stop()) return; } met.add(id); }
-    if (!met.has('trail')) { const t = r.getRenderTarget(); this.trail.line(0, 0, 0, 0, 0, { r: 0, g: 0, b: 0 }, 0); this.trail.flush(); r.setRenderTarget(t); met.add('trail'); await this.settled(); if (stop()) return; }     // the paths the tops draw on the floor
-    for (const k of ['down', 'up', 'add', 'mix', 'out', ...(this.q.dof ? ['dof'] : [])]) { if (met.has(k)) continue; const t = r.getRenderTarget(); for (const u of ['t', 't2', 't3']) if (m[k].uniforms[u] && !m[k].uniforms[u].value) m[k].uniforms[u].value = this.B[5].texture; this.pass(m[k], k === 'out' ? this.B[4] : this.Dof); r.setRenderTarget(t); met.add(k); await this.settled(); if (stop()) return; }
+    for (const o of L) { const a = o.material, id = [r.properties.get(a).currentProgram?.id ?? a.uuid, o.isInstancedMesh, a.side, a.transparent, o.castShadow].join(); if (met.has(id) || seen.has(id)) continue; seen.add(id); draw(o, false); await this.settled(); if (await stop()) return; if (o.castShadow) { draw(o, true); await this.settled(); if (await stop()) return; } met.add(id); }
+    if (!met.has('trail')) { const t = r.getRenderTarget(); this.trail.line(0, 0, 0, 0, 0, { r: 0, g: 0, b: 0 }, 0); this.trail.flush(); r.setRenderTarget(t); met.add('trail'); await this.settled(); if (await stop()) return; }     // the paths the tops draw on the floor
+    for (const k of ['down', 'up', 'add', 'mix', 'out', ...(this.q.dof ? ['dof'] : [])]) { if (met.has(k)) continue; const t = r.getRenderTarget(); for (const u of ['t', 't2', 't3']) if (m[k].uniforms[u] && !m[k].uniforms[u].value) m[k].uniforms[u].value = this.B[5].texture; this.pass(m[k], k === 'out' ? this.B[4] : this.Dof); r.setRenderTarget(t); met.add(k); await this.settled(); if (await stop()) return; }
     this.hold();
   }
   // Everything a battle could need on the graphics card, made before the first one starts: one of every kind of surface, then a hidden rehearsal
