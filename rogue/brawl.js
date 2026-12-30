@@ -3,7 +3,9 @@ import { XBITS, fold } from './xparts.js';
 import { dodge } from './bullets.js';
 // The stasis brawl. The tops belong to the physics. When they clash, or when somebody calls for it, time stops:
 // the tops lock where they are and the fighters on their backs go at it. Every blow is stored in the metal it lands on, and lets go all at once when time comes back.
-export const STASIS = { len: 330, reach: 0.1, auto: 3.6, again: 1.7, size: 178 }; // frames it lasts; how far apart the tops may be, in metres; seconds before a clash freezes by itself, and before anyone may call one; how big the fighters stand (see LIVE in view.js)
+// len: frames a fight lasts. reach: how far apart the tops may be, in metres. auto: seconds of spinning before a clash starts the next one. again: seconds before anyone may call one.
+// size: how big the fighters stand (see LIVE in view.js). huge, soon: a hit this hard (newtons) starts one early, once this many seconds have gone by
+export const STASIS = { len: 330, reach: 0.1, auto: 8, again: 8, size: 178, huge: 600, soon: 2.5 };
 // ---- spin is the ammunition ----
 // Every swing is paid for out of the top's own spin, as a share of a full one. Land it and most of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.

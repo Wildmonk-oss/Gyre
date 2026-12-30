@@ -14,7 +14,7 @@ export function round(cfg, F, b, rnd, lvl = .55, calm = false) {
   while (!s.over && !bk.done && fr++ < 60 * 70) {
     if (calm && s.t > 11) break;      // long enough to see who is winning
     f.stand(gap() * Z); since += 1 / 60; s.bodies.slice(0, 2).forEach((q, i) => w.spin[i] = Math.abs(q.spin) / q.spin0); f.step({ ...NONE }, { ...NONE }); f.ev.length = 0; w.tick(false); let go = null; const E = s.t + .95 / 60;
-    while (s.t < E - 1e-6 && !bk.done && !s.over) for (const e of bk.chunk(E - s.t).ev) { told(e); if (e.type === 'hit' && e.b >= 0 && e.a < 2 && e.b < 2 && e.peak > 40 && (since > STASIS.auto || (!froze && s.t > .65))) go = -1; }
+    while (s.t < E - 1e-6 && !bk.done && !s.over) for (const e of bk.chunk(E - s.t).ev) { told(e); if (e.type === 'hit' && e.b >= 0 && e.a < 2 && e.b < 2 && e.peak > 40 && (since > STASIS.auto || (e.peak > STASIS.huge && since > STASIS.soon) || (!froze && s.t > .65))) go = -1; }
     // abilities as they come ready, a little after, the way a hand would
     if (!s.over) for (let i = 0; i < 2; i++) b[i].items.forEach((id, k) => { if (s.t > ready[i][k] && up(i) && bk.hook.use(i, id)) ready[i][k] = s.t + coolOf(id, b[i].tip) + .3 + rnd() * 1.6; else if (s.t > ready[i][k]) ready[i][k] = s.t + .4; });
     if (go == null && froze && since > STASIS.again && gap() < STASIS.reach && rnd() < .02) go = rnd() < .5 ? 0 : 1; if (calm || go == null || s.over || !up(0) || !up(1)) continue;

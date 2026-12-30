@@ -100,6 +100,14 @@ const up = (i) => {
 };
 export const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
+// asked for too soon: say how long, instead of doing nothing
+function waitSay() {
+  const s = STASIS.again - game.bt.since;
+  if (s <= 0 || game.bt.endT) return false;
+  call(`Freeze in ${Math.ceil(s)}`, '', 500, true);
+  return true;
+}
+
 // may time be stopped right now?
 export const mayFreeze = () =>
   !game.bt.brink &&
@@ -389,25 +397,34 @@ export function liveFight(dt) {
       ];
       game.worker.postMessage({ fn: 'shove', id: game.bt.id, t: pl.t, list });
     }
-    let clash = false;
+    let clash = 0;
     for (let k = pl.ev.length - 1; k >= 0; k--) {
       const e = pl.ev[k];
       if (e.t > pl.t) continue;
       if (e.t <= game.bt.sawT) break;
-      if (e.type === 'hit' && e.b >= 0 && e.a < 2 && e.b < 2 && e.peak > 40) clash = true;
+      if (e.type === 'hit' && e.b >= 0 && e.a < 2 && e.b < 2 && e.peak > 40) clash = Math.max(clash, e.peak);
     }
     game.bt.sawT = pl.t;
-    if (clash && up(0) && up(1) && (game.bt.since > STASIS.auto || (!game.bt.froze && pl.t > 0.65))) return freeze(-1);
+    if (
+      clash &&
+      up(0) &&
+      up(1) &&
+      (game.bt.since > STASIS.auto || (clash > STASIS.huge && game.bt.since > STASIS.soon) || (!game.bt.froze && pl.t > 0.65))
+    )
+      return freeze(-1);
     if (I.f) {
       if (mayFreeze()) return freeze(0);
       sfx.play('no');
-      if (game.bt.froze && apart() >= STASIS.reach) call('Too far apart', '', 500, true);
+      if (game.bt.froze && !waitSay() && apart() >= STASIS.reach) call('Too far apart', '', 500, true);
     }
     if (game.foe.versus) {
       const J = input2();
       if (J.f) {
         if (mayFreeze()) return freeze(1);
-        if (!game.foe.net) sfx.play('no');
+        if (!game.foe.net) {
+          sfx.play('no');
+          waitSay();
+        }
       }
       return;
     }
