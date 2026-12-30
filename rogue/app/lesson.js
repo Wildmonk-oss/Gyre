@@ -17,12 +17,12 @@ const KEY = {
   g: ['L', 'Shield'],
   t: ['O', 'Grab'],
   d: ['Space', 'Dash'],
-  ab: ['1 2', 'the two icons'],
+  ab: ['J K', 'the two icons'],
 };
 const key = (k) => {
   const [kb, touch] = KEY[k];
   if (document.body.classList.contains('touch')) return `<b>${touch}</b>`;
-  return `<kbd>${k === 'ab' && pads.count ? `${pads.word(['LB', 'RB'][0], 1)} ${pads.word(['LB', 'RB'][1], 1)}` : kb}</kbd>`;
+  return `<kbd>${kb}</kbd>`; // on a controller the prompt turns itself into the button
 };
 
 // at: where it happens: prep (the launch screen), fight (time stopped), spin (time running). n: how many times. on: an event that counts. he: what the rival does meanwhile

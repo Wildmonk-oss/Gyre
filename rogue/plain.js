@@ -109,18 +109,18 @@ export function ruleText(b) {
     hit = (b.dmg || 1) * (b.drain || 1),
     one = b.cost || 1,
     l = one + (b.burn || 0) / COST.l,
-    h = one * (b.heavy || 1) + (b.burn || 0) / COST.h,
+    h = (one * (b.heavy || 1) + (b.burn || 0) / COST.h) * (b.miss || 1),
     off = (k) => Math.abs(k - 1) > 0.03,
     price = (w, k) => `${w} cost ${pct(k)} ${k > 1 ? 'more' : 'less'} spin.`;
   if (off(hit)) L.push(`You do ${pct(hit)} ${hit > 1 ? 'more' : 'less'} damage.`);
   if (b.knock) L.push(`Your hits launch ${pct(b.knock)} ${b.knock > 1 ? 'harder' : 'softer'}.`);
-  if (l === h) {
-    if (off(l)) L.push(price('Swings', l));
+  if (Math.abs(l - h) < 0.01) {
+    if (off(l)) L.push(price('Misses', l));
   } else {
-    if (off(l)) L.push(price('Lights', l));
-    if (off(h)) L.push(price('Heavies', h));
+    if (off(l)) L.push(price('Missed lights', l));
+    if (off(h)) L.push(price('Missed heavies', h));
   }
-  if (b.miss) L.push('A heavy that misses costs double.');
+  if (b.burn) L.push('Every swing costs a little spin even when it lands.');
   if (b.held > 1.03) L.push(`You are launched ${pct(b.held)} further.`);
   if (b.held && b.held < 1) L.push(`You are launched ${pct(b.held)} less.`);
   if (b.riposte) L.push(`After a parry, your next attack does ${b.riposte === 2 ? 'double' : b.riposte + ' times'} damage.`);
@@ -131,7 +131,7 @@ export function ruleText(b) {
       `Hold off attacking for about 2 seconds and your next attack does up to ${Math.round(b.wait * 300)}% more damage. Getting hit resets it.`,
     );
   if (b.mix)
-    L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and 25% less spin cost. Repeating the same one costs 25% more.`);
+    L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and a miss costs 25% less. Repeating the same one costs 25% more.`);
   if (b.rail) L.push('After a rail dash, your attacks in the next freeze cost no spin and the first to land does 70% more damage.');
   if (b.early) L.push(`Above 60% spin you do ${Math.round(b.early * 100)}% more damage.`);
   if (b.late) L.push(`Below half spin you do ${Math.round(b.late * 100)}% more damage.`);

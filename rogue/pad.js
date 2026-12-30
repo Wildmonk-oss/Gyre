@@ -1,12 +1,26 @@
 // Controllers. Any pad the browser lists in the standard layout works; what is printed on its buttons goes by who made it.
-const STD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, U: 12, D: 13, L: 14, R: 15 };
+const STD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, U: 12, D: 13, L: 14, R: 15, PAD: 17 };
+const SONY = /sony|dualse|dualsh|054c|playstation/i;
+// Firefox can hand over a PlayStation pad as it comes off the wire: □ first, the triggers among the axes, and the cross as a single dial.
+// This puts it in the standard order. The dial goes round from up, an eighth of a turn at a time, and rests outside -1 to 1
+export function wired(g) {
+  if (g.mapping === 'standard' || !SONY.test(g.id) || g.axes.length < 6) return g;
+  const at = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    buttons = at.map((n) => g.buttons[n]),
+    turn = ((g.axes[9] ?? 9) + 1) * 3.5,
+    n = Math.round(turn),
+    on = n >= 0 && n < 8 && Math.abs(turn - n) < 0.2 ? n : -1,
+    way = (...L) => ({ pressed: L.includes(on), value: L.includes(on) ? 1 : 0 });
+  buttons.push(way(7, 0, 1), way(3, 4, 5), way(5, 6, 7), way(1, 2, 3), g.buttons[12], g.buttons[13]);
+  return { index: g.index, id: g.id, connected: g.connected, axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5]], buttons };
+}
 const WORDS = {
-  xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', M: 'Stick' },
-  sony: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', M: 'Stick' },
-  nin: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', M: 'Stick' },
+  xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', M: 'Stick', BACK: 'View' },
+  sony: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', M: 'Stick', BACK: 'Create' },
+  nin: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', M: 'Stick', BACK: '−' },
 };
 // which button stands in for which key
-const FOR = { 'W A S D': 'M', Space: 'A', J: 'X', K: 'Y', L: 'LT', O: 'B', U: 'RB', I: 'RT', 'U I': 'RB RT', 1: 'LB', 2: 'RB' };
+const FOR = { 'W A S D': 'M', Space: 'A', J: 'X', K: 'Y', L: 'LT', O: 'B', U: 'RB', I: 'RT', 'U I': 'RB RT', 'J K': 'LB RB', 1: 'LB', 2: 'RB' };
 // the layout, as it is listed in Settings. In a fight and out of it
 export const LAYOUT = [
   [
@@ -26,7 +40,7 @@ export const LAYOUT = [
       ['B', 'Grab'],
       ['LT', 'Shield, just in time to parry'],
       ['RB', 'Skill'],
-      ['RT', 'Special'],
+      ['RT', 'Special, or your skill until it is full'],
     ],
   ],
   [
@@ -45,11 +59,19 @@ export const LAYOUT = [
       ['LB RB', 'Next page'],
       ['RS', 'Scroll'],
       ['MENU', 'Settings, and pause'],
+      ['BACK', 'Mute'],
     ],
   ],
 ];
 const STICK = (c) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#15131c" stroke="#fff" stroke-width="2"/><path d="M12 3.200l2.600 3h-5.200zM12 20.800l2.600-3h-5.200zM3.200 12l3-2.600v5.200zM20.800 12l-3-2.600v5.200z" fill="#fff"/><text x="12" y="15.600" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="inherit">${c}</text></svg>`;
+// the four PlayStation shapes, drawn, since most fonts have them at four different sizes
+const SHAPE = Object.fromEntries(
+  Object.entries({ A: 'M6 6l12 12M18 6L6 18', B: 'M12 5a7 7 0 100 14 7 7 0 100-14z', X: 'M6 6h12v12H6z', Y: 'M12 4.500l7.500 13h-15z' }).map(([k, d]) => [
+    k,
+    `<svg viewBox="0 0 24 24" width="1.250em" height="1.250em" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/></svg>`,
+  ]),
+);
 const MENU =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#15131c" stroke="#fff" stroke-width="2"/><path d="M7 8.500h10M7 12h10M7 15.500h10" stroke="#fff" stroke-width="2"/></svg>';
 export class Pads {
@@ -59,6 +81,7 @@ export class Pads {
     this.on = false;
     this.show = false;
     this.want = 'auto';
+    this.as = null; // whose buttons to draw, when Settings says so: Steam and others pass a PlayStation pad off as an Xbox one
     this.kinds = [];
     this.rep = {};
   }
@@ -71,8 +94,9 @@ export class Pads {
     } catch {
       return out;
     }
-    for (const g of L) {
-      if (!g?.connected || g.buttons.length < 10) continue;
+    for (const raw of L) {
+      if (!raw?.connected || raw.buttons.length < 10) continue;
+      const g = wired(raw);
       const w = (this.was[g.index] ||= {}),
         hit = new Set(),
         held = new Set();
@@ -94,7 +118,7 @@ export class Pads {
         },
         [x, y] = st(0, 1),
         [rx, ry] = st(2, 3);
-      this.kinds[out.length] = /sony|dualse|dualsh|054c|playstation/i.test(g.id)
+      this.kinds[out.length] = SONY.test(g.id)
         ? 'sony'
         : /nintendo|057e|pro controller|joy-con/i.test(g.id)
           ? 'nin'
@@ -105,7 +129,7 @@ export class Pads {
     return out;
   }
   kind(i = 0) {
-    return this.kinds[i] || this.kinds[0] || 'xbox';
+    return this.as || this.kinds[i] || this.kinds[0] || 'xbox';
   }
   word(k, i = 0) {
     return WORDS[this.kind(i)][k] || k;
@@ -120,7 +144,7 @@ export class Pads {
           ? `<i class="pb stick">${STICK(k === 'M' ? 'L' : 'R')}</i>`
           : k === 'MENU'
             ? `<i class="pb stick">${MENU}</i>`
-            : `<i class="pb ${K} ${k.length > 1 ? (k[1] === 'B' ? 'bump' : 'trig') : 'f' + k}">${this.word(k, i)}</i>`,
+            : `<i class="pb ${K} ${k.length > 1 ? (k[1] === 'B' || k === 'BACK' ? 'bump' : 'trig') : 'f' + k}">${(K === 'sony' && SHAPE[k]) || this.word(k, i)}</i>`,
       )
       .join('');
   }

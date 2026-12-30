@@ -7,6 +7,19 @@ import { duo } from './battle.js';
 import { abTick } from './spinhud.js';
 import { setup } from './options.js';
 
+// One hand, one set of keys. While the tops spin, the attack keys are the abilities.
+// A key still being mashed as a fight ends does nothing for a moment. The special key is the skill until the special is full.
+const SPUN = { l: () => acts.ab(0), h: () => acts.ab(1) };
+const tapKey = (k) => {
+  const bt = game.bt;
+  if (!bt.sta && SPUN[k]) {
+    if (bt.since > 0.6 && !bt.endT) SPUN[k]();
+    return;
+  }
+  const q = bt.f.p[0];
+  press(k === 's' && q.M.sk && q.meter < 100 ? 'u' : k);
+};
+
 const key = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0 };
 export const down = new Set();
 
@@ -77,7 +90,7 @@ addEventListener('keydown', (e) => {
   }
   if (game.mode === 'battle' && game.bt?.f && KB[e.code] && !e.target.closest?.('button')) {
     e.preventDefault();
-    if (!e.repeat) press(KB[e.code]);
+    if (!e.repeat) tapKey(KB[e.code]);
     return;
   }
 });

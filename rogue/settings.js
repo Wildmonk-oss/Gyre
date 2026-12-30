@@ -172,7 +172,8 @@ export class Settings {
             'Controls',
             [
               ['auto', 'Auto'],
-              ['keys', 'Keyboard'],
+              ['keys', 'Keys'],
+              ['ps', 'PS5'],
               ['pad', 'Xbox'],
             ],
             'Auto shows whichever you are using',
@@ -186,7 +187,7 @@ export class Settings {
             ],
             'On screen in every fight',
           ) +
-          (V.ctl === 'pad' || (V.ctl === 'auto' && document.body.classList.contains('pad'))
+          (V.ctl === 'pad' || V.ctl === 'ps' || (V.ctl === 'auto' && document.body.classList.contains('pad'))
             ? `<div class="padmap">${LAYOUT.map(([h, L]) => `<section><h4>${h}</h4>${L.map(([b, t]) => `<div><kbd data-pad="${b}" data-dev="pad"></kbd><span>${t}</span></div>`).join('')}</section>`).join('')}</div>`
             : '')
     }${IOS && !alone() ? '<p class="sub">For full screen on iPhone, tap Share, then Add to Home Screen, and open the game from there.</p>' : ''}<div class="row"><button class="go" data-s="shut">${this.busy ? 'Back to the fight' : 'Done'}</button>${this.busy ? '' : '<button data-s="how">How to play</button>'}${this.canQuit ? '<button class="quiet" data-s="quit">Quit to title</button>' : ''}</div></div>`;

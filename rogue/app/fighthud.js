@@ -146,7 +146,7 @@ export function hudLive() {
       const c = W.cost(0, k),
         short = c > 0 && !W.can(0, k);
       for (const e of document.querySelectorAll(`.cost[data-c=${k}]`)) {
-        const t = c > 0 ? Math.round(c * 100) + '%' : '';
+        const t = short ? 'Low spin' : '';
         if (e.textContent !== t) e.textContent = t;
         e.classList.toggle('short', short);
       }
