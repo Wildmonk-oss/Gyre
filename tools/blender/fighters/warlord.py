@@ -7,7 +7,7 @@ from hands import *
 from bull import Skin, lock
 
 def build():
-    F = Fighter('warlord', dict(feet=1.05, aside=7.6, wide=1.15, stoop=.62, whirl=.6, panel=1.12, swing=[1.62, 1.2, -.35, 2.1], u=2.75, f=2.75, sh=[.25, 2.05, 1.35], rest=[2.0, 4.0, -3.4], head=[2.55, 1.05], r0=.92, r1=.74, r2=.70, tor=dict(w=2.0, d=1.6, h=3), sword=[0, 0, 0],
+    F = Fighter('warlord', dict(feet=1.05, aside=7.6, wide=1.15, stoop=.62, whirl=.6, panel=1.12, swing=[-.4, 1.2, -.35, 2.1], u=2.75, f=2.75, sh=[.25, 2.05, 1.35], rest=[2.0, 4.0, -3.4], head=[2.55, 1.05], r0=.92, r1=.74, r2=.70, tor=dict(w=2.0, d=1.6, h=3), sword=[0, 0, 0],
         hang=[dict(name='jaw', on='head', at=[2.7, 0, .30], jaw=.36), dict(name='legL', on='chest', at=[-.05, .8, -2.0], x=.03, y=.05, drag=.3, rate=2.0), dict(name='whip', on='chest', at=[-.9, 0, -1.5], z=.20, y=.08, drag=.7, rate=1.7), dict(name='crest', on='chest', at=[-.6, 0, 2.6], y=.03, z=.02, drag=-.20, rate=1.6), dict(name='links', on='handL', at=[0, 0, 0], x=.10, y=.12, drag=.5, rate=1.8)],
         gear=dict(head=dict(t=[-.1, 1.0, .1], b=[.95, .75], c=1.35, r=1), sh=1.5)))
     X, Y, Z = A(1, 0, 0), A(0, 1, 0), A(0, 0, 1); hd = lambda *P: (F.headf(P) - F.hd) * 1.08 + F.hd; h1 = lambda *p: hd(p)[0]; up, fo = F.up, F.fo; one = lambda f, *p: f([p])[0]; rng = np.random.default_rng(11); more = lambda P, n=3, j=.22: [tuple(np.asarray(p) + rng.normal(0, j, 3) * (i > 0)) for p in P for i in range(n)]

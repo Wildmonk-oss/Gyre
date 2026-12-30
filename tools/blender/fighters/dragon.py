@@ -14,7 +14,7 @@ def spike(P, r, n=7, m=7, col='steel', on='head', sharp=1.5):
     t = np.linspace(0, 1, m); g = loft(spline(P, m), [max(.012, r * (1 - q ** sharp)) for q in t], n, m, cap=0, col=col, on=on); g.claw = col == 'steel' and r < .18; return g.ridged() if col == 'steel' else g
 
 def build():
-    F = Fighter('dragon', dict(tall=1.5, panel=.95, u=2.5, f=2.7, sh=[-.05, 1.38, .75], rest=[1.6, 3.0, -2.5], head=[.55, 3.5], r0=.52, r1=.42, r2=.42, tor=dict(w=1.45, d=1.15, h=2.8), pearl=True,
+    F = Fighter('dragon', dict(feet=2.4, aside=7.9, wide=1.12, whirl=.5, tall=1.5, panel=.95, u=2.5, f=2.7, sh=[-.05, 1.38, .75], rest=[1.6, 3.0, -2.5], head=[.55, 3.5], r0=.52, r1=.42, r2=.42, tor=dict(w=1.45, d=1.15, h=2.8), pearl=True,
         chain=dict(kind='lung', at=[-.3, 0, -1.7], dir=[0, 0, -1], up=[-1, 0, 0], len=27, n=36),
         hang=[dict(name='jaw', on='head', at=[.55, 0, 3.35], jaw=.36), dict(name='barbL', on='head', at=[2.55, .55, 3.7], y=.10, z=.16, x=.10, drag=.35, rate=2.0),
               dict(name='mane', on='head', at=[-.2, 0, 3.9], y=.05, z=.05, drag=.22, rate=2.3), dict(name='beard', on='jaw', at=[1.6, 0, 2.7], y=.09, z=.06, drag=.25, rate=2.4, ph=1), dict(name='seal', on='chest', at=[1.05, 0, .30], y=.10, x=.06, drag=.6, rate=2.2), dict(name='robeL', on='chest', at=[.0, .8, -.8], y=.05, x=.05, drag=.35, rate=1.8)],

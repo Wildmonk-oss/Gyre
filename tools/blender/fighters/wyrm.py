@@ -4,7 +4,7 @@ from kit import *
 from hands import *
 
 def build():
-    F = Fighter('wyrm', dict(big=1, u=2.35, f=2.4, sh=[-.05, 1.35, .75], rest=[1.6, 2.9, -2.3], head=[1.0, 3.35], r0=.62, r1=.48, r2=.54, tor=dict(w=1.6, d=1.3, h=2.8),
+    F = Fighter('wyrm', dict(feet=.6, aside=7.4, wide=1.1, whirl=.5, big=1, u=2.35, f=2.4, sh=[-.05, 1.35, .75], rest=[1.6, 2.9, -2.3], head=[1.0, 3.35], r0=.62, r1=.48, r2=.54, tor=dict(w=1.6, d=1.3, h=2.8),
         chain=dict(kind='sky', at=[-.1, 0, -1.6], dir=[0, 0, -1], up=[-1, 0, 0], len=39, n=44),
         hang=[dict(name='jaw', on='head', at=[1.05, 0, 3.12], jaw=.5)] + [dict(name='whiskL', on='head', at=[2.8, .42, 3.4], x=.12, z=.16, drag=-.25, rate=2.0)]))
     k = 1.22; H = lambda *P: F.headf(np.array(P) * k)
