@@ -4,19 +4,27 @@
 
 **Play:** https://wildmonk-oss.github.io/Gyre/
 
-[![Gyromancer title screen: two avatars rising out of their tops](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
+[![The Gyromancer title screen, with one of the spirits beside the menu](docs/screens/title.jpg)](https://wildmonk-oss.github.io/Gyre/)
 
-Build a team of three, rip the cord and watch your top fight in real metal and real physics. When the tops meet, time stops, the spirits come out, and that part is you.
+Build a team of three, rip the cord and watch your top fight in real metal and real physics. When the tops meet, time stops, the spirits come out, and that part is you. Play a run by yourself, two on one screen, or a friend online.
 
 ![Two spirits brawling over their frozen tops](docs/screens/clash.jpg)
 
 | Who are they sending? | Then the tunnel |
 | :---: | :---: |
-| ![Launch screen: three fighters a side leaning out of their panels](docs/screens/launch.jpg) | ![A top racing up front with its fighter behind it](docs/screens/tunnel.jpg) |
+| ![Launch screen: three fighters a side, the ring between them and the path your launch will take](docs/screens/launch.jpg) | ![A top racing up front with its fighter behind it](docs/screens/tunnel.jpg) |
 | **The rail throws you** | **Everything, to leaf through** |
-| ![A stadium whose toothed rail bends in at a corner](docs/screens/battle.jpg) | ![The collection, open on Cinderhorn](docs/screens/collection.jpg) |
+| ![A stadium whose toothed rail bends in at a corner](docs/screens/battle.jpg) | ![The collection, open on Galewing](docs/screens/collection.jpg) |
 
 A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose physics engine, renderer and sound do the heavy lifting. The original README is in [GYRE.md](GYRE.md), and the original game is at [sandbox.html](https://wildmonk-oss.github.io/Gyre/sandbox.html).
+
+## Play a friend online
+
+1. Both of you open the link above and choose **Play a friend online**.
+2. Send them your friend code, or press **Copy link** and send that.
+3. They call, you accept, and you each pick three. It is the same three on three match, and you each see yourself on the left.
+
+It runs from browser to browser, with no account and no game server. [PeerJS](https://peerjs.com)'s free public server introduces the two of you; after that you talk to each other directly, which means each side can see the other's internet address, so swap codes with people you trust. Some strict networks block direct connections.
 
 ## Run it locally
 
@@ -31,10 +39,10 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 ## How it plays
 
 1. Five spirits answer and you bind three of them. Each brings a plain top of the kind that suits it: attack, defence, stamina or balance, and each kind has one small thing it does by itself: attack follows through, defence shrugs off big hits, stamina sidesteps a rush, balance steadies. The blade it was made for is somewhere on the way.
-2. Pick how you launch (timing, mash or rhythm), keep two of the three abilities the capsule machine drops, and take one of three extras.
+2. Pick a launcher (timing, mash or rhythm), keep two of the three abilities the capsule machine drops, and take one of three extras.
 3. Climb the map: battles, tough rivals, mini bosses, shops, encounters, a workbench, and a boss drawn at random from five. Three acts, three lives, and every fight a little harder than the last.
 4. A match is three on three and hidden: you find out who they sent in the tunnel. First to 4 points, 7 against a boss. Outlast them for 1, burst them for 2, over the edge for 2, out through the Xtreme zone for 3.
-5. While the tops spin nothing steers them but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
+5. Launch flat, banked, sliding, sniping or flashing, and drag round the ring to choose where you let go: the floor shows the path your top would take alone. After that nothing steers it but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
 6. When they clash, or when you call it, time stops and the spirits brawl. Every blow is stored in the rival's frozen top and pushes its arrow the way you hit, so get behind them and knock them toward an exit. Spin is your health and your ammo.
 7. Win blades, metals, assist blades, ratchets, bits, gimmicks, charms, techniques, moves, abilities and launchers on the way. The Collection on the title screen shows them all.
 
@@ -54,7 +62,9 @@ Open http://localhost:8000. Three.js comes from jsDelivr.
 | U | Skill |
 | I | Special, when the bar is full |
 
-Controllers work everywhere, and two can play on one screen. On a touch screen, tap the on-screen buttons.
+On an Xbox style controller: A freezes and dashes, X is light, Y heavy, B grab, LT guard, RB skill, RT special, and LB and RB fire your abilities while the tops spin. The buttons show on screen; Settings can hide them.
+
+Two can play on one screen with two controllers, a controller and the keyboard, or one keyboard. On a touch screen, use the on-screen stick and buttons.
 
 ## Files
 
@@ -77,6 +87,8 @@ Controllers work everywhere, and two can play on one screen. On a touch screen, 
 | `rogue/book.js` | the Collection |
 | `rogue/people.js`, `rogue/cast.js` | who you meet, what they say, and how their paintings move |
 | `rogue/qte.js` | the timed Burst Strike |
+| `rogue/net.js` | online play: friend codes, the connection, and turning everything round so each player is on the left. `rogue/vendor/` is an unchanged copy of PeerJS |
+| `rogue/dome.js`, `rogue/places.js`, `rogue/arenashow.js` | the glass dome, the painted places, and the arenas' moving parts |
 | `rogue/anim.js`, `rogue/fx.js` | each avatar's attack animations, and its element: fire, water, petals, lightning |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
 | `rogue/models/`, `tools/blender/` | the sculpted avatars, and the Blender scripts that make them ([how to](tools/blender/README.md)) |
@@ -94,7 +106,7 @@ node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
 
 ## What is not realistic
 
-Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, drawn together if they keep missing, cannot drop out before the first clash, and slow faster in overtime. All of that lives in `rogue/gimmicks.js`.
+Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, cannot be knocked out in the opening moments, only leave through a pocket when they are hit, and slow faster in overtime. Nothing pulls them toward each other. All of that lives in `rogue/gimmicks.js`.
 
 ## License
 
