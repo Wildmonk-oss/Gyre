@@ -20,3 +20,5 @@ body.kit .deals .deal[aria-pressed=true]{border-image-source:var(--f-btn-on)}.de
 
 /* upright screens: the picture of the place stays above, but what is for sale has to show without dragging anything */
 @media(max-aspect-ratio:1/1){.panel.met:not(.low):not(.short){max-height:none}.panel.met:not(.low):not(.short):not(.full){height:min(72%,calc(100% - 150px))}.panel.met .npc.small{grid-template-columns:76px 1fr;gap:10px;margin:0 0 4px}.panel.met .npc.small .booth{width:76px;height:80px}.panel.met .npc.small p{min-height:2.7em;font-size:14px;margin-top:3px}.panel.met .npc.small b{font-size:19px}.panel.met>.sub{margin:0;font-size:14px}.altar .fate{top:0;padding-top:16px}.altar .fate b{font-size:19px}body.kit .panel.met>.row.end :is(button){font-size:17px;padding:2px 6px}}
+/* four rewards in a row, so none of them hides under the fold */
+@media(min-aspect-ratio:1/1) and (min-height:521px) and (min-width:1000px){.panel:has(.cards>:nth-child(4)){width:min(780px,61vw)}.panel .cards:has(>:nth-child(4)){grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}}
