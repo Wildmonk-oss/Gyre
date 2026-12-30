@@ -357,7 +357,7 @@ export class Avatar {
     const s = f.st === 'held' ? 'hurt' : f.st, mv = f.M?.[s], pose = mv?.pose, an = this.an = mv ? animOf(f, mv) : null; if (an) return [an.pose || this.rest, an.pose ? an.k : 15]; if (s === 'tw') return [f.f < 38 ? POSE.crouch : f.f < 72 ? POSE.charge : this.rest, 24]; if (pose || s === 'sp') { const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose], B = BASE[pose], at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f; for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40]; } if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13]; if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26]; if (s === 'blocked') return [POSE.guard, 30]; return [POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest, s === 'hurt' ? 38 : s === 'ko' ? 9 : 20];
   }
   update(dt, f, eye) {
-    this.t += dt; const t = this.t, p = this.pose, [T0, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), T = this.rig?.stoop && T0[0] > this.rig.stoop ? [this.rig.stoop, ...T0.slice(1)] : this.rig?.tall && T0 !== this.rest ? this.lift(T0) : T0, br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
+    this.t += dt; const t = this.t, p = this.pose, [T0, k] = f ? this.target(f) : (this.an = null, [this.show || this.rest, 10]), T = this.rig?.stoop && T0[0] > this.rig.stoop ? [this.rig.stoop, ...T0.slice(1)] : this.rig?.tall && T0 !== this.rest ? this.raised(T0) : T0, br = Math.sin(t * 2.6), live = !!this.an?.live, S = { p, v: this.vel };
     // a pose that has lost its numbers would hide the fighter for good: start it again from rest
     if (![...p, ...this.vel, ...this.sway.p, ...this.sway.v].every(Number.isFinite)) { for (let i = 0; i < p.length; i++) { p[i] = this.rest[i] ?? 0; this.vel[i] = 0; } this.sway.p.fill(0); this.sway.v.fill(0); }
     for (let i = 0; i < 11; i++) { const [w, z] = SPRING[i]; spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? .9 : z, dt); }
@@ -409,7 +409,7 @@ export class Avatar {
   }
   aim(g, a, b, pole, st) { const z = new V3().subVectors(b, a).normalize(), x = new V3().copy(pole).addScaledVector(z, -pole.dot(z)).normalize(), y = new V3().crossVectors(z, x); m4.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(m4); g.position.copy(a); g.scale.set(1, 1, st); }
   // long legs: every shared pose, stood that much higher so the feet stay out of the floor
-  lift(T) { const o = this.up_ ||= [], h = this.rig.tall; for (let i = 0; i < T.length; i++) o[i] = T[i] + (i === 3 || i === 6 || i === 9 ? h : 0); return o; }
+  raised(T) { const o = this.high_ ||= [], h = this.rig.tall; for (let i = 0; i < T.length; i++) o[i] = T[i] + (i === 3 || i === 6 || i === 9 ? h : 0); return o; }
   pose_(n) { this.show = n === 'idle' ? this.rest : POSE[n] || this.rest; }
   dispose(r) { const own = Object.values(SCULPT).flatMap(o => Object.values(o)); this.root.traverse(o => { if (o.geometry && !o.geometry.userData.kept && !own.includes(o.geometry)) o.geometry.dispose(); }); this.sk?.skeleton.dispose(); for (const m of [...new Set([...Object.values(this.k), this.wh])]) if (m?.isMaterial) shed(m, r); }
 }

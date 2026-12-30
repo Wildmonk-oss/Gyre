@@ -8,7 +8,7 @@ from parts import band, pin, rope
 
 sg = lambda x, k: math.copysign(abs(x) ** k, x)
 def build():
-    F = Fighter('knight', dict(feet=.21, aside=6.6, wide=1.14, whirl=.6, panel=1.26, stoop=.5, u=2.45, f=2.5, sh=[-.05, 2.12, 1.15], rest=[1.5, 3.55, -2.3], head=[.10, 2.62], r0=.78, r1=.60, r2=.55, tor=dict(w=2.0, d=1.45, h=3),
+    F = Fighter('knight', dict(feet=.21, aside=-8.2, wide=1.14, whirl=.6, panel=1.26, stoop=.5, u=2.45, f=2.5, sh=[-.05, 2.12, 1.15], rest=[1.5, 3.55, -2.3], head=[.10, 2.62], r0=.78, r1=.60, r2=.55, tor=dict(w=2.0, d=1.45, h=3),
         hang=[dict(name='plume', on='head', at=[-.45, 0, 4.25], y=.06, z=.09, drag=.34, rate=2.3), dict(name='tassF', on='chest', at=[1.15, 0, -2.0], y=.04, drag=.18, rate=1.9), dict(name='tassL', on='chest', at=[.1, 1.35, -2.0], x=.03, y=.04, drag=.14, rate=1.7), dict(name='legL', on='chest', at=[0, .8, -2.3], x=.02, y=.04, drag=.22, rate=1.9)],
         gear=dict(head=dict(t=[-.10, .86, .55], b=[.90, .75], c=1.45, r=.95), sh=1.45)))
     X, Y, Z = A(1, 0, 0), A(0, 1, 0), A(0, 0, 1); K = 1.12; hd = lambda *p: F.hd + A(*p) * K; up, fo = F.up, F.fo
