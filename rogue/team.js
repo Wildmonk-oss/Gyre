@@ -1,5 +1,5 @@
 // The pictures of a team: the bar that says whose top is in your hand, the three each side brings to a match, the calling at the start, and the capsule machine.
-// Words and markup only. game.js decides what a tap does.
+// Words and markup only. app/prep.js and app/versus.js decide what a tap does.
 import { AVATARS, TIPS } from './data.js';
 import { KITS } from './kits.js';
 import { EL } from './fx.js';

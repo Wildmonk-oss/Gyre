@@ -1,8 +1,8 @@
-// The story so far. Words only: game.js decides when they are told, and nothing here changes a rule.
+// The story so far. Words only: app/story.js decides when they are told, and nothing here changes a rule.
 // The Gyre fell and never stopped turning; what dies near it stays in the metal, and tops are cast from that metal. What keeps a top alive is spinnergy.
 // The Crown Circuit is the biggest tournament there is. It is run by the Patron, whom nobody has seen in daylight. Lose, and his collectors take your top and drain it.
 // The Five are his keepers. All that spinnergy goes down, under the Crown. Every top you beat first is one he does not get, and what was in it goes to yours.
-// A beat: t the line, who is on screen ('mine', a starter's avatar or a boss id), shot: where the camera starts (SHOTS in game.js), host: the bound behind them, as a 'wedge' or a 'line'.
+// A beat: t the line, who is on screen ('mine', a starter's avatar or a boss id), shot: where the camera starts (SHOTS in app/title.js), host: the bound behind them, as a 'wedge' or a 'line'.
 export const PROLOGUE = [
   { t: 'Something fell here once. It is still spinning. They named it the Gyre.', who: 'palisade', shot: 'low' },
   {

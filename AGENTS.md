@@ -40,3 +40,7 @@ npm run test:all                                    about twenty: whole matches,
 ```
 
 `npm test` must pass for every push to `develop`, and `npm run test:all` when you touched fights, launches, online play or the way screens change. Fixed a bug the tests did not see? Add the case that would have caught it. [tests/](tests) says at the top of each file what it is for.
+
+## Finding your way
+
+[README.md](README.md#files) says what each file is for, and [rogue/app/README.md](rogue/app/README.md) maps the screens and the fight. `npm run format` lays code out the way the rest is, and `npm run lint` finds names that do not exist.

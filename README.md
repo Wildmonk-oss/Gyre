@@ -106,7 +106,9 @@ Two can play on one screen with two controllers, a controller and the keyboard, 
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
 | `rogue/models/`, `tools/blender/` | the sculpted avatars, and the Blender scripts that make them ([how to](tools/blender/README.md)) |
 | `rogue/gear.js` | what each part puts on the avatar, and the armour that grows through a run |
-| `rogue/game.js`, `rogue/game.css`, `rogue/icons.js`, `rogue/sfx.js` | screens, input, pictures, sound |
+| `rogue/game.js` | starts everything and runs the loop |
+| `rogue/app/` | every screen, the launch, the fight on screen, input, controllers and online matches, one file each ([map](rogue/app/README.md)) |
+| `rogue/game.css`, `rogue/icons.js`, `rogue/sfx.js` | looks, pictures, sound |
 
 Small hooks were added to `baker.js`, `parts.js` and `physics.js`. The Gyre checks still pass.
 

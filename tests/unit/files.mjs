@@ -6,7 +6,7 @@ import { finish, ok, ROOT } from '../lib.mjs';
 
 const here = (f) => fs.existsSync(path.join(ROOT, f));
 const missing = [];
-for (const dir of ['.', 'rogue']) {
+for (const dir of ['.', 'rogue', 'rogue/app']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => n.endsWith('.js'))) {
     const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
     for (const m of text.matchAll(/(?:from\s*|import\s*\(?\s*|new URL\(\s*)['"](\.{1,2}\/[^'"$]+\.[a-z0-9]+)['"]/g)) {

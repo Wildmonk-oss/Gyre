@@ -1,6 +1,6 @@
 // The people on the map and what each of them does for you. One person, one trade: Odile sells parts, Kaito teaches, Doctor Sable takes something and may give something back,
 // Brandt turns scrap into parts, Juno takes bets and carries people, Hale runs the train, Mira works metal, Pip pays you back. The rules are in trade.js; this is what you see and press.
-// G: what the game lends this file (game.js, "shop, workbench, odd encounters")
+// G: what the game lends this file (app/people.js)
 import { EVENTS, METALS } from './data.js';
 import { MOVE_LIST, moveName } from './moves.js';
 import { RINGS, FINGERS } from './rings.js';
