@@ -6,6 +6,7 @@ export function makeQte(role, i, spec, rnd, ease = 1) {
   const q = { role, i, f: 0, done: 0, score: 0, marks: [], ...spec }; q.win = (spec.win || 5) * ease;
   if (q.kind === 'time') q.len = q.beats.at(-1) + 14; if (q.kind === 'seq') { q.keys = []; for (let n = 0; n < q.n; n++) { let k; do k = QK[Math.floor(rnd() * 4) % 4]; while (k === q.keys[n - 1]); q.keys.push(k); } q.len = Math.round(q.len * ease); } if (q.kind === 'mash' || q.kind === 'alt') q.need = Math.max(4, Math.round(q.n / ease)); if (q.kind === 'hold') q.fill = 0; q.at = 0; return q;
 }
+// q.lag: over a line, how many frames late a press gets here. The player is judged by what they saw.
 // one frame. Returns the beat just judged ('perfect', 'good', 'miss'), if any; sets q.done and q.score at the end
 export function stepQte(q, I) {
   q.f++; const P = q.f > GRACE ? press(I) : []; let out = null; const end = s => { q.done = 1; q.score = Math.max(0, Math.min(1, s)); };
@@ -13,7 +14,7 @@ export function stepQte(q, I) {
   else if (q.kind === 'alt') { const k = P.find(k => k !== q.last && (k === 'l' || k === 'h')); if (k) { q.last = k; q.at++; out = 'tap'; } if (q.at >= q.need) end(1); else if (q.f >= q.len) end(q.at / q.need); }
   else if (q.kind === 'seq') { if (P.length) { const ok = P.includes(q.keys[q.at]); q.marks.push(ok ? 1 : 0); q.at++; out = ok ? 'perfect' : 'miss'; } if (q.at >= q.keys.length || q.f >= q.len) end(q.marks.reduce((a, b) => a + b, 0) / q.keys.length); }
   else if (q.kind === 'hold') { if (I.hh && q.f > GRACE) { q.on = true; q.fill = Math.min(1.05, q.fill + .017); } if ((q.on && !I.hh) || q.fill >= 1.05 || q.f >= q.len) { const [a, b] = q.band, v = q.fill, s = v >= a && v <= b ? 1 : v > b ? .35 : v / a * .7; out = s === 1 ? 'perfect' : s > .5 ? 'good' : 'miss'; end(s); } }
-  else { const b = q.beats[q.at], d = q.f - b; let s = null; if (P.includes(q.key) && d > -24) s = Math.abs(d) <= q.win ? 1 : Math.abs(d) <= q.win * 2 ? .6 : 0; else if (d > q.win * 2) s = 0; if (s != null) { q.marks.push(s); q.at++; out = s === 1 ? 'perfect' : s ? 'good' : 'miss'; } if (q.at >= q.beats.length) end(q.marks.reduce((a, b) => a + b, 0) / q.beats.length); }
+  else { const b = q.beats[q.at], d = q.f - b - (q.lag || 0); let s = null; if (P.includes(q.key) && d > -24) s = Math.abs(d) <= q.win ? 1 : Math.abs(d) <= q.win * 2 ? .6 : 0; else if (d > q.win * 2) s = 0; if (s != null) { q.marks.push(s); q.at++; out = s === 1 ? 'perfect' : s ? 'good' : 'miss'; } if (q.at >= q.beats.length) end(q.marks.reduce((a, b) => a + b, 0) / q.beats.length); }
   return out;
 }
 

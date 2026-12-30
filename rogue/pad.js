@@ -49,7 +49,7 @@ export function step(d) {
   for (const e of L) { if (e === a) continue; const q = e.getBoundingClientRect(), dx = Math.max(q.left - r.right, r.left - q.right, 0) * Math.sign(q.left - r.left || 1) || (q.left + q.width / 2 - x) * .5, dy = Math.max(q.top - r.bottom, r.top - q.bottom, 0) * Math.sign(q.top - r.top || 1) || (q.top + q.height / 2 - y) * .5, f = dx * V[0] + dy * V[1], s = Math.abs(dx * V[1]) + Math.abs(dy * V[0]); if (f <= 4 || s > f * 2.2 + 8) continue; const c = f + s * 2.4; if (c < m) { m = c; best = e; } }
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } return best;
 }
-export const back = () => { const L = spots(), f = s => L.find(e => e.matches(s)); (f('#sets [data-s=shut]') || f('.dialog .quiet') || f('.sheet .done') || f('.panel .end .quiet') || f('.book header [data-a=title]') || f('[data-a=leave]') || f('#launch .quiet') || f('.wayfoot .quiet') || f('[data-a=hush]'))?.click(); };
+export const back = () => { const L = spots(), f = s => L.find(e => e.matches(s)); (f('#sets [data-s=shut]') || f('.dialog .quiet') || f('.sheet .done') || f('.panel .end .quiet') || f('.versus .end .quiet') || f('.book header [data-a=title]') || f('[data-a=leave]') || f('#launch .quiet') || f('.wayfoot .quiet') || f('[data-a=hush]'))?.click(); };
 export const tabs = n => { const L = [...document.querySelectorAll('.sheet nav button,.book header nav button')], i = L.findIndex(e => e.getAttribute('aria-pressed') === 'true'); if (L.length) { L[(i + n + L.length) % L.length].click(); return true; } return false; };
 
 // the right stick scrolls whatever long thing the highlight is in, or the one on the page
