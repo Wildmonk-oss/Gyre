@@ -75,6 +75,6 @@ Every sound in Gyre itself is computed, with no recordings.
 
 The attack, defence, stamina, dash and lock numbers on bits, and the three numbers on ratchets and assist blades, follow the published ratings for the real parts, checked across fan databases in December 2026: byybladebuilder.com/parts, beybladebrew.com/parts.html, beybase.com (measured weights), xciclopedia.com and beycommunity.com. How each bit moves also draws on the bit guides at note.com/kamen_a and monkeemods.com. Shapes, models, blade names, blade tricks and what a part does inside a freeze are this game's own. Not affiliated with or endorsed by the makers of the toys.
 
-## Gyromancer: paintings (rogue/people, rogue/arenas, rogue/spots)
+## Gyromancer: paintings (rogue/people, rogue/arenas, rogue/spots, rogue/ground, rogue/back, rogue/made)
 
-The nine people of the Circuit, the 31 arena paintings and the 12 shops and meeting places (rogue/spots) were generated for this game with Higgsfield, from descriptions written for it. The blinking, talking, breathing and swaying is done by rogue/cast.js.
+The nine people of the Circuit, the 31 arena paintings, the ground, backdrop and building material of each arena (rogue/ground, rogue/back, rogue/made) and the 12 shops and meeting places (rogue/spots) were generated for this game with Higgsfield, from descriptions written for it. The blinking, talking, breathing and swaying is done by rogue/cast.js.

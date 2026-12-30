@@ -323,8 +323,8 @@ export class Stage {
     const nr = 112, na = 224, pos = [], nor = [], idx = []; for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const rho = R * Math.pow(i / nr, .85) * .99995 + 1e-6, a = j / na * TAU, [x, y] = P(a, rho); ar.floor(x, y, o); const l = Math.hypot(o[1], o[2], 1); pos.push(x * S, y * S, o[0] * S); nor.push(-o[1] / l, -o[2] / l, 1 / l); }
     for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + 1, c = a + na + 1, d = c + 1; idx.push(a, c, d, a, d, b); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); fg.setIndex(idx);
-    const noInk = this.noInk ||= new THREE.DataTexture(new Uint8Array(4), 1, 1); noInk.needsUpdate = true; const ink = this.ink = T(noInk), inkS = this.inkS = T(0);
-    const fm = new THREE.MeshPhysicalMaterial({ color: pal.floor, roughness: .56, specularIntensity: .7, envMapIntensity: .8 }); fm.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, { uGrain: T(this.grain()), uInk: ink, uInkS: inkS, uLine: T(new THREE.Color(pal.line)), uR: T(ar.rail ? ar.rail.R * S : R * S * .7) }); u.uHalf.value = this.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; floorShader(sh); }; fm.customProgramCacheKey = () => 'floor';
+    const noInk = this.noInk ||= new THREE.DataTexture(new Uint8Array(4), 1, 1); noInk.needsUpdate = true; const ink = this.ink = T(noInk), inkS = this.inkS = T(0), madeT = this.madeT = T(noInk), madeK = this.madeK = T(0);
+    const fm = new THREE.MeshPhysicalMaterial({ color: pal.floor, roughness: .56, specularIntensity: .7, envMapIntensity: .8 }); fm.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, { uGrain: T(this.grain()), uInk: ink, uInkS: inkS, uMade: madeT, uMadeK: madeK, uLine: T(new THREE.Color(pal.line)), uR: T(ar.rail ? ar.rail.R * S : R * S * .7) }); u.uHalf.value = this.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; floorShader(sh); }; fm.customProgramCacheKey = () => 'floor';
     const floor = new THREE.Mesh(fg, fm); floor.receiveShadow = true; g.add(floor); this.floorMesh = floor; this.occ.push(floor);
     this.trail.half = (ar.cfg.shape === 'round' ? R : R * 1.35) * S * 1.02; u.uHalf.value = this.trail.half;
     // generic strip builder along the outline
@@ -478,10 +478,16 @@ export class Stage {
     const w = this.ar.wall; if (!w || !this.uRip) return; const A = this.uRip.uWa.value, B = this.uRip.uWb.value; A.fill(0); B.fill(0); const H = Math.max(.012, w.top - (w.top - .04)), h = .002, D = 2.3e9 * h ** 3 / 10.4, rh = 1200 * h, m0 = rh * H * TAU * w.R / 4; let k = pl.evi;
     for (let q = 0; k-- > 0 && q < 24; q++) { const e = pl.ev[k], dt = pl.t - e.t; if (dt > .12) break; if (e.type !== 'wall' || !e.p || dt < 0) continue; const a = Math.atan2(e.p[1], e.p[0]), z = clamp01((e.p[2] - w.top + H) / H), f = z * z * (3 - z) / 2; for (let n = 0; n < 12; n++) { const kk = n / w.R, w0 = Math.sqrt(D / rh * ((1.875 / H) ** 4 + kk ** 4 + 1.4 * kk * kk / (H * H))), y = e.J * f / ((n ? m0 / 2 : m0) * w0) * Math.exp(-.025 * w0 * dt) * Math.sin(w0 * dt); A[n] += y * Math.cos(n * a); B[n] += y * Math.sin(n * a); } }
   }
+  // The bench the physics knows is flat and always at the same height. Where the ring is sunk or stands on something, whatever has left it lands on the ground you can see
+  fall(s) {
+    const g = this.ground; if (!g) return 0; const z = s[2] * S, out = this.edge?.(Math.atan2(s[1], s[0])); if (!out || Math.hypot(s[0], s[1]) * S < out - .4) return 0;
+    if (g > 0) return Math.max(0, g - 4.75 + 1.9 - z);                  // sunk: it comes to rest on ground as high as the rim
+    const k = Math.min(1, Math.max(0, (-z - .2) / 1.8)); return g * k * k;      // raised: it has further to drop
+  }
   // Pose every mesh for the instant (now - back) seconds of simulated time
   pose(sim, back) {
     const B = sim.bodies, place = (o, b, zc, def) => {
-      const s = b.s, t = b.active ? back : 0; o.position.set((s[0] - s[3] * t) * S, (s[1] - s[4] * t) * S, (s[2] - s[5] * t) * S); Q.set(s[10], s[11], s[12], s[9]); const a = -b.spin * t; Q2.set(0, 0, Math.sin(a / 2), Math.cos(a / 2)); o.quaternion.copy(Q).multiply(Q2); };
+      const s = b.s, t = b.active ? back : 0; o.position.set((s[0] - s[3] * t) * S, (s[1] - s[4] * t) * S, (s[2] - s[5] * t) * S + this.fall(s)); Q.set(s[10], s[11], s[12], s[9]); const a = -b.spin * t; Q2.set(0, 0, Math.sin(a / 2), Math.cos(a / 2)); o.quaternion.copy(Q).multiply(Q2); };
     for (let i = 0; i < this.tops.length; i++) {
       const t = this.tops[i], b = B[i], u = t.main.userData, d = u.def; if (!b) continue; const pc = B.filter(p => p.owner === i && p.piece != null);
       if (!pc.length) { if (u.low.parent !== t.main) t.main.add(u.low); u.blade.position.set(-d.cx * S, -d.cy * S, -d.zc * S); u.low.position.copy(u.blade.position); { const j = b.j; if (j) { const zp = d.pieces[0].zlo * S; u.low.position.x += j[0] * S - j[4] * zp; u.low.position.y += j[1] * S + j[3] * zp; u.low.position.z += (j[2] - .0001) * S; u.low.rotation.set(j[3], j[4], j[5]); } else u.low.rotation.set(0, 0, 0); } place(t.main, b); t.main.visible = b.active; t.spare.visible = false; u.rim.visible = true; }
@@ -558,7 +564,7 @@ const clamp01 = v => Math.max(0, Math.min(1, v)), Q = new THREE.Quaternion(), Q2
 function floorShader(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vW; uniform int uN; uniform vec4 uP[${MAXT}]; uniform vec3 uAx[${MAXT}]; uniform vec3 uC[${MAXT}]; uniform sampler2D uTrail; uniform float uHalf,uWear,uShowPath,uR,uCz,uCt,uCh,uCp,uCe; uniform vec3 uCb; uniform int uCw; uniform vec4 uWv[6]; uniform vec3 uWc[6]; uniform vec3 uLine; uniform sampler2D uGrain,uInk; uniform float uInkS;
+    varying vec3 vW; uniform int uN; uniform vec4 uP[${MAXT}]; uniform vec3 uAx[${MAXT}]; uniform vec3 uC[${MAXT}]; uniform sampler2D uTrail; uniform float uHalf,uWear,uShowPath,uR,uCz,uCt,uCh,uCp,uCe; uniform vec3 uCb; uniform int uCw; uniform vec4 uWv[6]; uniform vec3 uWc[6]; uniform vec3 uLine; uniform sampler2D uGrain,uInk,uMade; uniform float uInkS,uMadeK;
     float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
     float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
@@ -566,7 +572,7 @@ function floorShader(sh) {
       float ln=0.; for(int i=1;i<5;i++){ float d=abs(rr-float(i)*2.5); ln=max(ln,1.-smoothstep(.02,.02+fwidth(rr)*1.2,d)); }
       float cr=min(abs(vW.x),abs(vW.y)); ln=max(ln,(1.-smoothstep(.015,.015+fwidth(cr)*1.2,cr))*step(rr,10.));
       diffuseColor.rgb=mix(diffuseColor.rgb,uLine,ln*.32); float disc=1.-smoothstep(1.45,1.45+fwidth(rr)*1.5,rr); diffuseColor.rgb=mix(diffuseColor.rgb,uLine,disc*.55*(1.-ln));
-      vec4 gr=texture2D(uGrain,vW.xy/52.+.5); diffuseColor.rgb*=(gr.r+.05)*mix(1.,gr.g,uWear); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.62,clamp(tr.a,0.,1.)*uWear*.8); diffuseColor.rgb=mix(diffuseColor.rgb,tr.rgb/max(max(tr.r,max(tr.g,tr.b)),.001),clamp(max(tr.r,max(tr.g,tr.b)),0.,1.)*uShowPath*.6); if(uCz>0.) diffuseColor.rgb*=uCw==1?.13:.07;`)
+      vec4 gr=texture2D(uGrain,vW.xy/52.+.5); if(uMadeK>0.){ vec3 md=texture2D(uMade,vW.xy/24.).rgb; diffuseColor.rgb*=mix(vec3(1.),md*(.62/max(.16,dot(texture2D(uMade,vec2(.5),7.).rgb,vec3(.34)))),uMadeK); } diffuseColor.rgb*=(gr.r+.05)*mix(1.,gr.g,uWear); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.62,clamp(tr.a,0.,1.)*uWear*.8); diffuseColor.rgb=mix(diffuseColor.rgb,tr.rgb/max(max(tr.r,max(tr.g,tr.b)),.001),clamp(max(tr.r,max(tr.g,tr.b)),0.,1.)*uShowPath*.6); if(uCz>0.) diffuseColor.rgb*=uCw==1?.13:.07;`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+(gr.b-.5)*.3-clamp(tr.a,0.,1.)*.22*uWear,.1,1.); if(uCz>0.) roughnessFactor=uCw==1?.10+.25*vn(vW.xy*2.+uCt):.22;`)
     .replace('#include <opaque_fragment>', `
