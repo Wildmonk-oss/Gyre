@@ -24,7 +24,9 @@ export function round(cfg, F, b, rnd, lvl = .55, calm = false) {
     w.settle(); for (let i = 0; i < 2; i++) { if (has(i, 'quartz') && w.lost[1 - i] > w.lost[i]) w.win(i, .05); if (F[i].trait === 'heal') w.win(i, .02); } for (let i = 0; i < 2; i++) { const v = w.launch(i, ko === i), a = w.way(i), bill = w.bill(i); if (v > 0) bk.hook.shove({ i, abs: 1, v, dir: [Math.cos(a), Math.sin(a)], d: 0, big: ko === i ? 3 : v > 1.6 ? 2 : 1 }); if (Math.abs(bill) > 1e-4) bk.hook.shove({ i, v: 0, d: 0, c: bill, hurt: w.lost[i], own: 1, big: 0 }); w.jar(i, v); if (w.slip[i] || w.broke === i) bk.hook.shove({ i, v: 0, d: 0, big: 0, pin: w.slip[i], burst: w.broke === i, own: 1 }); }
     w.shut(); f.shells = []; f.slabs = []; f.P = null; since = 0; for (const q of f.p) if (q.st !== 'ko') f.go(q, 'idle');
   }
-  const o = s.over; let win = o?.winner ?? -1; if (win < 0) { const k = s.bodies.slice(0, 2).map(q => Math.abs(q.spin) / q.spin0); win = k[0] > k[1] ? 0 : 1; } return { win, how: o ? finishOf(o, s.arena) || 'spin' : 'spin', t: s.t, froze };
+  const o = s.over, k = s.bodies.slice(0, 2).map(q => Math.min(1, Math.abs(q.spin) / q.spin0)); let win = o?.winner ?? -1; if (win < 0) win = k[0] > k[1] ? 0 : 1;
+  // by how much: thrown out or knocked apart is a whole win, otherwise the spin between them. It says far more a round than who won
+  const far = o && finishOf(o, s.arena) && finishOf(o, s.arena) !== 'spin' ? (win ? -1 : 1) : (win ? -1 : 1) * (.25 + .75 * Math.min(1, Math.abs(k[0] - k[1]) * 1.6)); return { far, win, how: o ? finishOf(o, s.arena) || 'spin' : 'spin', t: s.t, froze };
 }
 // the freezes of one round and nothing else: five of them, with the spin each blow costs carried over. Whoever has more left, or is still standing, wins
 export function bouts(specs, F, b, rnd, lvl = .55, n = 5) {
@@ -48,7 +50,7 @@ if (mode === 'play' || mode === 'tops' || mode === 'fights') {
   const r = rng(+y * 7717 + 5), t0 = Date.now(); while (Date.now() - t0 < +x * 1000) {
     const run = Run.start(STARTERS[Math.floor(r() * STARTERS.length)].id, 1 + Math.floor(r() * 1e6)), base = { ...run.d.build, rival: 1 }, a = build(r, base), b = build(r, base), foe = run.foe({ y: 2, x: 0, type: 'fight', arena: RINGS[Math.floor(r() * RINGS.length)] }); if (!a || !b) continue; const ps = q => ({ stance: BEST[type(q.tip)], angle: r() * 6.283, power: .97 * (q.charms.includes('tape') ? 1.05 : 1), shaky: .35 });
     const cfg = { ...run.battle(foe, { stance: 'bank', power: 1 }), live: true, versus: true, grace: 0, specs: [assemble(a), assemble(b)], pulls: [ps(a), ps(b)], abilities: [a.items, b.items], worn: [null, null], ...(mode === 'tops' ? { env: { film: 'clean', flaws: .0001, model: { flex: 0, play: 0 } } } : null), twist: null, seed: 1 + Math.floor(r() * 1e6) };
-    try { const F = [fighter(a, cfg.specs[0]), fighter(b, cfg.specs[1])], q = mode === 'fights' ? { ...bouts(cfg.specs, F, [a, b], r), t: 0, froze: 5 } : round(cfg, F, [a, b], r, .55, mode === 'tops'); console.log(JSON.stringify([q.win, q.how, +q.t.toFixed(1), q.froze, base.avatar, foe.arena, parts(a), parts(b), type(a.tip), type(b.tip)])); } catch (e) { console.error('ERR', e.stack.split('\n').slice(0, 3).join(' | ')); }
+    try { const F = [fighter(a, cfg.specs[0]), fighter(b, cfg.specs[1])], q = mode === 'fights' ? { ...bouts(cfg.specs, F, [a, b], r), t: 0, froze: 5 } : round(cfg, F, [a, b], r, .55, mode === 'tops'); console.log(JSON.stringify([q.win, q.how, +q.t.toFixed(1), q.froze, base.avatar, foe.arena, parts(a), parts(b), type(a.tip), type(b.tip), +(q.far ?? 0).toFixed(3)])); } catch (e) { console.error('ERR', e.stack.split('\n').slice(0, 3).join(' | ')); }
   }
 } else if (mode === 'fit') {
   // a logistic fit: each part gets a strength, a round is won by the side whose parts add up to more. A little pull toward zero keeps rarely seen parts honest
