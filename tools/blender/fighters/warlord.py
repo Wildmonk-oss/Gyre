@@ -23,7 +23,7 @@ def build():
     bare = lambda P, N: [('dark', step(.75, .35, np.linalg.norm((P - A(1.62, 0, -.35)) / A(1.0, 1.05, 1.25), axis=1)) * .45)]
     F.flesh(soft, vox=.08, smooth=6, tris=5600, soft=.2, wblur=2, paint=bare, marks=[both(crease(S.drape([(1.4, 0, .75), (1.45, .7, .45), (1.0, 1.4, .60)], 0, 9)[0], .14, .11)), both(crease(S.drape([(1.75, 0, .05), (1.65, .8, .0), (1.1, 1.35, .10)], 0, 9)[0], .10, .08))])
     wr = [both(crease(hd((1.05 + i * .22, .02, .36 - i * .13), (1.10 + i * .22, .24, .24 - i * .13), (1.02 + i * .22, .42, .02 - i * .12)), .05, .07)) for i in range(4)]
-    F.flesh(skull, vox=.05, smooth=3, tris=3400, marks=wr, long=.5, paint=lambda P, N: [('dark', .42 * step(1.3, 2.0, (P - F.hd)[:, 0] / 1.08))])
+    F.flesh(skull, vox=.05, smooth=3, tris=3400, marks=wr, long=.5, paint=lambda P, N: [('dark', .95 * step(.55, .85, (P - F.hd)[:, 0] / 1.08 - .25 * np.abs((P - F.hd)[:, 1])))])      # a worn grey face, so it reads against the coat
     # ---- the nose: a flat disc set on the end of the wedge, two holes in it, and the jaw under
     nd = unit(A(.93, 0, -.36)); nc = h1(2.40, 0, -.90); nu_ = np.cross(nd, Y); nz = nu_ if nu_[2] > 0 else -nu_
     F.add(lathe([(.02, .10), (.34, .10), (.44, .06), (.47, -.03), (.42, -.20), (.34, -.34)], nc, nd, 24, squash=(.86, 1.06), col='dark', on='head'), pair(ball(nc + nd * .09 + Y * .17 + nz * .02, (.05, .11, .15), np.array([nd, unit(Y + nz * .35), unit(nz - Y * .35)]).T, 'main', 'head', 12)))
