@@ -137,7 +137,7 @@ node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
 
 ## What is not realistic
 
-Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, cannot be knocked out in the opening moments, only leave through a pocket when they are hit, and slow faster in overtime. Nothing pulls them toward each other. All of that lives in `rogue/gimmicks.js`.
+Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, cannot be knocked out in the opening moments, can climb back out of a pocket if they still have the speed, and slow faster in overtime. Nothing pulls them toward each other. All of that lives in `rogue/gimmicks.js`.
 
 ## License
 
