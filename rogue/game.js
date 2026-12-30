@@ -420,7 +420,12 @@ acts.rip = () => {
 const LANE = ['#f0442c', '#2f8fff']; let worker = null, jid = 0; const LC = LANE.map(c => new THREE.Color(c)), cam = { az: -1.4, el: .7, dist: 62, tx: 0, ty: 0, tz: 1 };
 // the physics, if it is this browser that runs it (two screens: only one of them does)
 const phys = m => { if (!bt?.far) worker?.postMessage(m); }, duo = () => !!foe?.versus && !foe.net;      // duo: two players on this one screen
-const mkWorker = () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const m = e.data; if ('path' in m) return traced(m); if (!bt || m.id !== bt.id) return; if (bt.mir && !bt.far) passOn(m); if ('used' in m) { if (m.cut != null) { bt.pl.cut(m.cut); bt.slow = Math.max(bt.slow, .45); } if (!m.i) used(m.used, m.ok, m.cut); return; } if ('cut' in m) { bt.pl.cut(m.cut); if (m.tag && bt.place) bt.place.at = m.cut; return; } if (m.err) { console.error(m.err); bt.err = m.err; return; } bt.pl.push(m.chunk); }; w.onerror = e => { console.error('worker', e.message || e); if (bt) bt.err = 'worker'; }; return w; };
+// The round has been called and scored. An ability pressed in its last moment may still come back from the worker with another ending: that one no longer counts, on either screen.
+function tooLate(m) {
+  if (!bt.endT || m.err) return false; if ('used' in m) { bt.deaf ||= m.cut != null; const no = { used: m.used, i: m.i, ok: false, cut: null }; if (bt.mir) passOn(no); if (!m.i) used(m.used, false); return true; }
+  if ('cut' in m) bt.deaf = true; return !!bt.deaf;
+}
+const mkWorker = () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const m = e.data; if ('path' in m) return traced(m); if (!bt || m.id !== bt.id || tooLate(m)) return; if (bt.mir && !bt.far) passOn(m); if ('used' in m) { if (m.cut != null) { bt.pl.cut(m.cut); bt.slow = Math.max(bt.slow, .45); } if (!m.i) used(m.used, m.ok, m.cut); return; } if ('cut' in m) { bt.pl.cut(m.cut); if (m.tag && bt.place) bt.place.at = m.cut; return; } if (m.err) { console.error(m.err); bt.err = m.err; return; } bt.pl.push(m.chunk); }; w.onerror = e => { console.error('worker', e.message || e); if (bt) bt.err = 'worker'; }; return w; };
 // The loading screen: both fighters, live, floating in front of a split screen (FightView.duo). The heavy work is done beforehand or in slivers, so they
 // keep moving. The arena's first few frames are drawn underneath and painted over, and then it cuts across.
 // It stays up until the worker has the whole stretch up to the next clash (or the end), and comes back after every clash for the one after.
@@ -926,7 +931,7 @@ function netPlay(m) {
 function farFight(dt) {
   const f = bt.f, pl = bt.pl, Q = bt.far, now = performance.now(), I = input(); if (!pl.bodies.length) return;
   while (Q.length && (Q[0].s.t <= pl.t + .003 || now - Q[0].at > 160 || Q.length > 24)) { const m = Q.shift(); if (m.s.t > pl.t) { pl.t = Math.min(pl.len, m.s.t); pl.sample(); } netPlay(m); }
-  if (pl.over && pl.t >= pl.over.t - .01 && !bt.sta) { if (!bt.endT) liveEnd(); bt.endT += dt; f.p.forEach(q => q.f++); return; }
+  if (pl.over && pl.t >= pl.over.t - .01 && !bt.sta && (bt.endT || bt.loose || pl.t > pl.over.t + .5)) { if (!bt.endT) liveEnd(); bt.endT += dt; f.p.forEach(q => q.f++); return; }
   { const s = bt.stick || [(down.has('R') ? 1 : 0) - (down.has('L') ? 1 : 0), (down.has('W') ? 1 : 0) - (down.has('X') ? 1 : 0)], v = s.map(x => Math.round(x * 50) / 50), d = (down.has('g') ? 'g' : '') + (down.has('h') ? 'h' : '') + (down.has('l') ? 'l' : ''), h = [...'lhsduft'].filter(k => I[k]).join('') + (I.gp ? 'G' : ''), k = v + d; if (h || k !== bt.said) { bt.said = k; net.link.send({ k: 'i', r: bt.r, s: v, d, h, ...(f.q && !f.q.i ? { q: f.q.f } : null) }); } if (I.f && !bt.sta && !mayFreeze()) { sfx.play('no'); if (bt.froze && apart() >= STASIS.reach) call('Too far apart', '', 500, true); } }
   if (pl.t >= .5) bt.began = 1; const S = bt.sta; if (!S) { bt.since += dt; f.ev.length = 0; f.stand(gapOf(), flipOf()); return; }
   const left = (S.len - S.t) / 60; if (left > 0 && S.t >= S.tk) { S.tk = S.t + Math.max(5, Math.round(6 + left * 9)); sfx.tone(left < 1 ? 1500 : 1050, 900, .05, left < 1 ? .2 : .11, 'square'); }

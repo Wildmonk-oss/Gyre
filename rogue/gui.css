@@ -94,3 +94,7 @@ body:not(.touch):is([data-m=battle],[data-m=clash],[data-m=load],[data-m=prep]) 
 @media(max-aspect-ratio:1/1){#title h1{font-size:min(17.6vw,96px)!important}body.kit .sheet header p{display:none}}
 @media(min-aspect-ratio:1/1) and (max-height:520px){body[data-m=prep] #tools{top:44%}body.kit .side h2{font-size:22px}}
 body.kit .callout[aria-pressed=true]{color:#0b0b10;text-shadow:none}body.kit .callout[aria-pressed=true] :is(b,small,em){color:#0b0b10;text-shadow:none;-webkit-text-stroke:0}
+/* a sheet longer than the screen keeps its way out in view */
+body.kit .dialog>.row:last-child{position:sticky;bottom:-10px;z-index:2;padding:12px 0 4px;margin-top:-4px;background:linear-gradient(#0000,var(--k-panel) 14px)}
+/* five songs do not fit side by side on a phone */
+@media(max-aspect-ratio:1/1){body.kit .setbox .seg:has(button:nth-child(4)){display:grid;grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}body.kit .setbox .seg:has(button:nth-child(4)) button:first-child{grid-column:1/-1}}
