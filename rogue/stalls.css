@@ -17,3 +17,6 @@ body.kit .deals .deal[aria-pressed=true]{border-image-source:var(--f-btn-on)}.de
 .ringhand{position:absolute;right:calc(100% + 6px);bottom:-10px;width:clamp(110px,13vw,190px);pointer-events:none;rotate:14deg}.ringhand .hand{width:100%;margin:0}.ringhand.hit{animation:ringHit .22s ease-out}@keyframes ringHit{30%{translate:7px -9px;rotate:22deg}}
 @media(max-width:820px),(max-aspect-ratio:1/1){.ringhand{right:auto;left:6px;bottom:calc(100% + 4px);width:104px}}
 .deal strong{color:#ffb3a8}
+
+/* upright screens: the picture of the place stays above, but what is for sale has to show without dragging anything */
+@media(max-aspect-ratio:1/1){.panel.met:not(.low):not(.short){max-height:none}.panel.met:not(.low):not(.short):not(.full){height:min(72%,calc(100% - 150px))}.panel.met .npc.small{grid-template-columns:76px 1fr;gap:10px;margin:0 0 4px}.panel.met .npc.small .booth{width:76px;height:80px}.panel.met .npc.small p{min-height:2.7em;font-size:14px;margin-top:3px}.panel.met .npc.small b{font-size:19px}.panel.met>.sub{margin:0;font-size:14px}.altar .fate{top:0;padding-top:16px}.altar .fate b{font-size:19px}body.kit .panel.met>.row.end :is(button){font-size:17px;padding:2px 6px}}
