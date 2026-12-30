@@ -16,7 +16,7 @@ export const AVATARS = {
   emberskink: { name: 'Cinderling', role: 'Firebrand', look: 'salamander', note: 'Quick, hits hard up close. Low toughness.', special: 'Flame breath', sp: 'Close-range flames. Up to 6 hits of about 2% spin, then burn.', st: { pow: 1.04, spd: 1.1, hp: 93, grd: .9 }, size: 1, colors: ['#ff5a1f', '#231418', '#ffd23a'] },
   orchid: { name: 'Orchid', role: 'Duelist', look: 'mantis', note: 'Very fast. Low toughness.', special: 'Petal storm', sp: 'Darts in and cuts 4 times, each taking up to 3% spin. Nothing can hit you while you do.', st: { pow: .98, spd: 1.16, hp: 92, grd: .9 }, size: 1, colors: ['#ff77b0', '#fff0f6', '#8be04a'] },
   kabuto: { name: 'Kabuto', role: 'Juggernaut', look: 'beetle', note: 'Slowest fighter. Strong guard.', special: 'Horn toss', sp: 'Charges and flips the rival. Takes about 10% spin and goes through guards.', st: { pow: 1.04, spd: .87, hp: 106, grd: 1.2 }, size: 1.08, colors: ['#3b4bd8', '#171a2c', '#ffb02e'] },
-  vorhelm: { name: 'Vorhelm', role: 'Dark lord', look: 'warlord', boss: true, note: 'You hear the breathing first.', special: 'Iron grip', sp: 'Lifts the rival by the throat from across the ring, squeezes, then throws them. Dash as the hand comes up.', st: { pow: 1.1, spd: .94, hp: 110, grd: 1.2 }, size: 1.14, sky: '#4a5a78' },
+  vorhelm: { name: 'Vorhelm', role: 'Dark lord', look: 'warlord', boss: true, note: 'You hear the chain first.', special: 'Iron grip', sp: 'Throws his chain round the rival, hauls them off the floor and hurls them. Dash as the hand comes up.', st: { pow: 1.1, spd: .94, hp: 110, grd: 1.2 }, size: 1.14, sky: '#4a5a78' },
   hollowking: { name: 'Hollow King', role: 'Champion', look: 'king', note: 'Four arms, and patience.', special: 'Coronation', sp: 'Blades fall across the whole ring, one after another.', st: { pow: 1.12, spd: 1.0, hp: 125, grd: 1.2 }, size: 1.2, boss: true },
 };
 
@@ -209,7 +209,7 @@ export const BOSSES = [
     acts: [{ metal: 'steel', core: 'quad', tip: 'flat', gm: ['coil'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] }, { metal: 'nitinol', core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] }] },
   { id: 'hollow', rival: 'The Hollow King', title: 'undefeated', name: 'Last Orbit', avatar: 'hollowking', blade: 'crescent', colors: ['#141019', '#d8b24a', '#c81e5a'], trim: ['crown', 4, 5.5],
     acts: [{ metal: 'brass', core: 'quad', tip: 'ball', gm: ['mail'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] }, { metal: 'tungsten', core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] }] },
-  { id: 'vorhelm', rival: 'Lord Vorhelm', title: 'the iron breath', name: 'Total Eclipse', avatar: 'vorhelm', blade: 'executioner', colors: ['#22242c', '#3a3e4b', '#ff1f2e'], trim: ['wings', 3, 4.8, 'glossy'],
+  { id: 'vorhelm', rival: 'Lord Vorhelm', title: 'the old iron', name: 'Total Eclipse', avatar: 'vorhelm', blade: 'executioner', colors: ['#22242c', '#3a3e4b', '#ff1f2e'], trim: ['wings', 3, 4.8, 'glossy'],
     acts: [{ metal: 'steel', core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] }, { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] }, { metal: 'chromium', core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] }] },
   { id: 'zephyrax', ...LEGEND },
 ];
