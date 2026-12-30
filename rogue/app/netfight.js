@@ -429,6 +429,11 @@ addEventListener('blur', () => {
 
 // somebody sent you a link with their code in it
 export const knock = () => {
+  if (location.hash === '#online') {
+    history.replaceState(null, '', location.href.split('#')[0]);
+    acts.online();
+    return true;
+  } // back from fetching a newer game
   const m = /^#friend=([0-9A-Za-z-]{8,9})$/.exec(location.hash);
   if (!m) return false;
   history.replaceState(null, '', location.href.split('#')[0]);

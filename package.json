@@ -6,6 +6,7 @@
     "check": "node tools/validate.mjs",
     "lint": "eslint .",
     "format": "prettier --write \"rogue/**/*.js\" \"tests/**/*.mjs\"",
+    "stamp": "node tools/stamp.mjs",
     "test": "node tests/run.mjs quick",
     "test:all": "node tests/run.mjs all"
   },

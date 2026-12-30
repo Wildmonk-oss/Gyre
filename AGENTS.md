@@ -35,6 +35,7 @@ The looks files must not change the physics: the simulator collides the outline 
 
 ```
 npm install && npx playwright install chromium      once
+npm run stamp                                       after your last change: tells browsers there is a new game
 npm test                                            about three minutes
 npm run test:all                                    about twenty: whole matches, two players, online, random presses
 ```

@@ -5,7 +5,7 @@ import { Run, assemble, mendSave } from '../run.js';
 import { AVATARS, BOSSES, STARTERS } from '../data.js';
 import { THEMES } from '../stadiums.js';
 import { emblemTexture } from '../art.js';
-import { $, REDUCED, acts, dip, game, hud, mine, show, stage, store, ui, wide } from './core.js';
+import { $, REDUCED, acts, dip, game, hud, mine, show, stage, store, ui, versionTag, wide } from './core.js';
 import { tools } from './arrange.js';
 import { story } from './story.js';
 import { netLeave } from './netfight.js';
@@ -177,7 +177,7 @@ export function title() {
     store.set('told', ['prologue']);
     return story(PROLOGUE, title);
   }
-  ui.innerHTML = `<div id="title" class="${once ? 'fresh' : ''}"><div class="mast"><h1>Gyromancer</h1><p>Win and your top grows. Lose and the Patron takes it.</p></div><nav>${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="versus">Two players</button><button data-a="online">Play a friend online</button><button data-a="book">Collection</button><button data-a="learn">Practice the basics</button><button data-a="how">How to play</button><div class="row"><button class="quiet" data-a="settings">Settings</button><button class="quiet" data-a="chunky" id="chunky">${stage.chunky ? 'Pixels on' : 'Pixels off'}</button><a class="btn quiet" href="sandbox.html">Gyre sandbox</a>${tools ? '<button class="quiet" data-a="arrange">Arrange spirits</button>' : ''}</div></nav><div id="cap" aria-hidden="true"></div></div>`;
+  ui.innerHTML = `<div id="title" class="${once ? 'fresh' : ''}"><div class="mast"><h1>Gyromancer</h1><p>Win and your top grows. Lose and the Patron takes it.</p></div><nav>${sv ? '<button class="go" data-a="cont">Continue run</button>' : ''}<button class="${sv ? '' : 'go'}" data-a="pick">New run</button><button data-a="versus">Two players</button><button data-a="online">Play a friend online</button><button data-a="book">Collection</button><button data-a="learn">Practice the basics</button><button data-a="how">How to play</button><div class="row"><button class="quiet" data-a="settings">Settings</button><button class="quiet" data-a="chunky" id="chunky">${stage.chunky ? 'Pixels on' : 'Pixels off'}</button><a class="btn quiet" href="sandbox.html">Gyre sandbox</a>${tools ? '<button class="quiet" data-a="arrange">Arrange spirits</button>' : ''}</div></nav><div id="cap" aria-hidden="true"></div></div>${versionTag()}`;
   reel();
 }
 

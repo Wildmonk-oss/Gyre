@@ -1,4 +1,5 @@
 // What every screen leans on: the page, the store, the stage, the sounds, what is going on right now (`game`), and `acts`, which every button calls by name.
+import { VERSION } from '../version.js';
 import { ARENA_PRESETS, makeArena } from '../../physics.js';
 import { Stage } from '../../render.js';
 import { Sound } from '../../audio.js';
@@ -15,6 +16,9 @@ export const ui = $('#ui');
 export const hud = $('#hud');
 export const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// which version this is, in the corner of the title and of the screen where friends meet
+export const versionTag = () => `<small class="ver">Version ${VERSION}</small>`;
 
 export const store = {
   get(k) {

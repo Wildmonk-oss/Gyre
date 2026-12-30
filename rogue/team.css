@@ -199,3 +199,5 @@ body.kit #you{background:#2f7fe0!important;color:#fff!important}#you::after{bord
 @media(max-height:520px){#next{bottom:auto;top:64px;width:200px;height:20px}#next b{font-size:12px}#lesson.prep{top:18%}#lesson h3{padding:0}#lesson div{position:static;margin-top:6px}}
 /* a phone on its side: the launcher beside the big button, not on top of it */
 @media(min-aspect-ratio:1/1) and (max-height:520px){body.kit #launch:not(.live){grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,.55fr) 150px}body.kit #launch:not(.live)>.go{grid-column:4}#launch .launchers{padding-right:0;-webkit-mask-image:none;mask-image:none}#launch .launchers button{flex:1 0 auto;min-width:0;max-width:100%;white-space:normal;padding:0 6px;font-size:14px;line-height:1.1}}
+.ver{position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));font:600 15px/1 var(--disp);color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}
+@media(max-height:520px){.ver{bottom:3px;font-size:13px}}
