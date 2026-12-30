@@ -98,6 +98,12 @@ const up = (i) => {
   const b = game.bt.pl.bodies[i];
   return (b.active || game.bt.apart?.[i]) && b.s[2] > -0.02;
 };
+// down in a pocket: nobody can stop time from there
+const sunk = (i) => {
+  const s = game.bt.pl.bodies[i].s,
+    ar = game.bt.ar;
+  return !!ar.tub && Math.hypot(s[0], s[1]) > ar.polar(Math.atan2(s[1], s[0]), ar.R) - 0.01;
+};
 export const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 // ---- stasis: time stops, and the fighters come out of the metal ----
@@ -375,6 +381,8 @@ export function liveFight(dt) {
       clash &&
       up(0) &&
       up(1) &&
+      !sunk(0) &&
+      !sunk(1) &&
       (game.bt.since > STASIS.auto || (clash > STASIS.huge && game.bt.since > STASIS.soon) || (!game.bt.froze && pl.t > 0.65))
     )
       return freeze();

@@ -387,6 +387,19 @@ export function events(to) {
         stage.shake = 1;
         stage.sparks.emit(e.p, [0, 0, 0.5], 120, 2.6, 2900, 0.6, 0.3);
       }
+    } else if (e.type === 'pit') {
+      const mine = !e.a;
+      call(
+        e.back ? (mine ? 'You climb back out' : 'They climb back out') : mine ? 'You are in the pocket' : 'They are in the pocket',
+        '',
+        e.back ? 1100 : 800,
+        true,
+      );
+      if (e.back) {
+        cheer(e.a);
+        sfx.play('get');
+        ring(e.p, sp[e.a].colors[2], 0);
+      } else sfx.tone(300, 120, 0.25, 0.4, 'triangle');
     } else if (e.type === 'out') {
       stage.shake = Math.max(stage.shake, 0.5);
       const n = esc(sp[e.a].name);

@@ -686,20 +686,6 @@ export class Gimmicks {
         if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= (1.5 * o * b.s[X + i]) / r;
         if (r > R * 0.75 && b.s[V + 2] > 0.35) b.s[V + 2] = 0.35; /* nor over the wall */
       }
-      // the pockets are always open, but only a top that was hit goes into one. A top that merely wanders up to the edge is turned back
-      if (this.live && s.lip && s.arena.gap && !(this.sent?.[i] > s.t) && b.s[X + 2] < 0.05) {
-        const x = b.s[X],
-          y = b.s[X + 1],
-          r = Math.hypot(x, y) + 1e-6,
-          out = (x * b.s[V] + y * b.s[V + 1]) / r,
-          hot = s.events.length && s.t - (q.knock ?? -9) < 0.35;
-        if (
-          out > 0 &&
-          r > s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.5 &&
-          (out < 0.95 + (i ? 0 : 0.5) * (this.cfg.grace || 0) || (out < 1.3 && !hot))
-        )
-          for (let j = 0; j < 2; j++) b.s[V + j] -= (Math.min(1.4, 1 + 0.12 / out) * out * b.s[X + j]) / r;
-      }
       // the rail: a fast top that catches the teeth is carried round by its own spin, the way a gear runs along a rack. Where the rail kicks in it is thrown across the ring,
       // wherever that happens to point. It picks nobody out: meeting the other one is up to the launch, the abilities and luck
       const RL = s.arena.rail;

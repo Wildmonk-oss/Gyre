@@ -132,6 +132,8 @@ Object.assign(P, {
     seq: [1, 0, 1, 0, 1, 1, 1, 0, 0],
   },
 });
+// every one of ours with pockets has the shallow kind
+for (const k in P) if (k[0] === 'x' && P[k].pockets) P[k].tub = {};
 export const RAIL_ARENAS = [
   ['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder', 'xpop'],
   ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge', 'xpop'],
@@ -154,7 +156,7 @@ export const REGION_ARENAS = [
   ],
   SEAM = 4;
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
-// The Over pockets are always open, level with the floor. Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
+// The Over pockets are always open: shallow trays a top can climb back out of (tub in physics.js). Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
 // seq: a rhythm of its own, in half beats, 1 for open.
 export const LIPS = { first: 5, swap: 2.6, move: 0.35 };
 export const lipAt = (k, t, seq) => {
