@@ -38,6 +38,16 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. Three.js comes from jsDelivr.
 
+To change it, you want the tests too. They need [Node](https://nodejs.org) and nothing else:
+
+```
+npm install
+npx playwright install chromium
+npm test
+```
+
+That checks the physics, plays sixty whole runs without a screen, opens every screen at three sizes and loads old and broken saves. `npm run test:all` also plays whole matches, by yourself, with two controllers and online between two browsers. How we work on it is in [AGENTS.md](AGENTS.md).
+
 ## How it plays
 
 1. Five spirits answer and you bind three of them. Each brings a plain top of the kind that suits it: attack, defence, stamina or balance, and each kind has one small thing it does by itself: attack follows through, defence shrugs off big hits, stamina sidesteps a rush, balance steadies. The blade it was made for is somewhere on the way.

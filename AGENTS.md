@@ -23,3 +23,20 @@ Keep to these unless the owner asks for something else:
 It guides layout and proportion. It is not a design to copy: keep each top's own blade shape, colours and emblem, and leave out the names and logos in the picture.
 
 The looks files must not change the physics: the simulator collides the outline from `parts.js`, and nothing drawn may stick out past it.
+
+## How we work
+
+- **Show it rough first.** Before finishing a model, a painting or a screen, put a rough version in front of the owner and wait for a yes. Something he already approved is changed, not rebuilt.
+- **Push small.** `develop` is what the live link plays. Finish one thing, run the tests, push it. Do not let days of work pile up beside it.
+- **Look before you push.** Fetch `develop` and build on what is there. Other people push to it. Never push over their work, and leave branches that are not yours alone.
+- **Balance comes last.** Bugs and code first.
+
+## Before you push
+
+```
+npm install && npx playwright install chromium      once
+npm test                                            about three minutes
+npm run test:all                                    about twenty: whole matches, two players, online, random presses
+```
+
+`npm test` must pass for every push to `develop`, and `npm run test:all` when you touched fights, launches, online play or the way screens change. Fixed a bug the tests did not see? Add the case that would have caught it. [tests/](tests) says at the top of each file what it is for.
