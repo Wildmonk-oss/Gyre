@@ -914,7 +914,7 @@ function netLeave() { if (!net) return; const n = net; net = null; $('#nhold')?.
 function netTick() { const now = performance.now(), quiet = net.them && (mode === 'battle' && bt && (bt.veil > 0 ? bt.veil === 1 && net.set.me === bt.r && net.set.them !== bt.r : bt.far && !bt.rep && !bt.endT && now - (net.at || now) > 1500)); let e = $('#nhold'); if (!quiet) { e?.remove(); return; } if (!e) { e = document.createElement('div'); e.id = 'nhold'; e.setAttribute('role', 'status'); e.textContent = `Waiting for ${net.them.name}`; document.body.append(e); } }
 addEventListener('pagehide', () => { if (net?.link) net.link.close(); }); addEventListener('blur', () => { if (bt?.far) hit = {}; });
 // somebody sent you a link with their code in it
-const knock = () => { const m = /^#friend=([0-9A-Za-z-]{8,9})$/.exec(location.hash); if (!m) return false; history.replaceState(null, '', location.href.split('#')[0]); acts.online(readCode(m[1])); return true; };
+const knock = () => { const m = /^#friend=([0-9A-Za-z-]{8,9})$/.exec(location.hash); if (!m) return false; history.replaceState(null, '', location.href.split('#')[0]); acts.online(readCode(m[1])); return true; }; addEventListener('hashchange', () => { if ($('#title') || net?.stage === 'lobby') knock(); });      // the link opened in a tab that already has the game
 // ---------- controllers ----------
 const pads = new Pads(); pads.count = 0; let padAt = 0; const padTurn = {}; pads.watch(document.body);
 for (const n of ['keydown', 'pointerdown']) addEventListener(n, () => { if (pads.on) pads.label(false); }, true);
