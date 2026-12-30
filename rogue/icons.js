@@ -4,6 +4,7 @@ import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launche
 import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
 import { AVATARS, BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR, ASSISTS } from './data.js';
+import './rarity.js';
 import { MOVE_LIST } from './moves.js';
 import { RINGS } from './rings.js';
 import { BOONS } from './trade.js';

@@ -1,4 +1,5 @@
 // The run itself: no screen, no sound, so it can be tested from the command line.
+import './rarity.js';
 import { AVATARS, GIMMICKS, BLADES, LOOKS, COVERS, MATS, TIPR, CORER, CHARMS, TECHS, STARTERS, ACTS, BOSSES, LEGEND, RIVALS, EVENTS, MINIS, CORES, TIPS, METALS, ASSISTS, OWN } from './data.js';
 import { kit, bladeNums, BIT_TYPE } from './xparts.js';
 export { BIT_TYPE };
