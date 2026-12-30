@@ -61,7 +61,7 @@ export function aged(m, top, tint, k = 1) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; uniform sampler2D uWornT; uniform vec3 uGt; uniform float uGk,uGz;').replace('#include <opaque_fragment>', `
       { float nv=abs(dot(normalize(normal),normalize(vViewPosition))), fr=pow(1.-nv,2.4), an=atan(vG.y,vG.x); vec2 q=vec2(an*20.,vG.z), dx=dFdx(q), dy=dFdy(q); dx.x-=floor(dx.x/125.664+.5)*125.664; dy.x-=floor(dy.x/125.664+.5)*125.664; vec3 w=textureGrad(uWornT,q/10.,dx/10.,dy/10.).rgb;
         float low=smoothstep(uGz-.2,uGz-3.4,vG.z), sc=(w.r*(.25+.75*low)+w.g*.55*low)*uGk, pz=fwidth(vG.z), cut=1.-smoothstep(.03,.03+pz*1.4,abs(vG.z-uGz+.55)); float tk=abs(fract(an*36./6.28319)-.5)*6.28319/36.*20.; cut=max(cut,(1.-smoothstep(.04,.04+fwidth(tk)*1.4,tk))*step(abs(vG.z-uGz+.78),.16));
-        outgoingLight+=uGt*(fr*.12*uGk+cut*.10)+vec3(.80,.86,.92)*sc*.30; diffuseColor.a=clamp(diffuseColor.a+fr*.13*uGk+sc*.24+w.b*low*.07*uGk+cut*.16*uGk,0.,.72); }
+        outgoingLight+=uGt*(fr*.12*uGk+cut*.10)+vec3(.80,.86,.92)*sc*.30; diffuseColor.a=clamp(diffuseColor.a+.08*uGk+fr*.18*uGk+sc*.24+w.b*low*.07*uGk+cut*.16*uGk,0.,.72); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => key + 'aged'; return m;

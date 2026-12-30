@@ -7,13 +7,13 @@ from hands import *
 from bull import Skin
 from parts import *
 
-def vane(P, w, up, col, m=9, asym=0, tip=.4, point=.75, base=.45, cup=.16, thick=.05, notch=0):
+def vane(P, w, up, col, m=9, asym=0, tip=.4, point=.75, base=.55, cup=.12, thick=.11, notch=0):
     """One feather along P: a raised shaft and two vanes that droop from it. w: half its width; col(t, s) -> colour, t along, s across from -1 to 1.
     asym: how much narrower the s > 0 vane is; point: 0.5 round to 1 pointed; notch: how much the outer half narrows, as in a hawk's primaries."""
     C = spline(P, m); t = np.linspace(0, 1, m); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; V = []; K = []
     for i, q in enumerate(t):
         N = unit(np.asarray(up, float) - T[i] * np.dot(up, T[i])); B = np.cross(T[i], N); r = base + (1 - base) * step(0, .35, q); e = 1 if q < 1 - tip else max(0, 1 - ((q - 1 + tip) / tip) ** 2) ** point; W = w * max(.03, r * e) * (1 - notch * step(.35, .6, q)); h = thick * (1 - .7 * q)
-        for s, z in ((-1, 0), (-.5, h * .7), (0, h * 1.5), (.5, h * .7), (1, 0), (0, -h)): x = s * W * (1 - asym if s > 0 else 1); V.append(C[i] + B * x + N * (z - cup * W * s * s)); K.append(COL.index(col(q, s)))
+        for s, z in ((-1, 0), (-.5, h * .7), (0, h * 1.5), (.5, h * .7), (1, 0), (0, -h)): x = s * W * (1 - asym if s > 0 else 1); V.append(C[i] + B * x + N * (z - cup * W * s * s)); K.append(COL.index(col(min(1, q + .10 * abs(s) - .05), s)))                                      # colours meet in a point down each feather
     f = [(i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j) for i in range(m - 1) for j in range(6)] + [tuple(range(6))[::-1], tuple((m - 1) * 6 + j for j in range(6))]; g = Geo(V, f); g.K = np.array(K); return g
 
 def lay(F, gs, on, edge=.5):
@@ -24,7 +24,7 @@ def lay(F, gs, on, edge=.5):
             C = np.zeros((len(v), 5)); C[np.arange(len(v)), g.K] = 1; F.out.append(dict(v=p, n=N, t=t, c=C, u=np.zeros(len(v)), k=np.tile([.38, .5, .36, .5, .38, .5], len(v) // 6), w=F.bind(p, on if s > 0 else SWAP(on)), soft=False))
 
 def build():
-    F = Fighter('raptor', dict(start=[], lift=1.6, whirl=.55, panel=1.12, u=2.6, f=2.7, sh=[-.02, 1.42, 1.12], rest=[.9, 3.7, -2.1], head=[.42, 2.75], r0=.46, r1=.32, r2=.30, tor=dict(w=1.42, d=1.2, h=2.8),
+    F = Fighter('raptor', dict(start=[], feet=1.6, lift=1.6, whirl=.55, panel=1.12, u=2.6, f=2.7, sh=[-.02, 1.42, 1.12], rest=[.9, 3.7, -2.1], head=[.42, 2.75], r0=.46, r1=.32, r2=.30, tor=dict(w=1.42, d=1.2, h=2.8),
         hang=[dict(name='jaw', on='head', at=[.85, 0, 3.0], jaw=.5), dict(name='fan', on='chest', at=[-.55, 0, -1.9], x=.05, y=.07, z=.09, drag=-.35, rate=2.4), dict(name='thighL', on='chest', at=[.0, .46, -1.9], x=.04, y=.08, drag=.45, rate=1.7),
             dict(name='scarfA', on='chest', at=[-.55, .2, 2.0], x=.10, y=.12, z=.22, drag=.9, rate=3.1), dict(name='scarfB', on='chest', at=[-.55, -.1, 1.9], x=.12, y=.14, z=.20, drag=1.0, rate=2.7, ph=1.3), dict(name='medal', on='chest', at=[1.22, 0, .55], x=.02, y=.04, drag=.2)],
         gear=dict(head=dict(t=[-.3, .70, .50], b=[.78, .85], c=1.2, r=.78), sh=.72)))
@@ -36,8 +36,8 @@ def build():
     neck = [loft([(-.12, 0, 1.4), (-.08, 0, 2.0), (.08, 0, 2.55), (.32, 0, 3.05)], [(.78, 1.0), (.66, .78), (.60, .66), (.58, .66)], 22, up=(1, 0, 0), on='neck')]
     skull = [loft(H((-.62, 0, .42), (-.2, 0, .5), (.35, 0, .48), (.75, 0, .38)), [(.38, .44), (.47, .60), (.42, .57), (.30, .36)], 24, sec='round', on='head')]
     skull += pair([ball(H((.2, .34, .16))[0], (.52, .36, .38), on='head'), loft(H((-.5, .34, .74), (.0, .52, .80), (.46, .56, .64), (.84, .28, .46)), [(.09, .17), (.10, .21), (.10, .21), (.06, .11)], 12, on='head')])
-    arm = pair([loft([F.sh + A(-.1, -.35, .15), F.sh, F.up((0, 0, .7))[0], F.up((0, 0, 1.6))[0], F.el], [.42, .48, .38, .30, .26], on='armL'), ball(F.up((-.05, 0, .28))[0], (.46, .46, .56), on='armL'), loft(F.up([(-.10, 0, .4), (-.14, 0, 1.1), (-.05, 0, 1.9)]), [.24, .27, .16], on='armL'), loft(F.up([(.12, 0, .6), (.16, 0, 1.3), (.1, 0, 2.2)]), [.21, .22, .15], on='armL'),
-                loft([F.el, F.fo((0, 0, .5))[0], F.fo((0, 0, 1.4))[0], F.fo((0, 0, 2.1))[0]], [.26, .31, .26, .20], on='armL')])
+    arm = pair([loft([F.sh + A(-.1, -.35, .15), F.sh, F.up((0, 0, .7))[0], F.up((0, 0, 1.6))[0], F.el], [.48, .56, .46, .37, .33], on='armL'), ball(F.up((-.05, 0, .28))[0], (.46, .46, .56), on='armL'), loft(F.up([(-.10, 0, .4), (-.14, 0, 1.1), (-.05, 0, 1.9)]), [.28, .33, .20], on='armL'), loft(F.up([(.12, 0, .6), (.16, 0, 1.3), (.1, 0, 2.2)]), [.21, .22, .15], on='armL'),
+                loft([F.el, F.fo((0, 0, .5))[0], F.fo((0, 0, 1.4))[0], F.fo((0, 0, 2.1))[0]], [.33, .40, .33, .24], on='armL')])
     def paint(P, N):
         x, y, z = P.T; ay = np.abs(y); h = (P - F.hd) / HK; hx, hy, hz = h[:, 0], np.abs(h[:, 1]), h[:, 2]; hd = z > 2.35
         lim = np.interp(z, [-2.6, -1.7, -1.0, .3, 1.3, 2.0, 2.6], [.16, .34, .30, .74, .72, .60, .8]); belly = step(-.09, .09, lim - ay) * step(-.05, .2, N[:, 0]) * step(2.7, 2.45, z) * step(0, .2, x)
@@ -45,7 +45,7 @@ def build():
         cheek = step(.1, -.1, np.hypot((hx - .2) / .62, (hz + .1) / .40) - 1) * hd; mal = step(.17, .07, np.abs(hx - .32 + (hz - .2) * -.45) + .12 * step(-.1, -.5, hz)) * step(-.5, -.3, hz) * step(.55, .45, hz) * hd * (hy > .25); mask = step(.36, .20, np.hypot((hx - .40) / 1.9, (hz - .40) * 1.05)) * hd * (hy > .18)
         return [('acc', np.maximum(belly, cheek)), ('dark', bars), ('dark', np.maximum(mal, mask))]
     soft = body + neck + skull + arm; S = Skin(F.flesh(body + neck + arm, vox=.08, smooth=5, keep='geo'))
-    F.flesh(soft, vox=.065, smooth=5, tris=9000, paint=paint, marks=[both(crease([(.35, .62, 2.5), (.0, .85, 2.0), (-.3, .9, 1.8)], .1, .04))])
+    F.flesh(soft, vox=.065, smooth=8, tris=11000, paint=paint, marks=[both(crease([(.35, .62, 2.5), (.0, .85, 2.0), (-.3, .9, 1.8)], .1, .04))])
     # bill: cere, a deep hook, the gape running back under the eye
     F.flesh([loft(H((.6, 0, .36), (.86, 0, .40), (1.10, 0, .31), (1.27, 0, .08), (1.27, 0, -.2)), [(.26, .31), (.26, .24), (.21, .16), (.11, .10), (.02, .02)], 18, 22, on='head')] + pair([loft(H((.25, .46, .15), (.6, .34, .14), (.9, .18, .13)), [(.03, .06), (.045, .08), (.05, .08)], 10, on='head')]), vox=.04, smooth=3, tris=1300, paint=lambda P, N: [('acc', np.ones(len(P))), ('dark', step(.80, .92, (P[:, 0] - F.hd[0]) / HK - .25 * ((P[:, 2] - F.hd[2]) / HK - .2)))])
     F.flesh([loft(H((.3, 0, .02), (.65, 0, .0), (.95, 0, .02), (1.12, 0, .08)), [(.1, .32), (.1, .21), (.08, .13), (.03, .05)], 14, on='jaw')], vox=.04, smooth=3, tris=600, paint=lambda P, N: [('acc', np.ones(len(P))), ('dark', np.maximum(step(.4, .7, N[:, 2]), step(.70, .80, (P[:, 0] - F.hd[0]) / HK)))])
@@ -54,54 +54,54 @@ def build():
     lid = lambda a, v: H((.50, .47, .41))[0] + HK * RL @ (A(.245, .160, .19) * (lp * math.cos(v * .84) + (l1 * math.cos(a * 2 * math.pi) + l2 * math.sin(a * 2 * math.pi)) * math.sin(v * .84)))
     F.add(pair(shell(lid, 16, 5, .06, .035, 'dark', 'main', 'head', closed=True)))
     # the claws at the wrist
-    toes, claws = open_hand(F, .98, 3, w=.32, L=1.0, r=.115, wrist=(.165, .175), spread=17, pitch=(18, -24, -56), claw=dict(L=.62, r=.85, col='dark'), pad=True, thick=.16, col='steel', thumb=dict(yaw=-66, L=.86))
-    toes.append(loft([F.fo((0, 0, 1.75))[0], F.fo((0, 0, 2.25))[0], F.ha], [.18, .182, .178], on='foreL', col='steel')); scute = lambda P: -.014 * (np.sin((np.where(P[:, 1:2] > 0, P, P * A(1, -1, 1)) @ F.dF) * 30) > .55)
-    F.flesh(pair(toes), vox=.042, smooth=3, tris=3600, marks=[scute]); F.add(pair(claws))
+    toes, claws = open_hand(F, 1.12, 3, w=.36, L=.95, r=.145, wrist=(.205, .215), spread=17, pitch=(18, -24, -56), claw=dict(L=.60, r=.95, col='dark'), pad=True, thick=.16, col='steel', thumb=dict(yaw=-66, L=.86))
+    toes.append(loft([F.fo((0, 0, 1.75))[0], F.fo((0, 0, 2.25))[0], F.ha], [.23, .235, .225], on='foreL', col='steel')); scute = lambda P: -.014 * (np.sin((np.where(P[:, 1:2] > 0, P, P * A(1, -1, 1)) @ F.dF) * 30) > .55)
+    F.flesh(pair(toes), vox=.042, smooth=5, tris=3400); F.add(pair(claws))
 
     # ---- the wing: a sheet of feathers behind the arm. fo's x is the way the elbow points, so they trail from it however the arm is thrown
     fx, fy, fz = way(F.fo)(1, 0, 0), way(F.fo)(0, 1, 0), way(F.fo)(0, 0, 1); ux, uy, uz = way(F.up)(1, 0, 0), way(F.up)(0, 1, 0), way(F.up)(0, 0, 1); fl = []; un = []
     th = lambda q: math.radians(np.interp(q, [0, .35, .7, 1], [14, 34, 64, 86])); L0 = lambda q: np.interp(q, [0, .3, .6, .85, 1], [1.35, 2.05, 3.35, 4.5, 4.35]); rt = lambda q: F.fo((.10 * (1 - q), 0, .05 + 2.62 * q))[0]
     def quill(q, L, w, lift, col, bend=.07, side=1, **k): r = rt(q) + fy * lift; d = fx * math.cos(th(q)) + fz * math.sin(th(q)); n = fy * side; return vane([r - d * .12, r + d * L * .35 + n * bend * L * .5, r + d * L * .7 + n * bend * L * .45, r + d * L - n * bend * L * .15 + fx * .10 * L * q], w, unit(n + .16 * np.cross(d, n)), col, **k)
-    n = 18
-    for i in range(n): q = i / (n - 1); pr = q > .5; fl.append(quill(q, L0(q), .27 if pr else .31, .03 - .010 * i, (lambda t, s: 'dark' if t > .80 else 'main' if t > .60 or t < .26 else 'acc') if pr else (lambda t, s: 'dark' if t > .86 else 'acc' if t > .5 else 'main'), m=10, asym=.35 if pr else .1, point=.8 if pr else .55, notch=.3 if q > .62 else 0, tip=.45 if pr else .3))
-    for row, (k, w, lift, n) in enumerate(((.46, .26, .10, 14), (.29, .23, .17, 13), (.16, .20, .23, 12))):
-        for i in range(n): q = min(1, (i + .5 * (row % 2)) / (n - 1)) * .95; fl.append(quill(q, L0(q) * k, w * (1 - .25 * q), lift - .006 * i, (lambda t, s: 'dark' if t > .86 else 'main') if row == 0 else (lambda t, s: 'main'), m=7, point=.55))
-    for i in range(11): q = i / 10 * .95; un.append(quill(q, L0(q) * .50, .28, -.10 + .004 * i, lambda t, s: 'steel' if t > .7 else 'acc', side=-1, m=6, point=.55, bend=.02))       # the lining
+    n = 11
+    for i in range(n): q = i / (n - 1); pr = q > .5; fl.append(quill(q, L0(q), (.40 if pr else .44), .03 - .014 * i, (lambda t, s: 'dark' if t > .74 else 'acc' if .46 < t < .72 else 'main') if pr else (lambda t, s: 'acc' if t > .56 else 'main'), m=17, asym=.25 if pr else .05, point=.8 if pr else .55, notch=.18 if q > .62 else 0, tip=.45 if pr else .3))
+    for row, (k, w, lift, n) in enumerate(((.44, .40, .13, 8), (.24, .36, .25, 7))):
+        for i in range(n): q = min(1, (i + .5 * (row % 2)) / (n - 1)) * .95; fl.append(quill(q, L0(q) * k, w * (1 - .25 * q), lift - .010 * i, lambda t, s: 'main', m=8, point=.55))
+    for i in range(7): q = i / 6 * .95; un.append(quill(q, L0(q) * .50, .46, -.12 + .008 * i, lambda t, s: 'acc', side=-1, m=6, point=.55, bend=.02))       # the lining
     lay(F, fl + un, 'foL')
     sc = []                                                                 # tertials: from the back of the upper arm, joining the wing to the body
-    for r, (k, o, m) in enumerate(((1, 0, 7), (.6, .10, 7))):
-        for i in range(m): q = (i + .5 * r) / (m - 1); b = F.up((.08, o, .25 + 2.2 * min(1, q)))[0]; a = math.radians(52 - 50 * q); d = ux * math.cos(a) + uz * math.sin(a); L = k * (1.35 - .35 * q); sc.append(vane([b - d * .1, b + d * L * .4 + uy * .07 * L, b + d * L * .75 + uy * .06 * L, b + d * L], .21, uy, lambda t, s, r=r: 'dark' if t > (.80 if not r else .88) else 'acc' if t > .60 and not r else 'main', m=8, point=.65, tip=.45))
+    for r, (k, o, m) in enumerate(((1, 0, 5), (.55, .13, 4))):
+        for i in range(m): q = (i + .5 * r) / (m - 1); b = F.up((.08, o, .25 + 2.2 * min(1, q)))[0]; a = math.radians(52 - 50 * q); d = ux * math.cos(a) + uz * math.sin(a); L = k * (1.35 - .35 * q); sc.append(vane([b - d * .1, b + d * L * .4 + uy * .07 * L, b + d * L * .75 + uy * .06 * L, b + d * L], .33, uy, lambda t, s, r=r: 'dark' if t > (.80 if not r else .88) else 'main', m=8, point=.65, tip=.45))
     lay(F, sc, 'upL')
     # shoulder feathers, long and loose like a cape
     skin = S.t
     def lie(p, out, o=.05): h = skin.ray_cast(Vector(p + unit(out) * 2.5), Vector(-unit(out)), 5); return p if h[0] is None else np.array(h[0]) + np.array(h[1]) * o
-    for row, (r0, L, w, n) in enumerate(((1.02, .86, .22, 9), (.80, .70, .21, 9), (.58, .56, .19, 8))):
+    for row, (r0, L, w, n) in enumerate(((.98, .98, .36, 6), (.62, .80, .34, 5))):
         for i in range(n):
             deg = 58 + 118 * (i + .5 * (row % 2)) / (n - .5); a = math.radians(deg); u = A(math.cos(a), math.sin(a), 1.4); p = lambda k: lie(A(-.08 + math.cos(a) * k * .85, math.sin(a) * k * 1.12, 2.15 - k * .60), u, .05 + .035 * row); k = r0 * (1 + .1 * math.sin(a)); b, c, d = p(k), p(k + L * .4), p(k + L * .8); d = d * .5 + (c + (c - b)) * .5
-            lay(F, [vane([b, c, d, d + (d - c) * .5 + A(0, 0, .06)], w, A(math.cos(a), math.sin(a), .8), lambda t, s, row=row: 'dark' if t > (.74 if row else .5) else 'main', m=6, point=.62, tip=.55, thick=.06)], 'halfL' if 62 < deg < 130 and row < 2 else 'chest')
+            lay(F, [vane([b, c, d, d + (d - c) * .5 + A(0, 0, .06)], w, A(math.cos(a), math.sin(a), .8), lambda t, s, row=row: 'dark' if t > .72 and not row else 'main', m=8, point=.62, tip=.55, thick=.13)], 'halfL' if 62 < deg < 130 and row < 1 else 'chest')
     # tail: long and narrow, banded like a kestrel's
     tl = []
-    for i in range(6):
-        a = math.radians(3 + i * 7); b = A(-.55, .04 + .06 * i, -1.75 - .02 * i); d = A(-.74 * math.cos(a), math.sin(a) * .95, -.66 * math.cos(a)); L = 3.7 - .16 * i; u = A(-.66, .1, .74); tl.append(vane([b, b + d * L * .4 + u * .10, b + d * L * .75 + u * .16, b + d * L + u * .30], .33, unit(u + A(0, .12, 0)), lambda t, s: 'dark' if t > .92 or .74 < t < .82 or .54 < t < .62 else 'main' if t < .36 else 'acc', m=14, point=.5, tip=.2, base=.5)); tl[-1].v += u * -.03 * i
-    for i in range(5): a = math.radians(5 + i * 11); b = A(-.5, .06 + .08 * i, -1.5); d = A(-.70 * math.cos(a), math.sin(a), -.70 * math.cos(a)); tl.append(vane([b, b + d * .7 + A(-.08, 0, .12), b + d * 1.4], .28, A(-.7, .1, .7), lambda t, s: 'main', m=6, point=.6))
+    for i in range(4):
+        a = math.radians(4 + i * 10.5); b = A(-.55, .04 + .06 * i, -1.75 - .02 * i); d = A(-.74 * math.cos(a), math.sin(a) * .95, -.66 * math.cos(a)); L = 3.7 - .16 * i; u = A(-.66, .1, .74); tl.append(vane([b, b + d * L * .4 + u * .10, b + d * L * .75 + u * .16, b + d * L + u * .30], .46, unit(u + A(0, .12, 0)), lambda t, s: 'dark' if t > .86 or .60 < t < .72 else 'main' if t < .42 else 'acc', m=16, point=.5, tip=.2, base=.5)); tl[-1].v += u * -.03 * i
+    for i in range(3): a = math.radians(6 + i * 20); b = A(-.5, .06 + .08 * i, -1.5); d = A(-.70 * math.cos(a), math.sin(a), -.70 * math.cos(a)); tl.append(vane([b, b + d * .7 + A(-.08, 0, .12), b + d * 1.4], .46, A(-.7, .1, .7), lambda t, s: 'main', m=6, point=.6))
     lay(F, tl, 'fan')
     # crest: four plumes that stand up off the crown and fall back
-    cr = [vane(H((.12 - .16 * i, .05 + .07 * i, .90 - .03 * i), (-.22 - .20 * i, .10 + .10 * i, 1.42 - .22 * i), (-.95 - .22 * i, .16 + .17 * i, 1.80 - .46 * i), (-1.55 - .12 * i, .20 + .25 * i, 1.62 - .62 * i)), .17 - .012 * i, A(.2, .55, 1), lambda t, s: 'dark' if t > .66 else 'main', m=9, point=.8) for i in range(4)]
+    cr = [vane(H((.12 - .16 * i, .05 + .07 * i, .90 - .03 * i), (-.22 - .20 * i, .10 + .10 * i, 1.42 - .22 * i), (-.95 - .22 * i, .16 + .17 * i, 1.80 - .46 * i), (-1.55 - .12 * i, .20 + .25 * i, 1.62 - .62 * i)), .25 - .02 * i, A(.2, .55, 1), lambda t, s: 'dark' if t > .66 else 'main', m=9, point=.8) for i in range(4)]
     lay(F, cr, 'head')
 
     # ---- legs: feathered to the heel, scaled below it, four toes. The left carries him, the right is drawn up
     def leg(j, on, drop):
         hip, kn, hk, ft = map(lambda p: A(*p), j); Sg = np.sign(hip[1])
-        F.flesh([loft([hip + A(0, 0, .25), hip * .45 + kn * .55 + A(-.06, 0, .05), kn], [(.56, .47), (.58, .48), .37], 18, up=X, on=on), loft([kn + A(-.02, 0, .10), kn * .55 + hk * .45, hk], [(.36, .34), (.30, .27), (.19, .18)], 16, up=X, on=on)], vox=.055, smooth=4, tris=1500)
+        F.flesh([loft([hip + A(0, 0, .25), hip * .45 + kn * .55 + A(-.06, 0, .05), kn], [(.60, .52), (.64, .54), .42], 18, up=X, on=on), loft([kn + A(-.02, 0, .10), kn * .55 + hk * .45, hk], [(.42, .40), (.36, .33), (.23, .22)], 16, up=X, on=on)], vox=.055, smooth=7, tris=2200)
         cuff = []; d = unit(hk - kn); a1 = unit(np.cross(d, Y)); a2 = np.cross(d, a1)                         # ragged feather ends over the heel
-        for i in range(9): a = i / 9 * 2 * math.pi; o = a1 * math.cos(a) + a2 * math.sin(a); b = kn * .30 + hk * .70 + o * .22; cuff.append(vane([b, b + d * .28 + o * .08, b + d * .62 + o * .10], .13, o, lambda t, s: 'dark' if t > .7 else 'main', m=5, point=.7))
-        for i in range(8): a = (i / 7 - .5) * 3.4; o = X * math.cos(a) + Y * math.sin(a); b = hip * .5 + kn * .5 + o * .44 + A(0, 0, .15); cuff.append(vane([b, b + (kn - hip) * .22 + o * .06, b + (kn - hip) * .42 + o * .03], .20, o, lambda t, s: 'main', m=5, point=.55))
+        for i in range(6): a = i / 6 * 2 * math.pi; o = a1 * math.cos(a) + a2 * math.sin(a); b = kn * .30 + hk * .70 + o * .22; cuff.append(vane([b, b + d * .28 + o * .08, b + d * .62 + o * .10], .21, o, lambda t, s: 'dark' if t > .7 else 'main', m=5, point=.7))
+        for i in range(5): a = (i / 4 - .5) * 3.4; o = X * math.cos(a) + Y * math.sin(a); b = hip * .5 + kn * .5 + o * .44 + A(0, 0, .15); cuff.append(vane([b, b + (kn - hip) * .22 + o * .06, b + (kn - hip) * .42 + o * .03], .36, o, lambda t, s: 'main', m=5, point=.55))
         for g in cuff: v = g.v; ob = to_mesh([g]); bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ob.data); bm.free(); p, N, t = arrays(ob.data); bpy.data.objects.remove(ob); C = np.zeros((len(v), 5)); C[np.arange(len(v)), g.K] = 1; F.out.append(dict(v=p, n=N, t=t, c=C, u=np.zeros(len(v)), k=np.tile([.38, .5, .36, .5, .38, .5], len(v) // 6), w=F.bind(p, on), soft=False))
-        g = [loft([hk + (kn - hk) * .12, hk, hk * .5 + ft * .5, ft], [.15, .165, .115, .15], 12, on=on, col='steel')]; nails = []
-        for yaw, l, r in ((-34, .78, .098), (0, .95, .105), (34, .80, .098), (178, .55, .10)):
+        g = [loft([hk + (kn - hk) * .12, hk, hk * .5 + ft * .5, ft], [.20, .21, .155, .20], 12, on=on, col='steel')]; nails = []
+        for yaw, l, r in ((-34, .78, .13), (0, .95, .14), (34, .80, .13), (178, .55, .13)):
             y = math.radians(yaw + 4 * Sg); dr = A(math.cos(y), math.sin(y), 0); dn = lambda k: A(0, 0, -k); P = [ft, ft + dr * l * .40 + dn(-.05 + .10 * drop), ft + dr * l * .72 + dn(.10 + .30 * drop), ft + dr * l * .98 + dn(.18 + .62 * drop)]
             g.append(loft(P, [r * 1.15, r * 1.12, r * .95, r * .85], 10, on=on, col='steel')); g += [ball(P[2], r * 1.12, None, 'steel', on, 10)]; e = P[3]; q = unit(P[3] - P[2]); nails.append(horn([e - q * .06, e + q * .20 + A(0, 0, .06), e + q * .38 + dn(.10), e + q * .42 + dn(.34)], r * .92, 8, 8, col='dark', on=on))
-        F.flesh(g, vox=.042, smooth=2, tris=1500, marks=[lambda P: -.016 * (np.sin(P[:, 2] * 30) > .5) * (P[:, 2] > ft[2] + .15)]); F.add(nails); return hip, kn, hk, ft
+        F.flesh(g, vox=.042, smooth=4, tris=1500); F.add(nails); return hip, kn, hk, ft
     J = [leg([(-.05, .44, -1.9), (.42, .62, -3.1), (-.16, .66, -4.25), (.18, .68, -5.35)], 'thighL', 0), leg([(-.05, -.44, -1.9), (.98, -.66, -2.62), (.22, -.70, -3.55), (.62, -.70, -4.50)], 'thighR', 1)]
 
     # ---- what he wears: crossed straps of leather with the medallion where they meet, and a scarf

@@ -37,6 +37,7 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 | `hr` `face` | how big a clenched hand is, and balls `[x y z r]` in head space it keeps out of |
 | `armless` `lift` | a fighter with no arms (`serpent.py`): the tail joints that carry what a run would bolt to them, `[upper, fore, radius, radius]` right then left. `sh` is then a spot on the hood for the smaller shoulder parts; it wears no pauldrons. `lift`: how much higher it floats, so its coil clears the top |
 | `stoop` `panel` | the furthest it may lean over in any pose (one whose head already hangs low), and how far back the camera stands in its launch panel |
+| `feet` `aside` `wide` | the height of its soles above the root at rest (the lowest point of the model): a fighter with this stands on the floor and its top floats at its hand, `aside` out from the middle (5.6). `wide`: how much further back the title camera stands |
 | `start` `whirl` | the armour it wears unless told otherwise (left out: all of it; `[]`: plain clothes), and how tall the whirl under it stands, so that it does not hide a fighter's legs |
 | `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
 
