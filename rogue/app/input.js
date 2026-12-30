@@ -30,8 +30,6 @@ const KB = {
   KeyO: 't',
   Space: 'd',
   ShiftLeft: 'd',
-  KeyF: 'f',
-  Enter: 'f',
 };
 
 for (const n of ['keydown', 'pointerdown'])
@@ -102,8 +100,6 @@ const KB2 = {
   Numpad0: 'd',
   NumpadDecimal: 'u',
   Numpad5: 's',
-  NumpadEnter: 'f',
-  Enter: 'f',
   Numpad7: 'a0',
   Numpad9: 'a1',
 };
@@ -166,4 +162,4 @@ export const input = () => {
 };
 
 export const PAD =
-  '<div id="pad"><button data-k="L" style="left:14px;bottom:20px" aria-label="Move left">Left</button><button data-k="R" style="left:98px;bottom:20px" aria-label="Move right">Right</button><button data-k="d" style="left:14px;bottom:104px">Dash</button><button data-k="g" style="left:98px;bottom:104px">Guard</button><button data-k="l" class="big" style="right:102px;bottom:18px">Light</button><button data-k="h" class="big" style="right:10px;bottom:56px">Heavy</button><button data-k="s" class="sp" style="right:104px;bottom:116px">Special</button><button data-k="u" style="right:14px;bottom:154px">Skill</button><button data-k="t" style="right:190px;bottom:182px">Grab</button></div>';
+  '<div id="pad"><button data-k="L" style="left:14px;bottom:20px" aria-label="Move left">Left</button><button data-k="R" style="left:98px;bottom:20px" aria-label="Move right">Right</button><button data-k="d" style="left:14px;bottom:104px">Dash</button><button data-k="g" style="left:98px;bottom:104px">Shield</button><button data-k="l" class="big" style="right:102px;bottom:18px">Light</button><button data-k="h" class="big" style="right:10px;bottom:56px">Heavy</button><button data-k="s" class="sp" style="right:104px;bottom:116px">Special</button><button data-k="u" style="right:14px;bottom:154px">Skill</button><button data-k="t" style="right:190px;bottom:182px">Grab</button></div>';

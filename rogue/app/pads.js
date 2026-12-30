@@ -191,10 +191,6 @@ export function padStep(now) {
         }
       } else {
         for (const q of ['h', 'g', 'l']) hold(n, q, false, dn, up);
-        if (H.has('A')) {
-          dn('f');
-          up('f');
-        }
         if (H.has('LB')) n ? able2(0) : acts.ab(0);
         if (H.has('RB')) n ? able2(1) : acts.ab(1);
       }

@@ -6,13 +6,12 @@ const WORDS = {
   nin: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', M: 'Stick' },
 };
 // which button stands in for which key
-const FOR = { 'W A S D': 'M', Space: 'A', J: 'X', K: 'Y', L: 'LT', O: 'B', U: 'RB', I: 'RT', 'U I': 'RB RT', F: 'A', 1: 'LB', 2: 'RB' };
+const FOR = { 'W A S D': 'M', Space: 'A', J: 'X', K: 'Y', L: 'LT', O: 'B', U: 'RB', I: 'RT', 'U I': 'RB RT', 1: 'LB', 2: 'RB' };
 // the layout, as it is listed in Settings. In a fight and out of it
 export const LAYOUT = [
   [
     'While the tops spin',
     [
-      ['A', 'Freeze time'],
       ['LB', 'First ability'],
       ['RB', 'Second ability'],
     ],
@@ -25,7 +24,7 @@ export const LAYOUT = [
       ['X', 'Light'],
       ['Y', 'Heavy, hold to wind up'],
       ['B', 'Grab'],
-      ['LT', 'Guard, tap to parry'],
+      ['LT', 'Shield, just in time to parry'],
       ['RB', 'Skill'],
       ['RT', 'Special'],
     ],

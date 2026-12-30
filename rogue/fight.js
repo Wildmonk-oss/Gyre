@@ -1,11 +1,12 @@
 // The ten second fight. Pure rules at 60 steps a second, no drawing: view.js reads the state, tools can play thousands of rounds.
-//   light beats heavy (it is faster), heavy beats guard (it cracks it), guard beats light (and a well-timed guard is a parry)
+//   light beats heavy (it is faster), heavy beats the shield (it cracks it), the shield beats light (and one put up just in time is a parry), a grab goes round the shield, and two blows at once bounce off
 import { moveTable } from './moves.js';
 
 import { SIG, TWIST } from './signature.js';
 import { makeQte, stepQte } from './qte.js';
 import { styleThink } from './styles.js';
 import { fan, ring, fly } from './bullets.js';
+import { FIST } from './reach.js';
 // how much of a blow comes off the spin in the live fight
 export const TOLL = 0.8;
 export const FPS = 60,
@@ -20,6 +21,18 @@ export const LATE = { miss: [8, 14, 20, 12], block: [4, 9, 13, 0], hit: [0, 7, 4
   PUNISH = { dmg: 1.3, lock: 12, kb: 1.35 },
   DAZE = 78,
   DASH = { len: 20, out: 11, again: 34 };
+// ---- hitboxes ----
+// A blow lands when what you see touches them: the end of the fist (reach.js, measured off the models) against a body. Everyone's body is the same size here, however wide they are drawn.
+export const BODY = 3.2,
+  LONG = { l1: 8.6, l2: 9, l3: 9.6, h: 10 }; // a found move that says it goes further than an ordinary one still does
+// two blows that would land within this many frames of each other bounce off
+const SAME = 3;
+// a press is kept this long, and goes off the moment it can
+export const KEEP = 15;
+// ---- the shield ----
+// Smash rules: it shrinks while you hold it and with every blow it takes, grows back while it is down, and leaves whoever breaks theirs reeling. Shares of a full one, in per cent, a frame
+export const SHIELD = { drain: 0.33, grow: 0.25, broken: 84 };
+const blow = (n) => n[0] === 'l' || n === 'h';
 const heft = (n, M) => (n === 'gb' ? 3 : n === 'h' ? 2 : M?.next ? 0 : 1);
 // how much longer this swing holds its owner
 export const late = (q, M) =>
@@ -58,6 +71,14 @@ export const HABITS = {
 export const NONE = { mv: 0, l: 0, h: 0, s: 0, g: 0, d: 0, u: 0, t: 0, hh: 0, gp: 0 };
 // ---- grab and throw ----
 // The answer to somebody who only guards. Short, and slow enough to be hit out of or dashed away from. Whoever is caught has a moment to grab back and break it.
+// what stopped you, in the words shown when you press something anyway
+const CAUSE = {
+  parry: 'You were parried',
+  dodge: 'They dodged through you',
+  wall: 'You hit the wall',
+  shield: 'Your shield broke',
+  swap: 'They swapped places',
+};
 const GRIP = { gb: 'reach', hold: 'lift', held: 'dangle', toss: 'follow' },
   BREAK = 14,
   HOLD = 46,
@@ -139,7 +160,17 @@ export class Fight {
         for (const k of Object.keys(q.M))
           if (k[0] === 'l' || k === 'h') {
             const M = q.M[k];
-            q.M[k] = { ...M, s: Math.max(4, Math.round(M.s * 0.92)), a: M.a + 1, r: M.r, hs: k !== 'h' && !M.big ? 14 : M.hs, step: 0 };
+            const fist = FIST[q.o.avatar]?.[M.pose] ?? M.reach - 1,
+              found = k === 'h' ? (q.o.moves?.heavy || 'smash') !== 'smash' : (q.o.moves?.light || 'jab') !== 'jab';
+            q.M[k] = {
+              ...M,
+              s: Math.max(4, Math.round(M.s * 0.92)),
+              a: M.a + 1,
+              r: M.r,
+              hs: k !== 'h' && !M.big ? 14 : M.hs,
+              step: 0,
+              touch: fist + BODY + (found ? Math.max(0, M.reach - (LONG[M.pose] ?? 9)) : 0),
+            };
           }
     }
   }
@@ -216,7 +247,7 @@ export class Fight {
       if (this.stop <= 0) {
         const V = (q.vel ||= [0, 0]),
           k = q.st === 'move' && w ? 0.33 * q.o.spd * (q.slow > 0 ? 0.5 : 1) : 0,
-          sw = q.M[q.st] ? 0.07 : q.st === 'guard' ? (q.fs === 'guardian' ? 0.2 * q.o.spd : 0.06) : 0,
+          sw = q.M[q.st] ? 0.07 : q.st === 'guard' ? (q.fs === 'guardian' ? 0.2 * q.o.spd : 0) : 0,
           g2 = k ? 0.24 : q.st === 'dash' ? 1 : q.st === 'hurt' || q.st === 'stun' ? 0.5 : 0.16;
         V[0] += ((w ? w[0] * (k || sw) : 0) - V[0]) * g2;
         V[1] += ((w ? w[1] * (k || sw) : 0) - V[1]) * g2;
@@ -313,7 +344,7 @@ export class Fight {
             this.hurt(p[1 - i], q, 6);
             this.push(i, 0.3, 6 / q.o.max, 1, 'edge');
             if (q.st !== 'ko') {
-              this.go(q, 'stun');
+              this.go(q, 'stun', 'wall');
               q.lock = 34;
               q.v = 0;
               q.open = 50;
@@ -387,7 +418,7 @@ export class Fight {
     const t0 = q.took;
     this.hurt(o, q, dmg);
     if (q.st !== 'ko') {
-      this.go(q, 'stun');
+      this.go(q, 'stun', 'wall');
       q.lock = lock;
       q.v = 0;
       q.open = lock + 20;
@@ -475,13 +506,71 @@ export class Fight {
     for (const k of ['s', 'u', 't', 'h', 'l', 'd'])
       if (I[k]) {
         q.buf = k;
-        q.bufT = k === 'd' || k === 'g' ? 9 : 7;
+        q.bufT = KEEP;
         q.bufMv = I.mv;
         q.fresh = 0;
+        this.refuse(q, k, KEEP);
         break;
       }
   }
-  go(q, st) {
+  // why a press is going nowhere right now, or null if nothing is in its way
+  why(q, k) {
+    const M = q.st === 'sk' ? null : q.M[q.st],
+      s = (n) => (Math.max(1, Math.ceil(n / 6)) / 10).toFixed(1) + ' s';
+    if (q.daze > 0) return 'Spin slot broken';
+    if (q.st === 'stun' || q.st === 'crush') return CAUSE[q.cause] || 'Stunned';
+    if (q.st === 'ko') return 'Knocked down';
+    if (q.st === 'held') return q.f <= BREAK ? 'Grabbed: grab back' : 'Grabbed';
+    if (q.st === 'hurt') return q.cause === 'clank' ? 'Blows bounced off' : q.meter >= 50 ? 'Being hit: Dash breaks free' : 'Being hit';
+    if (q.st === 'blocked') return 'Shield is taking a hit';
+    if (q.st === 'sp') return 'Still in your special';
+    if (q.st === 'sk') return 'Still using your skill';
+    if (q.st === 'dash') return 'Still dashing';
+    if (GRIP[q.st]) return q.st === 'gb' ? 'Grab missed' : 'Still throwing';
+    if (M && blow(q.st))
+      return q.f <= M.s + M.a || q.con === 2 ? 'Still swinging' : q.con === 1 ? 'Shielded, recovering' : 'Missed, recovering';
+    if (k === 'd' && q.dcd > 0) return 'Dash again in ' + s(q.dcd);
+    if (k === 'u') return !q.M.sk ? 'No skill fitted' : q.cd > 0 ? 'Skill in ' + s(q.cd) : null;
+    if (k === 's' && q.meter < 100) return 'Special not full yet';
+    return null;
+  }
+  // say so, not over and over. left: how long the press will still be kept; nothing is said while it may yet go off
+  refuse(q, k, left = 0) {
+    const w = this.live && this.P ? this.why(q, k) : null;
+    if (!w || (left && !(this.stuck(q) > left)) || (q.deniedT > this.t && q.denied === w)) return;
+    q.denied = w;
+    q.deniedT = this.t + 40;
+    this.emit('deny', { i: q.i, key: k, why: w });
+  }
+  // frames until somebody who has been stopped can move again
+  stuck(q) {
+    return q.st === 'ko'
+      ? 105 - q.f
+      : q.daze > 0
+        ? q.daze
+        : ['stun', 'crush', 'hurt', 'blocked'].includes(q.st)
+          ? Math.max(0, q.lock - q.f)
+          : 0;
+  }
+  // what a fighter is right now, for the colour they are drawn in: free (nothing can touch them), parry (a hit now is turned), armor (small hits do not stop them)
+  tone(q) {
+    if (q.st === 'ko') return null;
+    if (q.st === 'guard' && q.gOn < q.parry) return 'parry';
+    if (q.inv > 0) return 'free';
+    if (q.st === 'h' && (this.arm(q, 'l1') || q.G.has('mail'))) return 'armor';
+    if (q.st === 'sp' && q.spk === 'cinderhorn') return 'armor';
+    return null;
+  }
+  shatter(o, x, v = 0) {
+    this.emit('crush', { i: o.i, x });
+    this.go(o, 'crush', 'shield');
+    o.lock = SHIELD.broken;
+    o.v = v;
+    o.guard = 0;
+    this.stop = 12;
+  }
+  go(q, st, cause = '') {
+    q.cause = cause;
     q.st = st;
     q.f = 0;
     q.done = false;
@@ -495,7 +584,10 @@ export class Fight {
     if (q.st === 'guard' || q.st === 'dash') q.rep = 0;
     q.f++;
     q.fresh++;
-    if (q.bufT > 0 && --q.bufT === 0) q.buf = null;
+    if (q.bufT > 0 && --q.bufT === 0) {
+      if (q.buf) this.refuse(q, q.buf);
+      q.buf = null;
+    }
     this.buffer(q, I);
     q.gOn = I.g ? q.gOn + 1 : 99;
     if (I.g && q.gOn > 98) q.gOn = 0;
@@ -522,7 +614,7 @@ export class Fight {
         q.f <= M.s + M.a &&
         !q.done &&
         !(q.shoot && q.st[0] === 'l') &&
-        Math.abs(o.x - q.x) <= M.reach + (lunge > 1 ? 1.4 : 0) + (this.live ? 1.2 : 0)
+        Math.abs(o.x - q.x) <= (M.touch ?? M.reach) + (lunge > 1 ? 1.4 : 0)
       ) {
         q.done = true;
         this.hit(q, o, M, q.st);
@@ -640,10 +732,14 @@ export class Fight {
         return;
     }
     if (q.buf === 's' && q.meter >= 100) return this.special(q);
-    if (q.buf === 's') q.buf = null;
-    if (q.buf === 'u') {
+    if (q.buf === 's') {
+      this.refuse(q, 's');
       q.buf = null;
-      if (q.M.sk && q.cd <= 0) return this.skill(q);
+    }
+    if (q.buf === 'u' && !(q.M.sk && q.cd > 0)) {
+      if (!q.M.sk) this.refuse(q, 'u');
+      q.buf = null;
+      if (q.M.sk) return this.skill(q);
     }
     if (q.buf === 't') {
       q.buf = null;
@@ -652,8 +748,7 @@ export class Fight {
         return this.go(q, 'gb');
       }
     }
-    if (q.buf === 'd' && q.dcd > 0) q.buf = null;
-    if (q.buf === 'd') {
+    if (q.buf === 'd' && !(q.dcd > 0)) {
       if (this.live) q.dcd = Math.round(DASH.again * (q.fs === 'assassin' ? 0.72 : q.o.trait === 'slick' ? 0.85 : 1));
       q.dd = q.bufMv || I.mv ? Math.sign(q.bufMv || I.mv) : -q.dir;
       q.buf = null;
@@ -671,6 +766,10 @@ export class Fight {
     }
     if (I.g) {
       if (q.st !== 'guard') this.go(q, 'guard');
+      if (this.P) {
+        q.guard -= SHIELD.drain * (q.fs === 'guardian' ? 0.5 : 1);
+        if (q.guard <= 0) return this.shatter(q, q.x);
+      }
       q.x += I.mv * 0.03;
       return;
     }
@@ -803,7 +902,7 @@ export class Fight {
       q.inv = 14;
       this.emit('swap', { i: q.i, x: q.x });
       if (!o.inv && o.st !== 'guard') {
-        this.go(o, 'stun');
+        this.go(o, 'stun', 'swap');
         o.lock = 26;
         o.v = 0;
         o.open = 40;
@@ -1067,7 +1166,7 @@ export class Fight {
       this.emit('miss', { i: o.i });
       if (this.P && o.st === 'dash' && o.f <= 9 && !M.sp && !M.echo && !(o.flurryT > this.t)) {
         o.flurryT = this.t + 90;
-        this.go(q, 'stun');
+        this.go(q, 'stun', 'dodge');
         q.lock = 62;
         q.v = 0;
         q.open = 70;
@@ -1094,6 +1193,29 @@ export class Fight {
         return false;
       }
     }
+    // two blows at the same moment: neither wins, and nobody is hurt
+    const OM = o.M[o.st];
+    if (
+      this.P &&
+      blow(name) &&
+      !M.echo &&
+      blow(o.st) &&
+      !(q.shoot && name !== 'h') &&
+      !(o.shoot && o.st !== 'h') &&
+      !o.done &&
+      o.f >= OM.s - SAME &&
+      o.f <= OM.s + OM.a &&
+      Math.abs(o.x - q.x) <= OM.touch
+    ) {
+      this.emit('clank', { i: q.i, x: (q.x + o.x) / 2, big: name === 'h' || o.st === 'h' ? 1 : 0 });
+      for (const z of this.p) {
+        this.go(z, 'hurt', 'clank');
+        z.lock = 15;
+        z.v = -z.dir * 0.42;
+      }
+      this.stop = 9;
+      return false;
+    }
     if (!M.unblock && q.rules.some((R) => R.through?.(q, name))) M = { ...M, unblock: 1 };
     const x = (q.x + o.x) / 2 + q.dir * 0.8,
       guarding = o.st === 'guard' || o.st === 'blocked',
@@ -1103,7 +1225,7 @@ export class Fight {
       this.sig('block', o, q, true);
       o.meter = Math.min(100, o.meter + 30);
       if (!M.sp) {
-        this.go(q, 'stun');
+        this.go(q, 'stun', 'parry');
         q.lock = 40;
         q.v = -q.dir * 0.16;
         q.open = 60;
@@ -1161,12 +1283,7 @@ export class Fight {
       q.meter = Math.min(100, q.meter + M.m * 0.4 * this.mk(q));
       o.meter = Math.min(100, o.meter + 5 * this.mk(o));
       if (o.guard <= 0) {
-        this.emit('crush', { i: o.i, x });
-        this.go(o, 'crush');
-        o.lock = 54;
-        o.v = q.dir * 0.25;
-        o.guard = 0;
-        this.stop = 12;
+        this.shatter(o, x, q.dir * 0.25);
       } else {
         this.emit('block', { i: o.i, x, big: M.big });
         this.sig('block', o, q, false);
@@ -1327,7 +1444,7 @@ export class Fight {
     if (q.slow > 0) q.slow--;
     if (q.open > 0) q.open--;
     if (q.st !== 'dash' && q.inv && !(this.live && q.inv > 2 && --q.inv > 2)) q.inv = 0;
-    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + (q.o.trait === 'hard' ? 0.5 : 0.25));
+    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + SHIELD.grow * (q.o.trait === 'hard' ? 2 : 1));
     q.meter = Math.min(100, q.meter + 0.05 * this.mk(q));
     if (q.burn > 0 && q.burn-- % 20 === 0) this.hurt(o, q, 1);
     if (q.poison > 0 && q.poison-- % 22 === 0) this.hurt(o, q, 1);
@@ -1406,7 +1523,7 @@ export class Brain {
     I.hh = r() < 0.55 ? 1 : 0;
     this.wait = Math.round(4 + (1 - L) * 15 * (0.6 + 0.8 * r()));
     const M = o.M[o.st],
-      threat = (M && o.f <= M.s + 1 && d < (M.reach || 10) + 1.5) || (o.st === 'sp' && d < 14);
+      threat = (M && o.f <= M.s + 1 && d < (M.touch ?? (M.reach || 10) + 1.2) + 0.3) || (o.st === 'sp' && d < 14);
     if (this.pun && !q.busy && d < 9.5) {
       this.pun = 0;
       I.l = 1;

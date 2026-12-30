@@ -3,7 +3,6 @@ import { Brawl, STASIS, exitFrom } from '../brawl.js';
 import { FINISH, finishOf } from '../stadiums.js';
 import { Brain, Fight, NONE } from '../fight.js';
 import { clamp } from '../run.js';
-import { other } from '../net.js';
 import { $, call, game, music, sfx, stage } from './core.js';
 import { habit, newMatch } from './prep.js';
 import { duo, phys } from './battle.js';
@@ -100,27 +99,6 @@ const up = (i) => {
 };
 export const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
-// asked for too soon: say how long, instead of doing nothing
-function waitSay() {
-  const s = STASIS.again - game.bt.since;
-  if (s <= 0 || game.bt.endT) return false;
-  call(`Freeze in ${Math.ceil(s)}`, '', 500, true);
-  return true;
-}
-
-// may time be stopped right now?
-export const mayFreeze = () =>
-  !game.bt.brink &&
-  !game.bt.thin &&
-  game.bt.began &&
-  !game.bt.sta &&
-  !game.bt.endT &&
-  game.bt.froze &&
-  game.bt.since > STASIS.again &&
-  apart() < STASIS.reach &&
-  up(0) &&
-  up(1);
-
 // ---- stasis: time stops, and the fighters come out of the metal ----
 function burstOut(i, out) {
   const B = game.bt.pl.bodies[i].s,
@@ -132,10 +110,10 @@ function burstOut(i, out) {
   energy.column(i, [B[0], B[1], B[2]], out);
 }
 
-export function freeze(by) {
+export function freeze() {
   music.grab();
   if (game.bt.mir && !game.bt.far) {
-    game.bt.out.push({ z: other(by) });
+    game.bt.out.push({ z: -1 });
     game.bt.mir.fresh();
   }
   const f = game.bt.f,
@@ -179,13 +157,7 @@ export function freeze(by) {
     p[1] *= m / o[0];
     return true;
   };
-  if (by >= 0) {
-    const q = f.p[1 - by];
-    f.go(q, 'stun');
-    q.lock = 30;
-    q.v = 0;
-  }
-  game.bt.sta = { t: 0, len: STASIS.len + (game.run.has('bell') ? 60 : 0), by, ko: -1, tk: 0, u: 0 };
+  game.bt.sta = { t: 0, len: STASIS.len + (game.run.has('bell') ? 60 : 0), by: -1, ko: -1, tk: 0, u: 0 };
   game.bt.scale = 0;
   game.bt.acc = 0;
   game.hit = {};
@@ -202,14 +174,7 @@ export function freeze(by) {
   sfx.tone(1900, 240, 0.5, 0.3, 'sine');
   sfx.tone(950, 118, 0.6, 0.25, 'triangle');
   sfx.noise(5200, 1.2, 0.5, 0.22, 'bandpass', 0, 300);
-  by < 0
-    ? call('Clash', '', 650, true)
-    : shout(
-        'hit',
-        by,
-        'Freeze',
-        by ? (duo() ? 'Player 2' : game.foe.net ? game.foe.rival : game.foe.rival.split(' ')[0]) : duo() ? 'Player 1' : 'Your move',
-      );
+  call('Clash', '', 650, true);
   document.body.classList.add('stasis');
   keysHud();
 }
@@ -411,34 +376,7 @@ export function liveFight(dt) {
       up(1) &&
       (game.bt.since > STASIS.auto || (clash > STASIS.huge && game.bt.since > STASIS.soon) || (!game.bt.froze && pl.t > 0.65))
     )
-      return freeze(-1);
-    if (I.f) {
-      if (mayFreeze()) return freeze(0);
-      sfx.play('no');
-      if (game.bt.froze && !waitSay() && apart() >= STASIS.reach) call('Too far apart', '', 500, true);
-    }
-    if (game.foe.versus) {
-      const J = input2();
-      if (J.f) {
-        if (mayFreeze()) return freeze(1);
-        if (!game.foe.net) {
-          sfx.play('no');
-          waitSay();
-        }
-      }
-      return;
-    }
-    // the rival calls it when your top is lined up with a way out
-    if (mayFreeze() && Math.random() < dt * game.foe.ai * 1.5) {
-      const [a, b] = pl.bodies,
-        x = exitFrom(
-          game.bt.ar,
-          stage.fades?.map((F) => F.v),
-          a.s,
-        ),
-        ok = x != null && Math.abs(wrap(x - Math.atan2(a.s[1] - b.s[1], a.s[0] - b.s[0]))) < 0.8;
-      if (ok || Math.random() < 0.12) return freeze(1);
-    }
+      return freeze();
     return;
   }
   {

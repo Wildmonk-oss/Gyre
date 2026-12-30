@@ -27,7 +27,7 @@ import { finish } from './result.js';
 import { netKey } from './online.js';
 import { farFight, farRate, netBout, netPulls, netSet, netSnap, passOn } from './netfight.js';
 
-export const LANE = ['#f0442c', '#2f8fff'];
+export const LANE = ['#2f8fff', '#f0442c'];
 let jid = 0;
 const LC = LANE.map((c) => new THREE.Color(c));
 export const cam = { az: -1.4, el: 0.7, dist: 62, tx: 0, ty: 0, tz: 1 };

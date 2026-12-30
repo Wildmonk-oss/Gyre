@@ -62,7 +62,7 @@ vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuz
  if(coat>.3||met>.3) c=mix(c,vec3(1.),smoothstep(-s,s,nh-.972)*.85);
  float f=(1.-nv)*(.35+.65*smoothstep(-.2,.5,dot(n0,vec3(.80,.35,.45)))), o=max(fwidth(f),.01); c=mix(c,mix(rim*1.7,vec3(.20,.75,.80),.55),smoothstep(-o,o,f-.66)*.8); return c; }
 vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
-const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye;
+const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye; uniform vec4 tone;
 ${DETAIL} ${LIGHT}
 void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=-n0; float K=floor(vD.x+.5); vec3 t=vec3(0.,1.,metal>.5?.8:.3), B=base;
  if(glow<.01){
@@ -70,7 +70,7 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=
   else if(K==2.){ float z=(abs(vL.z)-vD.y)/max(vD.z,.001), e=smoothstep(.05,.35,z)*(1.-smoothstep(.80,.99,z)); t.y=1.+.30*e; if(skin>4.5&&skin<5.5&&metal<.5){ float q=(vL.x*.8+abs(vL.y)*1.1)*9., f=1.-smoothstep(.2,.6,fwidth(q)); t.y-=(.16*smoothstep(.3,.5,abs(fract(q)-.5)))*f; t.x=abs(fract(q)-.5)*.02*f; } else { float s=n2(vL.xy*vec2(1.3,9.)); t.y+=(s-.5)*.12; if(skin>5.5&&skin<6.5) t.y-=.16*smoothstep(.55,.62,n2(vL.xy*2.6)); } }
   else if(K==3.){ float a=atan(vL.y,vL.x), g=max(vD.y,.2), N=max(5.,floor(6.2832*g*2.6)); vec2 q=vec2(a*g,vL.z); t=hide(metal>.5?0.:skin,q,N/(6.2832*g)); if(metal>.5){ float s=n2(vec2(q.x*2.5,q.y*26.)); t=vec3(0.,.92+.16*s,.8); } }
  }
- vec3 n=n0, c=lit(B*mix(1.,t.y,.55),n0,n,v,t.z,metal); c+=base*glow; c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+ vec3 n=n0, c=lit(B*mix(1.,t.y,.55),n0,n,v,t.z,metal); c+=base*glow; c=mix(c,tone.rgb*(.35+1.5*pow(1.-clamp(dot(n0,v),0.,1.),1.4)+.5*dot(c,vec3(.3,.6,.1))),tone.a*.62); c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float q=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(q<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 // A sculpted fighter (tools/blender): one skin over all the joints, painted by the same five colours, with the light that reaches each fold worked out beforehand.
 const VM = `#include <common>
 #include <skinning_pars_vertex>
@@ -79,7 +79,7 @@ attribute vec4 color,_det; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; void ma
  mat4 sm=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w); sm=bindMatrixInverse*sm*bindMatrix; P=(sm*vec4(P,1.)).xyz; N=mat3(sm)*N;
 #endif
  vec4 w=modelMatrix*vec4(P,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*N); gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FM = `precision highp float; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin;
+const FM = `precision highp float; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin; uniform vec4 tone;
 ${DETAIL} ${LIGHT}
 // the hide laid on from three sides at rest, so it runs unbroken over every joint; w says whether it runs down the body or along it
 vec3 wrap(float K,vec3 p,vec3 n,float w){ vec3 a=pow(abs(n),vec3(5.)); a/=a.x+a.y+a.z; vec3 o=vec3(0.); float s=0.; for(int i=0;i<3;i++){ float m=i==0?a.x:i==1?a.y:a.z; if(m>.12){ o+=hide(K,i==0?p.yz:i==1?(w>.5?p.zx:p.xz):p.yx,3.)*m; s+=m; } } return o/s; }
@@ -99,7 +99,7 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=cla
  vec3 n=n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
  vec3 c=mat(B*mix(1.,t.y,.5),n0,n,v,ro,met,coat,fuzz);
  { float a=max(fwidth(ao),.02); c*=mix(vec3(.50,.40,.68),vec3(1.),smoothstep(-a,a,ao-.34)); } c*=1.-.75*smoothstep(.30,.42,-ed); c+=B*g;
- c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+ c=mix(c,tone.rgb*(.35+1.5*pow(1.-clamp(dot(n0,v),0.,1.),1.4)+.5*dot(c,vec3(.3,.6,.1))),tone.a*.62); c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
 // the models are stored gzipped, which makes them well under half the size to fetch
 const unzip = async (b) =>
@@ -157,6 +157,7 @@ export class Kit {
     this.eye = { value: new V3(0, -40, 8) };
     this.flash = { value: 0 };
     this.ghost = { value: 0 };
+    this.tone = { value: new THREE.Vector4(1, 1, 1, 0) }; // the colour of what they are right now, and how strongly
     this.rim = { value: C(colors[2]).multiplyScalar(0.55) };
     const m = (c, o = {}) =>
       new THREE.ShaderMaterial({
@@ -168,6 +169,7 @@ export class Kit {
           flash: this.flash,
           eye: this.eye,
           ghost: this.ghost,
+          tone: this.tone,
           skin: this.skin,
         },
         vertexShader: VS,
@@ -187,9 +189,9 @@ export class Kit {
     this.dark2 = m(dk, { two: 1 });
     this.acc2 = m(colors[2], { two: 1 });
     this.ink = new THREE.ShaderMaterial({
-      uniforms: { w: { value: 0.1 } },
+      uniforms: { w: { value: 0.1 }, tone: this.tone },
       vertexShader: OV,
-      fragmentShader: 'void main(){ gl_FragColor=vec4(.010,.008,.022,1.); }',
+      fragmentShader: 'uniform vec4 tone; void main(){ gl_FragColor=vec4(mix(vec3(.010,.008,.022),tone.rgb*1.5,tone.a),1.); }',
       side: THREE.BackSide,
     });
     this.C = colors;
@@ -205,6 +207,7 @@ export class Kit {
         eye: this.eye,
         flash: this.flash,
         ghost: this.ghost,
+        tone: this.tone,
         skin: this.skin,
       },
       vertexShader: VM,
