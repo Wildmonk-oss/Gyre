@@ -65,6 +65,15 @@ for (const [p, team] of teams) {
 }
 for (const [p] of teams) await p.waitForSelector('#launch', { timeout: 90000 });
 for (const [p] of teams) await autoplay(p);
+const tags = (p) => until(p, () => __gb.mode === 'battle' && [...document.querySelectorAll('#hud .who')].map((e) => e.textContent), 120);
+const [hersSee, hisSee] = await Promise.all([tags(ada), tags(ben)]);
+ok(
+  `both screens agree who is P1 (${hersSee}; ${hisSee})`,
+  hersSee?.length === 2 &&
+    hisSee?.length === 2 &&
+    hersSee[0].replace(' You', '') === hisSee[1] &&
+    hisSee[0].replace(' You', '') === hersSee[1],
+);
 const over = () => {
   const end = __gb.mode === 'menu' && document.querySelector('#nend') && document.querySelector('#ui .panel');
   return end && { title: end.querySelector('h2').textContent, score: end.innerText.match(/(\d+) to (\d+)/)?.slice(1) };

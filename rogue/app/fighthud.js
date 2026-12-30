@@ -5,7 +5,7 @@ import { styleSay } from '../styles.js';
 import { clamp } from '../run.js';
 import { KITS } from '../kits.js';
 import { $, call, esc, game, hud, sfx, stage } from './core.js';
-import { LANE, duo } from './battle.js';
+import { LANE, badge, duo, people, seatOf } from './battle.js';
 import { abHud, abTick, saveHud, set } from './spinhud.js';
 import { ring } from './events.js';
 import { mayFreeze } from './stasis.js';
@@ -27,11 +27,11 @@ export function liveHud() {
       return `<div class="sg${K.pips ? ' pips' : ''}" style="--n:${K.pips || 1}"><em>${K.name}</em><i><u></u></i></div>`;
     },
     card = (i) =>
-      `<div class="card live ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(game.bt.cfg.specs[i].name)}</b><div class="bar spin" data-l="Spin" style="--s:${i && game.foe.type === 'boss' ? 4 : 3}"><u></u><i class="safe"></i></div><div class="pins" aria-label="Lock pins"><i></i><i></i><i></i></div><div class="bar sm sup" data-l="Special" style="--c:#ffd12e"><u></u></div><small></small>${sg(i)}</div>`;
+      `<div class="card live ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${badge(i)}${esc(game.bt.cfg.specs[i].name)}</b><div class="bar spin" data-l="Spin" style="--s:${i && game.foe.type === 'boss' ? 4 : 3}"><u></u><i class="safe"></i></div><div class="pins" aria-label="Lock pins"><i></i><i></i><i></i></div><div class="bar sm sup" data-l="Special" style="--c:#ffd12e"><u></u></div><small></small>${sg(i)}</div>`;
   hud.innerHTML =
     card(0) +
     card(1) +
-    `<div id="match"></div>${duo() ? '<div class="who p1">P1</div><div class="who p2">P2</div>' : ''}<div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="abs" class="live"></div><div id="ice" hidden><i></i><b></b></div><div id="you">You</div><div id="keys" class="live"></div>` +
+    `<div id="match"></div>${people() ? [0, 1].map((i) => `<div class="who p${seatOf(i) + 1}">P${seatOf(i) + 1}${game.foe.net && !i ? ' You' : ''}</div>`).join('') : ''}<div id="qte" hidden></div><div id="combo" class="a"></div><div id="combo" class="b"></div><div id="abs" class="live"></div><div id="ice" hidden><i></i><b></b></div><div id="you">You</div><div id="keys" class="live"></div>` +
     PAD.replace('id="pad"', `id="pad" class="live${game.bt.f.p[0].M.sk ? '' : ' noskill'}"`).replace(
       '</div>',
       '<div id="stick"><i></i></div><button data-k="f" class="freeze">Freeze</button></div>',
@@ -40,6 +40,7 @@ export function liveHud() {
   score_();
   abHud();
   document.body.classList.toggle('duo', duo());
+  document.body.classList.toggle('people', people());
   $('#pad')
     .querySelectorAll('button')
     .forEach((b) => {
@@ -239,7 +240,7 @@ export function lipHud(dt) {
 }
 
 export function overHud() {
-  if (duo())
+  if (people())
     document.querySelectorAll('#hud .who').forEach((q, i) => {
       const S = game.bt.sta,
         P = game.bt.pl.bodies[i],

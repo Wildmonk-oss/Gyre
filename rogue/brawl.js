@@ -310,20 +310,18 @@ export class Brawl {
         x = A ? A[0] : P[i][0] - P[j][0],
         y = A ? A[1] : P[i][1] - P[j][1],
         l = Math.hypot(x, y) || 1;
-      this.add(
-        i,
-        x / l,
-        y / l,
+      const shove =
         v *
-          (b.knock || 1) *
-          this.edge[j] *
-          this.mul[j][1] *
-          this.grown(j) *
-          this.heft(j) *
-          (this.bit[i].held || 1) *
-          (this.f.p[i].G?.has('roller') ? 0.75 : 1) *
-          (this.f.p[j].G?.has('stage') && this.f.p[j].o.stage === 'low' && this.f.p[j].st === 'h' ? 1.2 : 1),
-      );
+        (b.knock || 1) *
+        this.edge[j] *
+        this.mul[j][1] *
+        this.grown(j) *
+        this.heft(j) *
+        (this.bit[i].held || 1) *
+        (this.f.p[i].G?.has('roller') ? 0.75 : 1) *
+        (this.f.p[j].G?.has('stage') && this.f.p[j].o.stage === 'low' && this.f.p[j].st === 'h' ? 1.2 : 1);
+      this.add(i, x / l, y / l, shove);
+      this.ease(j, shove);
       this.blows[i]++;
     }
     if (P) {
@@ -335,6 +333,15 @@ export class Brawl {
     const F = this.force[i];
     F[0] += x * v;
     F[1] += y * v;
+  }
+  // tug of war: a blow you land takes as much off the push waiting in your own top as it puts into theirs
+  ease(i, v) {
+    const F = this.force[i],
+      l = Math.hypot(F[0], F[1]);
+    if (!l) return;
+    const k = Math.max(0, 1 - v / l);
+    F[0] *= k;
+    F[1] *= k;
   }
   // one frame. on: time is stopped
   tick(on) {
