@@ -43,3 +43,5 @@ writes `rogue/models/serpent.glb`. It takes about five seconds.
 | `motes` `pearl` | drifting `fire` or `water`; the dragon's pearl |
 
 `F.up F.fo F.hand` map points from a limb's own space (upper arm and forearm run along +z, elbow points +x; the hand runs along +x, palm down) into the body's. `F.sh F.el F.ha F.hd` are the joints.
+
+The `.glb` files in `rogue/models` are gzipped. To open one in another program, unpack it first: `gzip -dc rogue/models/bull.glb > /tmp/bull.glb`.

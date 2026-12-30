@@ -83,7 +83,9 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=cla
  { float a=max(fwidth(ao),.02); c*=mix(vec3(.50,.40,.68),vec3(1.),smoothstep(-a,a,ao-.34)); } c*=1.-.75*smoothstep(.30,.42,-ed); c+=B*g;
  c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
-export async function fetchSculpt(look, url, Loader) { const g = await new Loader().loadAsync(url), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
+// the models are stored gzipped, which makes them well under half the size to fetch
+const unzip = async b => new Uint8Array(b, 0, 2)[0] === 31 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b;
+export async function fetchSculpt(look, url, Loader) { const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url); const g = await new Loader().parseAsync(await unzip(await r.arrayBuffer()), ''), o = {}; g.scene.traverse(m => { if (m.isMesh) { o[m.name] = m.geometry; if (m.userData.rig) o.rig = m.userData.rig; } }); SCULPT[look] = o; }
 // Armour comes off in pieces. The model file lists where each piece's triangles are (rig.parts), so a fighter in half its armour is the same points with a
 // shorter list of triangles: nothing is loaded or copied. 'bare:arms' is what shows only when that piece is off (bare hands under the gauntlets).
 export const ARMOUR = ['head', 'shoulders', 'arms', 'legs'];

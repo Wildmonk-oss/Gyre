@@ -7,7 +7,7 @@ feather, claw) are laid over it as clean separate surfaces. Everything is bound 
 The model has no colours of its own, only which of the fighter's five goes where, so it follows the paint of the top it stands on:
   COLOR_0 = main, acc, steel, glow (what is left is dark)     _DET = open to the light, how far along a horn, how sharp the edge (on hair: how far round the lock), 1 for a smooth claw
 """
-import contextlib, json, math, struct
+import gzip, contextlib, json, math, struct
 import bpy, bmesh
 import numpy as np
 from mathutils import Vector
@@ -244,8 +244,8 @@ class Fighter:
         def open_(T, p, D): r = [T.ray_cast(p, Vector(d), far)[3] for d in D.tolist()]; w = H[:, 2]; return 1 - (w * [0 if q is None else 1 - (q / far) ** .7 for q in r]).sum() / w.sum()
         for i in range(len(v)): N = n[i]; x = unit(np.cross(N, [0, 0, 1] if abs(N[2]) < .9 else [1, 0, 0])); D = H @ np.array([x, np.cross(N, x), N]); p = Vector(v[i] + N * .035); pt = at_[i]; ao[i] = open_(T, p, D) if not two or pt > 4 else open_(full, p, D) if pt else .7 * open_(T, p, D) + .3 * open_(full, p, D)      # what may be bared is not left black where the plate sat
         I = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, I, 1); w /= w.sum(1)[:, None]; w8 = np.round(w * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); I[w8 == 0] = 0; q8 = lambda x: np.round(np.clip(x, 0, 1) * 255).astype(np.uint8)
-        c = c / np.maximum(1, c.sum(1))[:, None]; P = v.astype('<f4'); B, V, Ac = b'', [], []
+        c = c / np.maximum(1, c.sum(1))[:, None]; P = (np.round(v * 512) / 512).astype('<f4'); B, V, Ac = b'', [], []
         def put(a, typ, ct, target=34962, stride=None, **o): nonlocal B; V.append(dict(buffer=0, byteOffset=len(B), byteLength=a.nbytes, target=target, **({'byteStride': stride} if stride else {}))); B += a.tobytes() + b'\0' * (-a.nbytes % 4); Ac.append(dict(bufferView=len(V) - 1, componentType=ct, count=len(a) if target == 34962 else a.size, type=typ, **o)); return len(Ac) - 1
         nb = np.zeros((len(v), 4), np.int8); nb[:, :3] = np.round(n * 127); at = dict(POSITION=put(P, 'VEC3', 5126, min=P.min(0).tolist(), max=P.max(0).tolist()), NORMAL=put(nb, 'VEC3', 5120, stride=4, normalized=True), COLOR_0=put(q8(c[:, [0, 2, 3, 4]]), 'VEC4', 5121, normalized=True), _DET=put(q8(np.stack([ao, u, k, z], 1)), 'VEC4', 5121, normalized=True), JOINTS_0=put(I.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=put(w8.astype(np.uint8), 'VEC4', 5121, normalized=True))
         big = len(v) > 65535; idx = put(t.ravel().astype('<u4' if big else '<u2'), 'SCALAR', 5125 if big else 5123, 34963); J = dict(asset=dict(version='2.0', generator='gyre tools/blender'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name='skin', mesh=0, rotation=[-math.sqrt(.5), 0, 0, math.sqrt(.5)])], meshes=[dict(name='skin', extras=dict(rig=s.rig), primitives=[dict(attributes=at, indices=idx)])], accessors=Ac, bufferViews=V, buffers=[dict(byteLength=len(B))])
-        js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(b'glTF' + struct.pack('<II', 2, 28 + len(js) + len(B)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(B)) + b'BIN\0' + B); print('  '.join(f'{k} {q[1] // 3}' for k, q in s.rig.get('parts', {}).items())); print(f'{path}: {len(t)} triangles, {len(v)} points, {len(s.bones)} joints, {(len(js) + len(B)) // 1024} KB')
+        js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(gzip.compress(b'glTF' + struct.pack('<II', 2, 28 + len(js) + len(B)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(B)) + b'BIN\0' + B, 9, mtime=0)); print('  '.join(f'{k} {q[1] // 3}' for k, q in s.rig.get('parts', {}).items())); print(f'{path}: {len(t)} triangles, {len(v)} points, {len(s.bones)} joints, {(len(js) + len(B)) // 1024} KB')
