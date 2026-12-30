@@ -3,40 +3,194 @@
 import { ARENA_PRESETS, makeArena } from '../physics.js';
 // railOpen: the rail stops short of the corner pockets as well as the main mouth, so a top that is knocked at one can get there
 // kicks: where the rail bends in toward the middle (physics.js). A top riding the line runs into the hollow and is thrown across the ring. [angle, half the nose, a flank, depth]
-const KICK = [[62, 7, 24, .24]], base = { ...ARENA_PRESETS.tourney, railOpen: true, kicks: KICK, smooth: [[182, 46]] }, over = ARENA_PRESETS.overdrive;
-ARENA_PRESETS.xline = { ...base, name: 'Rail Square', note: 'The rail kicks in at one corner and throws you across. The bare stretch on the left is for resting on.' };
-ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: .6 };
-ARENA_PRESETS.xring = { ...over, floor: 'bowlwide', kicks: [[90, 8, 26, .24]], smooth: [[200, 44], [-20, 44]], name: 'Dash Ring', note: 'Round railed bowl with one pocket, a kick at the top and a smooth stretch either side.' };
+const KICK = [[62, 7, 24, 0.24]],
+  base = { ...ARENA_PRESETS.tourney, railOpen: true, kicks: KICK, smooth: [[182, 46]] },
+  over = ARENA_PRESETS.overdrive;
+ARENA_PRESETS.xline = {
+  ...base,
+  name: 'Rail Square',
+  note: 'The rail kicks in at one corner and throws you across. The bare stretch on the left is for resting on.',
+};
+ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: 0.6 };
+ARENA_PRESETS.xring = {
+  ...over,
+  floor: 'bowlwide',
+  kicks: [[90, 8, 26, 0.24]],
+  smooth: [
+    [200, 44],
+    [-20, 44],
+  ],
+  name: 'Dash Ring',
+  note: 'Round railed bowl with one pocket, a kick at the top and a smooth stretch either side.',
+};
 // Each of these borrows a gimmick from a real X stadium, at our tops' size.
-ARENA_PRESETS.xinf = { ...over, shape: 'oval', floor: 'bowlwide', name: 'Infinity Loop', note: 'Two exits, two rails. A dash comes back round twice as soon.', pockets: 2, mouth: .7, railGaps: [[-90, 46], [90, 46]], dashGap: 1.5, kicks: [[0, 7, 22, .22], [180, 7, 22, .22]], smooth: [[48, 26], [-132, 26]] };
-ARENA_PRESETS.xdrop = { ...base, name: 'Drop Tower', note: 'The kick in the rail throws you into the air. Where you come down is anybody’s guess.', mouth: .75, hop: .55 };
-ARENA_PRESETS.xdouble = { ...base, name: 'Double Line', note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.', mouth: .75, pit: { R: .058, every: 9, open: 4, first: 4 } };
-ARENA_PRESETS.xgates = { ...base, name: 'Three Gates', note: 'Three knockout corners and a wide mouth. Short, violent fights.', pockets: 7, mouth: .9, kicks: [[98, 7, 24, .24]], smooth: [[178, 34]] };
+ARENA_PRESETS.xinf = {
+  ...over,
+  shape: 'oval',
+  floor: 'bowlwide',
+  name: 'Infinity Loop',
+  note: 'Two exits, two rails. A dash comes back round twice as soon.',
+  pockets: 2,
+  mouth: 0.7,
+  railGaps: [
+    [-90, 46],
+    [90, 46],
+  ],
+  dashGap: 1.5,
+  kicks: [
+    [0, 7, 22, 0.22],
+    [180, 7, 22, 0.22],
+  ],
+  smooth: [
+    [48, 26],
+    [-132, 26],
+  ],
+};
+ARENA_PRESETS.xdrop = {
+  ...base,
+  name: 'Drop Tower',
+  note: 'The kick in the rail throws you into the air. Where you come down is anybody’s guess.',
+  mouth: 0.75,
+  hop: 0.55,
+};
+ARENA_PRESETS.xdouble = {
+  ...base,
+  name: 'Double Line',
+  note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.',
+  mouth: 0.75,
+  pit: { R: 0.058, every: 9, open: 4, first: 4 },
+};
+ARENA_PRESETS.xgates = {
+  ...base,
+  name: 'Three Gates',
+  note: 'Three knockout corners and a wide mouth. Short, violent fights.',
+  pockets: 7,
+  mouth: 0.9,
+  kicks: [[98, 7, 24, 0.24]],
+  smooth: [[178, 34]],
+};
 // A round table with nothing beyond it. The wall is twelve panels, and every knock wears one thinner until it is gone.
-ARENA_PRESETS.xsumo = { name: 'Fading Sumo', note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.', shape: 'round', floor: 'bowl', rail: false, pockets: 0, wall: 34, fade: 12, depth: .75, rpm: 0 };
+ARENA_PRESETS.xsumo = {
+  name: 'Fading Sumo',
+  note: 'Every hit on the wall fades that panel. Once it is gone, so is whoever goes through it.',
+  shape: 'round',
+  floor: 'bowl',
+  rail: false,
+  pockets: 0,
+  wall: 34,
+  fade: 12,
+  depth: 0.75,
+  rpm: 0,
+};
 // The same stadiums with something built into them (arenafx.js). The plain ones stay in the draw beside them.
-const P = ARENA_PRESETS; Object.assign(P, {
-  xcharge: { ...P.xline, name: 'Live Rail', note: 'The rail charges as you play. Touch it once it is glowing and you are fired clean across the ring.', gim: 'charge' },
-  xpress: { ...P.xring, name: 'The Press', note: 'Every few seconds a ring of plates closes in, then lets go. Nothing gets out while it holds.', gim: 'press' },
-  xturn: { ...P.xring, name: 'Turntable', note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.', gim: 'turn' },
-  xportal: { ...P.xinf, name: 'Two Doors', note: 'Go in one door and come out of the other, faster, and headed for the middle.', gim: 'portal' },
-  xpiston: { ...P.xline, name: 'Piston Yard', note: 'Five pads in the floor. A lit one is about to throw whoever is on it over the middle.', mouth: .75, gim: 'piston' },
-  xpop: { ...P.xline, name: 'Trap Line', note: 'There is no rail until somebody runs over the button. Then it springs up for seven seconds, and everything gets faster.', mouth: .8, dashGap: 1.5, gim: 'pop' },
-  xorder: { ...P.xgates, name: 'Gate Run', note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.', gim: 'order', seq: [1, 0, 1, 0, 1, 1, 1, 0, 0] },
+const P = ARENA_PRESETS;
+Object.assign(P, {
+  xcharge: {
+    ...P.xline,
+    name: 'Live Rail',
+    note: 'The rail charges as you play. Touch it once it is glowing and you are fired clean across the ring.',
+    gim: 'charge',
+  },
+  xpress: {
+    ...P.xring,
+    name: 'The Press',
+    note: 'Every few seconds a ring of plates closes in, then lets go. Nothing gets out while it holds.',
+    gim: 'press',
+  },
+  xturn: {
+    ...P.xring,
+    name: 'Turntable',
+    note: 'The floor turns, and keeps changing its mind. The arrows blink before it does.',
+    gim: 'turn',
+  },
+  xportal: {
+    ...P.xinf,
+    name: 'Two Doors',
+    note: 'Go in one door and come out of the other, faster, and headed for the middle.',
+    gim: 'portal',
+  },
+  xpiston: {
+    ...P.xline,
+    name: 'Piston Yard',
+    note: 'Five pads in the floor. A lit one is about to throw whoever is on it over the middle.',
+    mouth: 0.75,
+    gim: 'piston',
+  },
+  xpop: {
+    ...P.xline,
+    name: 'Trap Line',
+    note: 'There is no rail until somebody runs over the button. Then it springs up for seven seconds, and everything gets faster.',
+    mouth: 0.8,
+    dashGap: 1.5,
+    gim: 'pop',
+  },
+  xorder: {
+    ...P.xgates,
+    name: 'Gate Run',
+    note: 'The Xtreme door keeps a rhythm: quick, quick, long. Learn it and you can aim for it.',
+    gim: 'order',
+    seq: [1, 0, 1, 0, 1, 1, 1, 0, 0],
+  },
 });
-export const RAIL_ARENAS = [['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder', 'xpop'], ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge', 'xpop'], ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder']];
+export const RAIL_ARENAS = [
+  ['xtight', 'xline', 'xring', 'xsumo', 'xcharge', 'xpiston', 'xorder', 'xpop'],
+  ['xinf', 'xdrop', 'xdouble', 'xsumo', 'xgates', 'xpress', 'xturn', 'xportal', 'xcharge', 'xpop'],
+  ['xdrop', 'xdouble', 'xsumo', 'xline', 'xportal', 'xpress', 'xturn', 'xpiston', 'xorder'],
+];
 // Two regions to an act, and each keeps its own kinds of ring (worldmap.js paints them, places.js builds them)
-export const REGION_ARENAS = [[['xtight', 'xline', 'xring', 'xgates'], ['xpop', 'xturn', 'xinf', 'xsumo']], [['xcharge', 'xline', 'xdrop', 'xdouble'], ['xpiston', 'xpress', 'xgates', 'xpop']], [['xorder', 'xsumo', 'xring', 'xdouble'], ['xportal', 'xcharge', 'xpress', 'xdrop', 'xinf']]], SEAM = 4;
+export const REGION_ARENAS = [
+    [
+      ['xtight', 'xline', 'xring', 'xgates'],
+      ['xpop', 'xturn', 'xinf', 'xsumo'],
+    ],
+    [
+      ['xcharge', 'xline', 'xdrop', 'xdouble'],
+      ['xpiston', 'xpress', 'xgates', 'xpop'],
+    ],
+    [
+      ['xorder', 'xsumo', 'xring', 'xdouble'],
+      ['xportal', 'xcharge', 'xpress', 'xdrop', 'xinf'],
+    ],
+  ],
+  SEAM = 4;
 // The four finishes of the X format, and what each is worth. First to four takes the match, seven for a boss.
 // The Over pockets are always open, level with the floor. Only the Xtreme zone has a door, on a clock that stands still while time does: shut at the start, then open and shut in turn.
 // seq: a rhythm of its own, in half beats, 1 for open.
-export const LIPS = { first: 5, swap: 2.6, move: .35 };
-export const lipAt = (k, t, seq) => { const u = t - LIPS.first,  W = seq ? LIPS.swap / 2 : LIPS.swap, n = Math.floor(u / W), up = i => i < 0 || (seq ? !seq[i % seq.length] : i % 2 === 1) ? 1 : 0; if (k > 0) return 0; if (n < 0) return 1; const f = Math.min(1, (u - n * W) / LIPS.move); return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f); };
+export const LIPS = { first: 5, swap: 2.6, move: 0.35 };
+export const lipAt = (k, t, seq) => {
+  const u = t - LIPS.first,
+    W = seq ? LIPS.swap / 2 : LIPS.swap,
+    n = Math.floor(u / W),
+    up = (i) => (i < 0 || (seq ? !seq[i % seq.length] : i % 2 === 1) ? 1 : 0);
+  if (k > 0) return 0;
+  if (n < 0) return 1;
+  const f = Math.min(1, (u - n * W) / LIPS.move);
+  return up(n - 1) + (up(n) - up(n - 1)) * f * f * (3 - 2 * f);
+};
 export const FINISH = { spin: ['Spin finish', 1], burst: ['Burst finish', 2], over: ['Over finish', 2], xtreme: ['Xtreme finish', 3] };
 // Which way did it go out? The wide mouth is the Xtreme zone; every other exit, and any other way of leaving, is Over.
 export function finishOf(over, ar) {
-  if (!over || over.winner < 0) return null; const h = over.how; if (h === 'Burst' || h === 'Shattered') return 'burst'; if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
-  if (h === 'Ring out' && ar.gap && over.p) { const a = Math.atan2(over.p[1], over.p[0]), T = Math.PI * 2; let best = 0, d = 9; ar.gap.forEach((g, i) => { let q = a - (g[0] + g[1] / 2); q -= Math.round(q / T) * T; q = Math.max(0, Math.abs(q) - g[1] / 2); if (q < d) { d = q; best = i; } }); return best === 0 ? 'xtreme' : 'over'; } return 'over';
+  if (!over || over.winner < 0) return null;
+  const h = over.how;
+  if (h === 'Burst' || h === 'Shattered') return 'burst';
+  if (h !== 'Ring out' && h !== 'Fly out') return 'spin';
+  if (h === 'Ring out' && ar.gap && over.p) {
+    const a = Math.atan2(over.p[1], over.p[0]),
+      T = Math.PI * 2;
+    let best = 0,
+      d = 9;
+    ar.gap.forEach((g, i) => {
+      let q = a - (g[0] + g[1] / 2);
+      q -= Math.round(q / T) * T;
+      q = Math.max(0, Math.abs(q) - g[1] / 2);
+      if (q < d) {
+        d = q;
+        best = i;
+      }
+    });
+    return best === 0 ? 'xtreme' : 'over';
+  }
+  return 'over';
 }
 export const BOSS_ARENAS = ['xcharge', 'xdouble', 'xportal'];
 // is the Double Line's centre down at this moment of the battle?
@@ -60,9 +214,49 @@ export const THEMES = {
 };
 
 // the ring seen from straight above, 100 across: its wall, and the ways out of it
-const DRAWN = {}; export function arenaShape(id) {
-  if (DRAWN[id]) return DRAWN[id]; const A = makeArena(id), o = [0, 0, 0, 0], at = (a, k = 1) => { A.rho(Math.cos(a), Math.sin(a), o); const r = 50 / o[0] * k; return `${(Math.cos(a) * r).toFixed(1)} ${(-Math.sin(a) * r).toFixed(1)}`; }, arc = (a, w, n) => Array.from({ length: n + 1 }, (_, i) => at(a + w * i / n)).join('L');
+const DRAWN = {};
+export function arenaShape(id) {
+  if (DRAWN[id]) return DRAWN[id];
+  const A = makeArena(id),
+    o = [0, 0, 0, 0],
+    at = (a, k = 1) => {
+      A.rho(Math.cos(a), Math.sin(a), o);
+      const r = (50 / o[0]) * k;
+      return `${(Math.cos(a) * r).toFixed(1)} ${(-Math.sin(a) * r).toFixed(1)}`;
+    },
+    arc = (a, w, n) => Array.from({ length: n + 1 }, (_, i) => at(a + (w * i) / n)).join('L');
   // the rail inside it: toothed stretches solid, bare ones thin, nothing where it stops
-  const L = A.rail, T = Math.PI * 2, inn = (G, a) => (G || []).some(([s, w]) => { let q = a - s; q -= Math.floor(q / T) * T; return q < w; }); let rail = ''; if (L) { const N = 180, kind = i => { const a = (i + .5) / N * T; return inn(L.gap, a) ? 0 : inn(L.smooth, a) ? 1 : 2; }, pt = i => { const a = i / N * T; return at(a, L.R / A.R * (L.bend ? L.bend(a) : 1)); }; for (let i = 0; i < N;) { const k = kind(i); let j = i, d = 'M' + pt(i); while (j < N && kind(j) === k) d += 'L' + pt(++j); if (k) rail += `<path d="${d}" fill="none" stroke="var(--rl,#ffc21a)" stroke-width="${k > 1 ? 4.5 : 1.8}" stroke-linejoin="round"/>`; i = j; } }
-  return DRAWN[id] = { rail, out: `M${arc(0, Math.PI * 2, 96)}z`, gaps: (A.gap || []).map(([a, w]) => `<path d="M${arc(a, w, 10)}" fill="none" stroke="#ff3b5c" stroke-width="9"/>`).join('') };
+  const L = A.rail,
+    T = Math.PI * 2,
+    inn = (G, a) =>
+      (G || []).some(([s, w]) => {
+        let q = a - s;
+        q -= Math.floor(q / T) * T;
+        return q < w;
+      });
+  let rail = '';
+  if (L) {
+    const N = 180,
+      kind = (i) => {
+        const a = ((i + 0.5) / N) * T;
+        return inn(L.gap, a) ? 0 : inn(L.smooth, a) ? 1 : 2;
+      },
+      pt = (i) => {
+        const a = (i / N) * T;
+        return at(a, (L.R / A.R) * (L.bend ? L.bend(a) : 1));
+      };
+    for (let i = 0; i < N;) {
+      const k = kind(i);
+      let j = i,
+        d = 'M' + pt(i);
+      while (j < N && kind(j) === k) d += 'L' + pt(++j);
+      if (k) rail += `<path d="${d}" fill="none" stroke="var(--rl,#ffc21a)" stroke-width="${k > 1 ? 4.5 : 1.8}" stroke-linejoin="round"/>`;
+      i = j;
+    }
+  }
+  return (DRAWN[id] = {
+    rail,
+    out: `M${arc(0, Math.PI * 2, 96)}z`,
+    gaps: (A.gap || []).map(([a, w]) => `<path d="M${arc(a, w, 10)}" fill="none" stroke="#ff3b5c" stroke-width="9"/>`).join(''),
+  });
 }
