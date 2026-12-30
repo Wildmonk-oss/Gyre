@@ -73,6 +73,15 @@ export async function open(b, base, { size = DESK, store = {}, hash = '', before
   page.on('console', (m) => {
     if (m.type() === 'error' && !/Failed to load resource|GL_|0\.peerjs\.com/.test(m.text())) page.errors.push(m.text().slice(0, 500));
   });
+  // a picture, model or sound that is not where the game looks for it
+  page.on(
+    'response',
+    (r) =>
+      r.status() === 404 &&
+      r.url().startsWith(base) &&
+      !/favicon/.test(r.url()) &&
+      page.errors.push('not there: ' + r.url().slice(base.length)),
+  );
   page.on('dialog', (d) => d.dismiss());
   // three.js from node_modules, so a test never waits for the internet
   const three = path.join(ROOT, 'node_modules', 'three');

@@ -18,7 +18,7 @@ const drawn = (a, b, L) => (a && b ? anyOf([a, b]) : a || b || anyOf(L));
 
 export const mapDraw = (a, b = {}) => ({ place: drawn(a.place, b.place, Object.keys(PLACES)), arena: drawn(a.ring, b.ring, ringsFor()) });
 export const mapName = (m) => `${m.place ? PLACES[m.place].name : 'Any place'}, ${m.ring ? ARENA_PRESETS[m.ring].name : 'any ring'}`;
-const mapPic = (k) => `<img alt="" loading="lazy" src="${new URL(`./arenas/${k}.webp`, import.meta.url).href}">`;
+const mapPic = (k) => `<img alt="" loading="lazy" src="${new URL(`../arenas/${k}.webp`, import.meta.url).href}">`;
 export const mapRow = (m, off = false, note = '') =>
   `<button class="mapbtn" data-a="maps" ${off ? 'disabled' : ''}>${m.place ? mapPic(m.place) : '<i>?</i>'}<span><small>Map</small><b>${esc(mapName(m))}</b>${note ? `<small>${esc(note)}</small>` : ''}</span></button>`;
 

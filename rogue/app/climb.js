@@ -19,7 +19,7 @@ export const art = (at) => {
   if (!i || (i.complete && !i.naturalWidth)) {
     i = ARTS[at] = new Image();
     i.alt = '';
-    i.src = new URL(`./arenas/${at}.webp`, import.meta.url).href;
+    i.src = new URL(`../arenas/${at}.webp`, import.meta.url).href;
   }
   return i;
 };
