@@ -14,16 +14,16 @@ def spike(P, r, n=7, m=7, col='steel', on='head', sharp=1.5):
     t = np.linspace(0, 1, m); g = loft(spline(P, m), [max(.012, r * (1 - q ** sharp)) for q in t], n, m, cap=0, col=col, on=on); g.claw = col == 'steel' and r < .18; return g.ridged() if col == 'steel' else g
 
 def build():
-    F = Fighter('dragon', dict(u=2.5, f=2.7, sh=[-.05, 1.45, .75], rest=[1.6, 3.0, -2.5], head=[.55, 3.0], r0=.52, r1=.42, r2=.42, tor=dict(w=1.45, d=1.15, h=2.8), pearl=True,
+    F = Fighter('dragon', dict(tall=1.5, panel=.95, u=2.5, f=2.7, sh=[-.05, 1.38, .75], rest=[1.6, 3.0, -2.5], head=[.55, 3.5], r0=.52, r1=.42, r2=.42, tor=dict(w=1.45, d=1.15, h=2.8), pearl=True,
         chain=dict(kind='lung', at=[-.3, 0, -1.7], dir=[0, 0, -1], up=[-1, 0, 0], len=27, n=36),
-        hang=[dict(name='jaw', on='head', at=[.55, 0, 2.85], jaw=.36), dict(name='barbL', on='head', at=[2.55, .55, 3.2], y=.10, z=.16, x=.10, drag=.35, rate=2.0),
-              dict(name='mane', on='head', at=[-.2, 0, 3.4], y=.05, z=.05, drag=.22, rate=2.3), dict(name='beard', on='jaw', at=[1.6, 0, 2.2], y=.09, z=.06, drag=.25, rate=2.4, ph=1)],
+        hang=[dict(name='jaw', on='head', at=[.55, 0, 3.35], jaw=.36), dict(name='barbL', on='head', at=[2.55, .55, 3.7], y=.10, z=.16, x=.10, drag=.35, rate=2.0),
+              dict(name='mane', on='head', at=[-.2, 0, 3.9], y=.05, z=.05, drag=.22, rate=2.3), dict(name='beard', on='jaw', at=[1.6, 0, 2.7], y=.09, z=.06, drag=.25, rate=2.4, ph=1), dict(name='seal', on='chest', at=[1.05, 0, .30], y=.10, x=.06, drag=.6, rate=2.2), dict(name='robeL', on='chest', at=[.0, .8, -.8], y=.05, x=.05, drag=.35, rate=1.8)],
         gear=dict(head=dict(t=[-.2, .85, .45], b=[.45, .95], c=1.25, r=.9), sh=.95)))
     K = 1.22; hd = lambda *P: F.hd + np.array(P, float) * K; h1 = lambda *p: hd(p)[0]
     # ---- one serpent from the throat down, with arms slung from its shoulders
     body = [loft([(-.15, 0, 1.5), (-.12, 0, .7), (0, 0, -.1), (-.1, 0, -1.0), (-.3, 0, -1.8), (-.3, 0, -2.4)], [(.72, .82), (.92, 1.12), (.93, 1.05), (.82, .88), (.74, .78), (.72, .76)], 24, up=(1, 0, 0))]
     body += pair([ball((.42, .48, .55), (.45, .56, .5), rot(0, 15, 10)), loft([(-.3, .3, 1.7), (-.3, .85, 1.25), (-.1, 1.4, .85)], [.42, .5, .46]), loft([(-.5, .7, .8), (-.55, .75, 0), (-.4, .5, -1.0)], [(.34, .45), (.32, .4), (.2, .25)])])
-    neck = [loft([(-.15, 0, .9), (-.38, 0, 1.7), (-.30, 0, 2.4), (.05, 0, 2.95), (.5, 0, 3.15)], [(.78, .84), (.68, .74), (.60, .66), (.56, .62), (.5, .58)], 22, up=(1, 0, 0), on='neck')]
+    neck = [loft([(-.15, 0, .9), (-.40, 0, 1.75), (-.34, 0, 2.7), (.02, 0, 3.4), (.5, 0, 3.65)], [(.78, .84), (.68, .74), (.60, .66), (.56, .62), (.5, .58)], 22, up=(1, 0, 0), on='neck')]
     # ---- head: a camel's, long and high-browed, dipping before a broad upturned nose
     skull = [loft(hd((-.45, 0, .20), (0, 0, .32), (.5, 0, .26), (1.0, 0, .12), (1.5, 0, .14), (1.86, 0, .20)), [(.38, .46), (.46, .62), (.36, .52), (.24, .40), (.23, .38), (.18, .32)], 22, 30, on='head')]
     skull += [ball(h1(1.78, 0, .26), (.26, .36, .22), on='head')]                                                                                       # nose
@@ -34,9 +34,9 @@ def build():
     arm = pair([loft([F.sh + A(-.05, -.3, .1), F.sh, F.up((0, 0, .7))[0], F.up((0, 0, 1.6))[0], F.el], [.56, .56, .47, .37, .34], on='armL'), loft(F.up([(-.15, 0, .4), (-.2, 0, 1.0), (-.1, 0, 1.8)]), [.3, .35, .22], on='armL'), loft(F.up([(.16, 0, .7), (.2, 0, 1.3), (.12, 0, 2.1)]), [.24, .28, .2], on='armL'),
                 loft([F.el, F.fo((0, 0, .55))[0], F.fo((0, 0, 1.5))[0], F.ha], [.35, .41, .32, .24], on='armL'), loft(F.fo([(-.1, .12, .15), (-.12, .16, .9), (0, .05, 1.8)]), [.25, .32, .18], on='armL')])
     # four-clawed, as a prince's dragon is: three long scaled fingers and a thumb
-    foot, claw_ = open_hand(F, 1.22, 3, w=.40, L=1.12, r=.150, wrist=(.20, .21), spread=15, pitch=(20, -26, -58), claw=dict(L=.72, r=.86), pad=True)
+    foot, claw_ = open_hand(F, 1.05, 3, w=.40, L=1.12, r=.135, wrist=(.20, .21), spread=15, pitch=(18, -20, -40), claw=dict(L=.66, r=.86), pad=True)
     tl = [loft(F.tail([(0, 0, -.7), (0, 0, .6), (0, 0, 6), (0, 0, 13), (0, 0, 19), (0, 0, 24), (0, 0, 26.6)]), [(.72, .76), (.63, .67), (.74, .78), (.72, .75), (.56, .59), (.34, .36), (.12, .12)], 22, 60, up=(-1, 0, 0), on='tail')]
-    HW = lambda z: np.interp(z, [-28, -21, -8, -1.7, .3, 1.4, 2.2, 3], [.04, .28, .46, .47, .62, .5, .42, .36])
+    HW = lambda z: np.interp(z, [-28, -21, -8, -1.7, .3, 1.4, 2.2, 3.4], [.04, .28, .46, .47, .62, .5, .44, .38])
     def paint(P, N):
         y = P[:, 1]; fx = np.minimum(np.linalg.norm(P * A(1, 1, 1) - F.ha, axis=1), np.linalg.norm(P * A(1, -1, 1) - F.ha, axis=1)); al = np.maximum((P - F.ha) @ F.dF * (y > 0), (P * A(1, -1, 1) - F.ha) @ F.dF * (y < 0)); nape = step(-.15, -.4, N[:, 0]) * step(.8, 1.0, P[:, 2]) * step(.62, .5, np.abs(y)); return [('dark', nape), ('acc', step(.0, .06, al - .10) * (fx < 3.4) * (np.abs(y) > 1.2))]
     F.flesh(body + neck + skull + arm + pair(foot) + tl, vox=.065, smooth=5, tris=13500, paint=paint, marks=[both(crease(hd((1.62, .44, .30), (1.4, .40, .34), (1.25, .30, .30)), .06, .05))])
@@ -46,7 +46,7 @@ def build():
         for q in F.out[n0:]:
             for i, p in enumerate(q['v'].tolist()): t = skin['t'][SK.find_nearest(Vector(p))[2]]; d = 1 / (np.linalg.norm(skin['v'][t] - p, axis=1) + 1e-3); q['w'][i] = (skin['w'][t] * d[:, None]).sum(0) / d.sum()
     # the clam's belly: broad plates from the throat to the tail, each lip over the next
-    n0 = len(F.out); z = 2.0; nu = 7
+    n0 = len(F.out); z = 2.45; nu = 7
     while z > -26:
         L = np.interp(z, [-26, -14, 0], [.42, .60, .52]); g = []
         for a in np.linspace(-1, 1, nu):
@@ -59,7 +59,7 @@ def build():
         if q['n'][np.arange(len(q['n'])) % 4 == 1][:, 0].sum() < 0: q['n'] = -q['n']; q['t'] = q['t'][:, ::-1]
     follow(n0)
     # ---- the jaw hangs open, dark inside, with a tongue
-    J = lambda *P: (hd(*P) - A(.55, 0, 2.85)) @ rot(0, 17, 0).T + A(.55, 0, 2.85)
+    J = lambda *P: (hd(*P) - A(.55, 0, 3.35)) @ rot(0, 17, 0).T + A(.55, 0, 3.35)
     F.flesh([loft(J((-.15, 0, -.20), (.45, 0, -.30), (1.0, 0, -.30), (1.5, 0, -.24), (1.72, 0, -.18)), [(.18, .50), (.15, .46), (.12, .36), (.12, .29), (.08, .2)], 20, on='jaw'), ball(J((1.55, 0, -.32))[0], (.2, .28, .18), on='jaw')], vox=.055, smooth=4, tris=1300, paint=lambda P, N: [('dark', step(.35, .6, N[:, 2])), ('acc', step(-.3, -.6, N[:, 2]))])
     F.add(loft(J((.1, 0, -.12), (.6, 0, -.10), (1.1, 0, -.02), (1.5, 0, .10), (1.75, 0, .10)), [(.08, .24), (.08, .24), (.07, .22), (.05, .16), (.02, .03)], 10, 16, on='jaw', col='main'))
     # teeth, eyes, nostrils
@@ -80,7 +80,7 @@ def build():
     M = []
     for j, (y, n) in enumerate(((0, 6), (.30, 6), (.52, 5))):
         for i in range(n):
-            q = i / (n - 1); ro = spline([h1(.05, 0, .74), h1(-.45, 0, .55), A(-.55, 0, 2.7), A(-.98, 0, 1.9), A(-1.0, 0, 1.2)], 21)[int(q * 20 * (.92 if j else 1))]; ou = spline([A(-.35, 0, 1), A(-.8, 0, .65), A(-1, 0, .3), A(-1, 0, .1), A(-1, 0, 0)], 21)[int(q * 20)]; ou = unit(ou); s = A(0, y * K, -y * .30); ou = unit(ou + A(0, y * .7, 0)); L = (2.5 - .7 * q) * (1 - .12 * j); on = 'mane' if q < .35 else 'neck'
+            q = i / (n - 1); ro = spline([h1(.05, 0, .74), h1(-.45, 0, .55), A(-.62, 0, 3.05), A(-1.0, 0, 2.05), A(-1.0, 0, 1.2)], 21)[int(q * 20 * (.92 if j else 1))]; ou = spline([A(-.35, 0, 1), A(-.8, 0, .65), A(-1, 0, .3), A(-1, 0, .1), A(-1, 0, 0)], 21)[int(q * 20)]; ou = unit(ou); s = A(0, y * K, -y * .30); ou = unit(ou + A(0, y * .7, 0)); L = (2.5 - .7 * q) * (1 - .12 * j); on = 'mane' if q < .35 else 'neck'
             g = lock([ro + s * 1.0 - ou * .15, ro + s * 1.3 + ou * L * .32 + A(0, 0, .12), ro + s * 1.6 + ou * L * .58 + A(-.12, 0, -.28), ro + s * 1.75 + ou * L * .82 + A(-.30, 0, -.42), ro + s * 1.8 + ou * L * 1.0 + A(-.45, 0, -.12)], .28, .19, (0, 1, .25 * (j > 0)), 'dark', on); M += [g] if j == 0 else pair(g)
     # the crest runs on down the back, a flame to every other scale
     F.add(M); M = []; n0 = len(F.out)
@@ -92,12 +92,24 @@ def build():
     for i in range(9):
         a = (i - 4) / 4; L = (3.3 - 1.5 * abs(a)) * (1 if i % 2 == 0 else .82); g = a * 1.15; bx, bz = math.sin(g), math.cos(g); o = A(.10 * a, .05 * (i % 2 - .5), 25.0 + .5 * (1 - abs(a))); q = lambda t, b: o + A(bx * L * t - bz * b * np.sign(a or 1), (i % 2 - .5) * .25 * t, bz * L * t + abs(bx) * b)
         M.append(lock(F.tail([q(0, 0), q(.3, .10), q(.62, -.06), q(1, .30)]), .34, .12, F.cy, ['dark', 'acc'][i % 2], 'tail', 6, 9))
-    # flames licking back off the elbows and the points of the shoulders
-    ex = F.up((1, 0, 0))[0] - F.sh; ey = F.up((0, 1, 0))[0] - F.sh; T = []
-    for i in range(5):
-        q = (i - 2) / 2; o = F.el + ex * .18 + ey * q * .22 + F.dF * (.35 - .15 * abs(q)); L = 1.7 - .45 * abs(q); d = unit(-F.dF * 1.0 + ex * .45 + ey * q * .45 + A(0, 0, .15)); T.append(lock([o, o + d * L * .35 + ex * .16, o + d * L * .7 + A(0, 0, .05), o + d * L + A(-.05, 0, .32)], .23, .09, ey + ex * .3 * q, ['dark', 'acc'][i % 2], 'foL'))
-    for i in range(4):
-        o = F.sh + A(-.12 - .12 * i, .12 - .08 * i, .42 + .02 * i); L = 1.7 - .15 * i; d = unit(A(-.95, .42 - .24 * i, .10 + .16 * i)); T.append(lock([o - d * .15, o + d * L * .35, o + d * L * .7 + A(-.1, 0, -.08), o + d * L + A(-.12, 0, .22)], .26, .10, (.5, -.3, 1), ['acc', 'dark'][i % 2], 'halfL'))
+    # ---- the coat: green silk, open down the front, bordered in gold everywhere it ends; a short sleeve over a very wide one
+    T = []; wr = lambda z: np.interp(z, [-2.4, -1.6, -.6, .3, 1.0, 1.42], [1.42, 1.30, 1.18, 1.20, 1.04, .80]); gp = lambda z: np.interp(z, [-2.4, -1.0, .4, 1.42], [.72, .62, .50, .30])
+    def coat(u, v):
+        z = 1.42 - 3.75 * v; g = gp(z); a = g + (2 * math.pi - 2 * g) * u; r = wr(z) + .07 * math.cos(a * 6) * step(.2, 1, v) * (1 - math.exp(-((u - .5) / .46) ** 8 * 0)); return A(-.12 + r * .94 * math.cos(a) - .10 * v * v, r * 1.04 * math.sin(a), z + .10 * math.cos(a * 2) * v)
+    F.add(shell(coat, 49, 15, .09, 0, col='dark'))
+    flat = lambda q, up, on, w=.17, t=.055: loft(q, [(t, w)] * len(q), 8, len(q), up=up, sec='lens', cap=.2, col='acc', on=on)
+    T_ = [coat(0, v) for v in np.linspace(0, 1, 15)]; F.add(pair(flat([p + unit(p * A(1, 1, 0)) * .05 for p in T_], (1, .55, 0), 'body')), flat([coat(u, .985) + unit(coat(u, .985) * A(1, 1, 0)) * .05 for u in np.linspace(0, 1, 49)], (0, 0, 1), 'body', .055, .16))
+    ring_ = lambda fr, z, r, dz=0, n=24: [fr((r * math.cos(a), r * math.sin(a), z))[0] + A(0, 0, dz * max(0, -(fr((math.cos(a), math.sin(a), 0))[0] - fr((0, 0, 0))[0])[2])) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
+    sl = [loft([F.sh + A(-.05, -.55, .12), F.sh + A(0, 0, .04), F.up((0, 0, .7))[0], F.up((0, 0, 1.25))[0]], [.66, .74, .66, .70], 18, 14, col='dark', on='armL', cap=.2), ring(ring_(F.up, 1.25, .73), .10, 'acc', 'upL', 6), loft([F.up((0, 0, .9))[0], F.up((0, 0, 1.8))[0], F.el, F.fo((0, 0, .5))[0]], [.50, .54, .58, .58], 16, 16, col='dark', on='armL', cap=.2)]
+    def bell(u, v): a = u * 2 * math.pi; d = F.fo((math.cos(a), math.sin(a), 0))[0] - F.el; low = max(0, -d[2]); r = .56 + .30 * v ** 1.4 + .035 * math.cos(a * 7) * v; return F.fo((r * math.cos(a), r * math.sin(a), .1 + 1.75 * v))[0] - A(0, 0, 1) * low * 1.35 * v ** 1.6
+    sl += [g.set(on='armL') for g in shell(bell, 28, 9, .08, 0, col='dark', closed=True)] + [ring([bell(u, .985) for u in np.linspace(0, 1, 29)[:-1]], .11, 'acc', 'foL', 6), ring([bell(u, .84) for u in np.linspace(0, 1, 29)[:-1]], .035, 'acc', 'foL', 5)]; F.add(pair(sl))
+    # clouds stitched on the silk
+    for u, v, k in ((.10, .42, 1), (.17, .72, 1.1), (.30, .35, .9), (.36, .70, 1), (.46, .52, 1.2)):
+        for uu in (u, 1 - u): c = [coat(uu + .030 * k * math.cos(a) * r, v + .055 * k * math.sin(a) * r) for a, r in zip(np.linspace(0, 8.2, 16), np.linspace(1, .25, 16))]; F.add(loft([p + unit((p + A(.12, 0, 0)) * A(1, 1, 0)) * .055 for p in c], [.030] * 16, 5, 22, col='acc', on='body'))
+    # a red cord, the gold sun on it, and a tassel
+    cord = [(.55, .62, 1.42), (.98, .50, 1.0), (1.18, .26, .62), (1.22, .06, .42)]; F.add(pair(loft(cord, [.055] * 4, 7, 16, col='main', on='body'))); sc = A(1.30, 0, .10)
+    F.add(lathe([(.02, .14), (.22, .12), (.29, .06), (.36, .09), (.41, .02), (.36, -.06), (.02, -.08)], sc, (1, 0, .10), 24, col='acc', on='seal'), [horn([sc + A(0, .36 * math.cos(a), .36 * math.sin(a)), sc + A(.02, .64 * math.cos(a), .64 * math.sin(a))], .085, 6, 4, col='acc', on='seal') for a in np.linspace(0, 2 * math.pi, 13)[:-1]], lathe([(.02, .17), (.13, .15), (.17, .10)], sc, (1, 0, .10), 14, col='glow', on='seal'),
+          ball(sc + A(.03, 0, -.78), .11, None, 'acc', 'seal', 10), [loft([sc + A(.03 + .05 * math.cos(a), .05 * math.sin(a), -.82), sc + A(.04 + .10 * math.cos(a), .10 * math.sin(a), -1.15), sc + A(.04 + .13 * math.cos(a), .13 * math.sin(a), -1.62)], [.05, .06, .03], 5, 6, col='main', on='seal') for a in np.linspace(0, 2 * math.pi, 8)[:-1]])
     # barbels from the upper lip, and a beard
     barb = [loft(hd((1.62, .34, .16), (1.90, .75, .22), (1.75, 1.25, .02), (1.20, 1.60, -.30), (.70, 1.85, -.25), (.35, 2.15, .10), (.0, 2.35, .02)), [.085, .075, .065, .055, .042, .03, .01], 6, 24, cap=0, col='acc', on='barbL')]
     B = []
