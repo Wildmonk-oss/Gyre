@@ -29,7 +29,8 @@ export const setup = new Settings(store, {
     }
     if (k === 'keys') document.body.classList.toggle('nokeys', !v);
     if (k === 'ctl') {
-      pads.want = v;
+      pads.want = v === 'ps' ? 'pad' : v;
+      pads.as = { ps: 'sony', pad: 'xbox' }[v] || null;
       pads.label();
     }
   },

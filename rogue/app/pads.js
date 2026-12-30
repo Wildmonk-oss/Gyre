@@ -137,7 +137,12 @@ export function padStep(now) {
   L.forEach((p, k) => {
     const H = p.hit,
       n = duo() && game.mode !== 'menu' ? (L.length > 1 ? Math.min(1, k) : 1) : 0;
-    if (H.has('START')) {
+    if (H.has('BACK')) {
+      setup.act('mute');
+      return;
+    }
+    // the touchpad is one big pause button
+    if (H.has('START') || (H.has('PAD') && pads.kind(k) === 'sony')) {
       setup.show(!setup.shown);
       return;
     }
@@ -186,8 +191,10 @@ export function padStep(now) {
           up('u');
         }
         if (H.has('RT')) {
-          dn('s');
-          up('s');
+          const q = game.bt.f.p[n],
+            c = q.M.sk && q.meter < 100 ? 'u' : 's';
+          dn(c);
+          up(c);
         }
       } else {
         for (const q of ['h', 'g', 'l']) hold(n, q, false, dn, up);

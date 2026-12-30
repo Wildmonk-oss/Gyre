@@ -196,7 +196,7 @@ document.addEventListener(
 export const newMatch = () => ({
   s: [0, 0],
   r: 1,
-  to: game.foe.type === 'boss' ? 7 : game.foe.spar ? 3 : 4,
+  to: game.foe.type === 'boss' ? 5 : 3,
   spirit: [0, 0],
   used: [[], []],
   ready: 0,

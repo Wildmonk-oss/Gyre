@@ -12,14 +12,14 @@ import { pads } from './pads.js';
 const side = (i, extra = '') =>
   `<div class="card ${i ? 'r' : 'l'}" id="c${i}" style="--c:${LANE[i]}"><b>${esc(game.bt.cfg.specs[i].name)}</b><div class="bar" data-l="Spin"><s></s><u></u></div><div class="bar sm" data-l="Spirit" style="--c:#9be0c1"><u></u></div><small></small>${extra}</div>`;
 
-// ability buttons: keys 1 and 2, or tap
+// ability buttons: J and K, or 1 and 2, or tap
 export function abHud() {
   const box = $('#abs');
   if (!box || !game.bt) return;
   box.innerHTML = game.bt.ab
     .map((a, k) => {
       const syn = synergy(a.id, game.run.d.build.tip);
-      return `<button data-a="ab:${k}" class="${syn ? 'syn' : ''}">${icon('item', a.id)}<span><kbd>${k + 1}</kbd>${ABILITIES[a.id].name}<small></small></span><i class="cd"></i></button>`;
+      return `<button data-a="ab:${k}" class="${syn ? 'syn' : ''}">${icon('item', a.id)}<span><kbd data-pad="${['LB', 'RB'][k]}">${'JK'[k]}</kbd>${ABILITIES[a.id].name}<small></small></span><i class="cd"></i></button>`;
     })
     .join('');
   if (duo()) {

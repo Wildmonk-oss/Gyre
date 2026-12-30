@@ -7,10 +7,10 @@ import { dodge } from './bullets.js';
 // size: how big the fighters stand (see LIVE in view.js). huge, soon: a hit this hard (newtons) starts one early, once this many seconds have gone by
 export const STASIS = { len: 330, auto: 8, size: 178, huge: 600, soon: 2.5 };
 // ---- spin is the ammunition ----
-// Every swing is paid for out of the top's own spin, as a share of a full one. Land it and most of that is won back; miss and it is gone. Dashes are free.
+// Every swing is paid for out of the top's own spin, as a share of a full one. Land it and all of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
 export const COST = { l: 0.02, h: 0.055, d: 0, u: 0.04 },
-  WON = 0.6,
+  WON = 1,
   FUMES = 0.08;
 // ---- bits ----
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
