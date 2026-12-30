@@ -24,7 +24,7 @@ const server = http.createServer((q, r) => {
   let body = fs.readFileSync(f);
   if (f.endsWith('build.json')) body = JSON.stringify({ build });
   if (f.endsWith('rogue/net.js')) body = String(body).replace(/NETV = \d+/, 'NETV = ' + NETV);
-  if (f.endsWith('title.js')) body = String(body).replace('Gyromancer</h1>', `Gyromancer</h1><i id="which">${build}</i>`);
+  if (f.endsWith('title.js')) body = String(body).replace('Gyromancer</span></h1>', `Gyromancer</span></h1><i id="which">${build}</i>`);
   const tag = `"${build}-${body.length}"`;
   if (q.headers['if-none-match'] === tag) return r.writeHead(304, { etag: tag, 'cache-control': 'max-age=600' }).end();
   r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag: tag }).end(

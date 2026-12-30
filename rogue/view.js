@@ -1,4 +1,5 @@
 // The stage the avatars fight on: the two real tops blown up to the size of cars, avatars on their backs, and all the hit effects.
+import { Wordmark } from './wordmark.js';
 import { Tunnel } from './tunnel.js';
 import * as THREE from 'three';
 import { makeTopMesh, lookTop, disposeTree } from '../render.js';
@@ -936,6 +937,14 @@ export class FightView {
     if (!st.A) return;
     if (f) this.fought = true;
     this.t += dt;
+    {
+      const el = !f && this.men.length === 1 && this.host?.root.visible ? document.querySelector('#title h1 canvas') : null;
+      if (el || this.wm)
+        (this.wm ||= new Wordmark(this.scene)).place(
+          el,
+          this.cam.position.distanceTo(this.men[0]?.root.position || this.cam.position) + 2.2,
+        );
+    }
     const act = dt * (o.k ?? 1);
     this.scene.environment = st.scene.environment;
     this.bg.t.value = this.fl.t.value = this.t;
