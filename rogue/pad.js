@@ -1,10 +1,19 @@
 // Controllers. Any pad the browser lists in the standard layout works; what is printed on its buttons goes by who made it.
 const STD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, U: 12, D: 13, L: 14, R: 15, PAD: 17 };
-const SONY = /sony|dualse|dualsh|054c|playstation/i;
+// over Bluetooth some of them only say “Wireless Controller”; an Xbox one says “Xbox Wireless Controller”
+const SONY = /sony|dualse|dualsh|054c|playstation|(^|[0-9a-f]{4}-)wireless controller/i;
 // Firefox can hand over a PlayStation pad as it comes off the wire: □ first, the triggers among the axes, and the cross as a single dial.
 // This puts it in the standard order. The dial goes round from up, an eighth of a turn at a time, and rests outside -1 to 1
 export function wired(g) {
   if (g.mapping === 'standard' || !SONY.test(g.id) || g.axes.length < 6) return g;
+  // Linux: ✕ first, △ before □, the triggers as buttons too, and the cross as two axes at the end
+  if (g.axes.length === 8) {
+    const b = [0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 11, 12].map((n) => g.buttons[n]),
+      to = (v) => ({ pressed: v, value: v ? 1 : 0 }),
+      [x, y] = [g.axes[6], g.axes[7]];
+    b.push(to(y < -0.5), to(y > 0.5), to(x < -0.5), to(x > 0.5), g.buttons[10], g.buttons[13]);
+    return { index: g.index, id: g.id, connected: g.connected, axes: [g.axes[0], g.axes[1], g.axes[3], g.axes[4]], buttons: b };
+  }
   const at = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     buttons = at.map((n) => g.buttons[n]),
     turn = ((g.axes[9] ?? 9) + 1) * 3.5,
@@ -14,13 +23,77 @@ export function wired(g) {
   buttons.push(way(7, 0, 1), way(3, 4, 5), way(5, 6, 7), way(1, 2, 3), g.buttons[12], g.buttons[13]);
   return { index: g.index, id: g.id, connected: g.connected, axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5]], buttons };
 }
+// ---- a pad somebody taught us, button by button (Set up controller in Settings) ----
+// A button is { b: which }, or { a: axis, v: where it goes, r: where it rests } for triggers and dials that come in among the axes. A stick is { a, s: which way is plus }
+export const TEACH = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'START', 'U', 'D', 'L', 'R', 'x', 'y', 'rx', 'ry'];
+const STICKS = ['x', 'y', 'rx', 'ry'];
+// what has moved since it was at rest: the one thing being pressed, or null
+export function moved(g, rest, stick) {
+  if (!stick) {
+    const b = g.buttons.findIndex((q, i) => (q.pressed || q.value > 0.5) && !rest.b[i]);
+    if (b >= 0) return { b };
+  }
+  let a = -1,
+    far = stick ? 0.6 : 0.45;
+  g.axes.forEach((v, i) => {
+    const d = Math.abs(v - rest.a[i]);
+    if (d > far) {
+      far = d;
+      a = i;
+    }
+  });
+  if (a < 0) return null;
+  return stick
+    ? { a, s: Math.sign(g.axes[a] - rest.a[a]) }
+    : { a, v: Math.round(g.axes[a] * 1000) / 1000, r: Math.round(rest.a[a] * 1000) / 1000 };
+}
+export const restOf = (g) => ({ b: g.buttons.map((q) => q.pressed || q.value > 0.5), a: [...g.axes] });
+export function taught(g, M) {
+  const buttons = [],
+    put = (k, on) => (buttons[STD[k]] = { pressed: on, value: on ? 1 : 0 });
+  for (const k in STD) {
+    const m = M[k];
+    if (!m) put(k, false);
+    else if ('b' in m) buttons[STD[k]] = g.buttons[m.b] || { pressed: false, value: 0 };
+    else {
+      const v = g.axes[m.a] ?? m.r;
+      // a dial that rests outside -1 to 1 is a cross: next door to a direction is half way to the next, so both count, and it goes round
+      put(
+        k,
+        Math.abs(m.r) > 1.01
+          ? Math.abs(v) <= 1.01 && [m.v, m.v - 16 / 7, m.v + 16 / 7].some((q) => Math.abs(v - q) < 0.3)
+          : (v - m.r) / (m.v - m.r || 1) > 0.45,
+      );
+    }
+  }
+  return {
+    index: g.index,
+    id: g.id,
+    connected: g.connected,
+    buttons,
+    axes: STICKS.map((k) => (M[k] ? (g.axes[M[k].a] || 0) * M[k].s : 0)),
+  };
+}
 const WORDS = {
   xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', M: 'Stick', BACK: 'View' },
   sony: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', M: 'Stick', BACK: 'Create' },
   nin: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', M: 'Stick', BACK: '−' },
 };
 // which button stands in for which key
-const FOR = { 'W A S D': 'M', Space: 'A', J: 'X', K: 'Y', L: 'LT', O: 'B', U: 'RB', I: 'RT', 'U I': 'RB RT', 'J K': 'LB RB', 1: 'LB', 2: 'RB' };
+const FOR = {
+  'W A S D': 'M',
+  Space: 'A',
+  J: 'X',
+  K: 'Y',
+  L: 'LT',
+  O: 'B',
+  U: 'RB',
+  I: 'RT',
+  'U I': 'RB RT',
+  'J K': 'LB RB',
+  1: 'LB',
+  2: 'RB',
+};
 // the layout, as it is listed in Settings. In a fight and out of it
 export const LAYOUT = [
   [
@@ -67,7 +140,12 @@ const STICK = (c) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#15131c" stroke="#fff" stroke-width="2"/><path d="M12 3.200l2.600 3h-5.200zM12 20.800l2.600-3h-5.200zM3.200 12l3-2.600v5.200zM20.800 12l-3-2.600v5.200z" fill="#fff"/><text x="12" y="15.600" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="inherit">${c}</text></svg>`;
 // the four PlayStation shapes, drawn, since most fonts have them at four different sizes
 const SHAPE = Object.fromEntries(
-  Object.entries({ A: 'M6 6l12 12M18 6L6 18', B: 'M12 5a7 7 0 100 14 7 7 0 100-14z', X: 'M6 6h12v12H6z', Y: 'M12 4.500l7.500 13h-15z' }).map(([k, d]) => [
+  Object.entries({
+    A: 'M6 6l12 12M18 6L6 18',
+    B: 'M12 5a7 7 0 100 14 7 7 0 100-14z',
+    X: 'M6 6h12v12H6z',
+    Y: 'M12 4.500l7.500 13h-15z',
+  }).map(([k, d]) => [
     k,
     `<svg viewBox="0 0 24 24" width="1.250em" height="1.250em" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/></svg>`,
   ]),
@@ -84,19 +162,61 @@ export class Pads {
     this.as = null; // whose buttons to draw, when Settings says so: Steam and others pass a PlayStation pad off as an Xbox one
     this.kinds = [];
     this.rep = {};
+    this.maps = {}; // pads that were taught, by what they call themselves
+    this.hand = null; // the one being used, when one person is playing
+    this.pairs = {}; // pads that always press the same thing at the same moment are one pad, listed twice
+    this.last = {};
+  }
+  raw() {
+    try {
+      return [...(navigator.getGamepads?.() || [])].filter((g) => g?.connected);
+    } catch {
+      return null; // not allowed in here
+    }
+  }
+  // Steam and others put a pretend Xbox pad beside the real one, and a pad on its cable and on Bluetooth can be there twice.
+  // Which of these is only a copy? Every press of one is matched with the other's
+  copies(out, now) {
+    for (const p of out)
+      if (p.hit.size) {
+        for (const q of out) {
+          if (q === p) continue;
+          const key = [p.i, q.i].sort().join(),
+            w = (this.pairs[key] ||= { same: 0, alone: 0 }),
+            k = [...p.hit][0],
+            t = this.last[q.i];
+          if (q.hit.has(k) ? p.i < q.i : t?.k === k && now - t.at < 70) {
+            w.same++;
+            w.alone = Math.max(0, w.alone - 1);
+          } else if (!q.hit.has(k)) w.alone++;
+        }
+        this.last[p.i] = { k: [...p.hit][0], at: now };
+      }
+    return new Set(
+      Object.entries(this.pairs)
+        .filter(([, w]) => w.same >= 3 && w.same > w.alone * 1.5)
+        .map(([key]) => +key.split(',')[1]),
+    );
+  }
+  // one player: only the pad in their hands. An idle one beside it must not let go of what the other holds
+  one(out, now) {
+    if (out.length < 2) return out;
+    const live = out.filter((p) => p.live || p.held.size);
+    if (!out.some((p) => p.i === this.hand)) this.hand = null;
+    if (live.some((p) => p.i === this.hand)) this.handAt = now;
+    else if (live.length && (this.hand === null || now - this.handAt > 250)) {
+      this.hand = live[0].i;
+      this.handAt = now;
+    }
+    return out.filter((p) => p.i === (this.hand ?? out[0].i));
   }
   // every pad this frame: { i, hit: just pressed, held, x, y, rx, ry }
   read() {
     const out = [];
-    let L = [];
-    try {
-      L = navigator.getGamepads?.() || [];
-    } catch {
-      return out;
-    }
-    for (const raw of L) {
-      if (!raw?.connected || raw.buttons.length < 10) continue;
-      const g = wired(raw);
+    for (const raw of this.raw() || []) {
+      const M = this.maps[raw.id];
+      if (raw.buttons.length < 10 && !M) continue;
+      const g = M ? taught(raw, M) : wired(raw);
       const w = (this.was[g.index] ||= {}),
         hit = new Set(),
         held = new Set();
@@ -118,12 +238,12 @@ export class Pads {
         },
         [x, y] = st(0, 1),
         [rx, ry] = st(2, 3);
-      this.kinds[out.length] = SONY.test(g.id)
+      const kind = (this.kinds[out.length] = SONY.test(g.id)
         ? 'sony'
         : /nintendo|057e|pro controller|joy-con/i.test(g.id)
           ? 'nin'
-          : 'xbox';
-      out.push({ i: g.index, hit, held, x, y, rx, ry, live: hit.size > 0 || !!x || !!y || !!rx || !!ry });
+          : 'xbox');
+      out.push({ i: g.index, kind, hit, held, x, y, rx, ry, live: hit.size > 0 || !!x || !!y || !!rx || !!ry });
     }
     this.kinds.length = out.length;
     return out;

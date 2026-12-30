@@ -27,9 +27,9 @@ const full = async () => {
   } catch {}
 };
 export class Settings {
-  constructor(store, { apply, open, how, quit }) {
+  constructor(store, { apply, open, how, quit, teach }) {
     this.store = store;
-    this.do = { apply, open, how, quit };
+    this.do = { apply, open, how, quit, teach };
     this.v = {
       ...DEFAULT,
       ...(store.get('settings') || { mute: !!store.get('mute'), ...(store.get('music') === false ? { music: 0 } : {}) }),
@@ -100,6 +100,7 @@ export class Settings {
       this.show(false);
       return this.do.how();
     }
+    if (k === 'teach') return this.do.teach();
     if (k === 'quit') {
       this.show(false);
       return this.do.quit();
@@ -178,6 +179,7 @@ export class Settings {
             ],
             'Auto shows whichever you are using',
           ) +
+          `<div class="line"><span>Controller<small>Not working, or the buttons are mixed up?</small></span><div class="seg"><button data-s="teach">Set up controller</button></div></div>` +
           pick(
             'keys',
             'Button prompts',
