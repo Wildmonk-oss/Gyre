@@ -63,6 +63,7 @@ export const game = {
   chose: false,
   met: null,
   hit: {}, // fighting keys pressed since they were last read
+  asked: [], // looks to fetch before the rest: whoever is about to be shown
   worker: null, // works the battles out (worker.js)
 };
 export const small = matchMedia('(max-width:820px)').matches || matchMedia('(pointer:coarse)').matches;

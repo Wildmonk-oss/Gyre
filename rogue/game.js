@@ -14,7 +14,7 @@ import { title } from './app/title.js';
 import { arrTick } from './app/arrange.js';
 import './app/story.js';
 import './app/collection.js';
-import { resume } from './app/opening.js';
+import { pactTick, resume } from './app/opening.js';
 import { board, boardTick } from './app/drawing.js';
 import './app/climb.js';
 import './app/people.js';
@@ -159,7 +159,7 @@ function tick(now) {
   try {
     if (game.mode === 'battle') battleTick(dt * pace);
     else if (game.mode === 'load') shotFrame(dt);
-    else if (!boardTick(dt)) {
+    else if (!pactTick(dt) && !boardTick(dt)) {
       board.show(false);
       arrTick();
       if (game.mode === 'prep' && document.body.classList.contains('setup') && (ringUp.busy || game.ringFor !== game.foe)) return;
@@ -203,7 +203,8 @@ import('three/addons/loaders/GLTFLoader.js')
       now = () => AVATARS[game.cur || game.run?.d.build.avatar]?.look;
     const next = async () => {
       while (left.length) {
-        const i = Math.max(0, left.indexOf(now())),
+        const asked = left.findIndex((L) => game.asked.includes(L)),
+          i = asked < 0 ? Math.max(0, left.indexOf(now())) : asked,
           L = left.splice(i, 1)[0];
         try {
           await fetchSculpt(L, new URL('./models/' + L + '.glb', import.meta.url).href, m.GLTFLoader);

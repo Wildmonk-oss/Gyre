@@ -6,7 +6,7 @@
 | --- | --- |
 | **Screens** | |
 | title, How to play | `title.js`, the story in `story.js` |
-| the start of a run: spirits, capsule machine, opening picks | `opening.js` |
+| the start of a run: spirits, capsule machine, opening picks | `opening.js`, with the magic circle in `../pact.js` |
 | the map | `climb.js` (drawn by `../worldmap.js`) |
 | the workshop | `workshop.js`, and the drawing of the top in `drawing.js` |
 | shops, trainer, altar, encounters | `people.js` hands them what they need; they are written in `../stalls.js` |

@@ -2,13 +2,14 @@
 import { PARTS, partOf } from '../blueprint.js';
 import { ACT_STORY } from '../lore.js';
 import { BASIC, DRAFT, FIRST_TOP, KEEP, Run, TEAM, assemble, fighter, mendSave } from '../run.js';
-import { STARTERS } from '../data.js';
+import { AVATARS, STARTERS } from '../data.js';
 import { icon, info, says } from '../icons.js';
 import { LAUNCHERS, PATH } from '../launch.js';
 import { ABILITIES } from '../abilities.js';
 import { readyFace } from '../tag.js';
-import { about, calling, machine } from '../team.js';
-import { $, REDUCED, acts, endReel, game, hud, save, sfx, store, ui } from './core.js';
+import { about, calling, hue, machine } from '../team.js';
+import { Pact } from '../pact.js';
+import { $, REDUCED, acts, endReel, game, hud, save, sfx, stage, store, ui } from './core.js';
 import { title } from './title.js';
 import { heard, story } from './story.js';
 import { board, paper } from './drawing.js';
@@ -52,18 +53,55 @@ acts.fresh = begin;
 let ansT = 0;
 let ksel = 0;
 let souls = [];
+let told = 0;
+let pact = null;
+
+// the circle and whoever stands on it, for as long as the page is asking who answers. True while it is up
+export function pactTick(dt) {
+  const el = pact?.L && $('.ritual');
+  if (!el) {
+    if (pact?.L) pact.drop();
+    return false;
+  }
+  if (el.classList.contains('now')) pact.now();
+  if (el.classList.contains('done')) pact.leave();
+  const spots = [...el.querySelectorAll('.stand')].map((e) => e.getBoundingClientRect());
+  if (!spots.length || !spots[0].width) return true;
+  pact.step(dt, spots, { told, bound: souls, full: souls.length >= TEAM });
+  pact.draw();
+  return true;
+}
+
+// the plain top each of them brings, and how they would be on it
+function starter(id) {
+  const B = BASIC[FIRST_TOP[id]];
+  return {
+    ...game.run.d.build,
+    avatar: id,
+    colors: STARTERS.find((q) => q.avatar === id).colors,
+    blade: B.blade,
+    core: B.core,
+    tip: B.tip,
+    moves: { ...game.run.d.build.moves, special: null },
+  };
+}
 
 function summon() {
   game.mode = 'menu';
   hud.innerHTML = '';
   souls = [];
   const L = game.run.d.draft.offer.map((q) => q.id);
-  L.forEach(readyFace);
   ui.innerHTML = calling(L);
   const el = $('.ritual');
+  told = 0;
   tell(L[0], 1);
   clearTimeout(ansT);
   const at = (i) => (REDUCED ? 0 : 350 + i * 420 + 480);
+  (pact ||= new Pact(stage)).call(
+    L.map((id) => ({ id, spec: assemble({ ...starter(id), items: [], charms: [], techs: [], gm: [] }), hue: hue(id)[0] })),
+    L.map((_, i) => at(i) / 1000),
+  );
+  game.asked = L.map((id) => AVATARS[id].look);
   sfx.tone(50, 90, 2.4, 0.35, 'sine');
   sfx.noise(200, 0.5, 2, 0.16, 'lowpass');
   L.forEach((id, i) =>
@@ -82,9 +120,7 @@ function summon() {
 
 // it speaks for itself. b: how it would be on the plain top it brings
 function tell(id, quiet) {
-  const k = FIRST_TOP[id],
-    B = BASIC[k],
-    b = { ...game.run.d.build, avatar: id, blade: B.blade, core: B.core, tip: B.tip, moves: { ...game.run.d.build.moves, special: null } };
+  const b = starter(id);
   $('.about').innerHTML = about(id, fighter(b, assemble(b)));
   if (!quiet) {
     sfx.tone(300, 520, 0.07, 0.15, 'square');
@@ -95,6 +131,7 @@ acts.soul = (i) => {
   const L = game.run.d.draft.offer,
     id = L[+i].id,
     k = souls.indexOf(+i);
+  told = +i;
   if (k >= 0) souls.splice(k, 1);
   else if (souls.length >= TEAM) {
     sfx.play('no');
@@ -109,6 +146,7 @@ acts.soul = (i) => {
   document.querySelectorAll('.soul').forEach((e, n) => {
     const q = souls.indexOf(n);
     e.setAttribute('aria-pressed', q >= 0);
+    e.classList.toggle('told', n === told);
     if (q >= 0) {
       e.querySelector('.seal').textContent = q + 1;
       e.style.setProperty('--s', q);

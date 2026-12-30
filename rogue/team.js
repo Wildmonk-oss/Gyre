@@ -11,7 +11,7 @@ import { FIRST_TOP } from './run.js';
 import { BIT_TYPE } from './xparts.js';
 import { faceUrl } from './tag.js';
 export const TYPE_NAME = { attack: 'Attack', defense: 'Defence', stamina: 'Stamina', balance: 'Balance' };
-const hue = (av) => {
+export const hue = (av) => {
     const E = EL[KITS[av]?.el] || EL.force;
     return KITS[av]?.el === 'dread' ? ['#ff1f2e', '#7a0a14'] : [E.c[0], E.c[1]];
   },
@@ -43,12 +43,10 @@ export const trio = (L, used, on, mine) =>
 
 // ---- the calling: five answer, three are bound ----
 export const calling = (L) =>
-  `<div class="ritual"><i class="ring a"></i><i class="ring b"></i><header><h2>Who answers?</h2><p>Five hear you. <b>Bind three.</b></p></header><div class="souls">${L.map(
-    (id, i) => {
-      const [a, b] = hue(id);
-      return `<button class="soul" data-a="soul:${i}" aria-pressed="false" style="--i:${i};--c:${a};--d:${b}"><i class="beam"></i>${cut(id)}<b>${AVATARS[id].name}</b><small>${styleOf(id).name}</small><em class="seal" aria-hidden="true"></em></button>`;
-    },
-  ).join(
+  `<div class="ritual"><header><h2>Who answers?</h2><p>Five hear you. <b>Bind three.</b></p></header><div class="souls">${L.map((id, i) => {
+    const [a, b] = hue(id);
+    return `<button class="soul" data-a="soul:${i}" aria-pressed="false" style="--i:${i};--c:${a};--d:${b}"><i class="stand"></i><span class="plate"><b>${AVATARS[id].name}</b><small>${styleOf(id).name}</small></span><em class="seal" aria-hidden="true"></em></button>`;
+  }).join(
     '',
   )}</div><div class="about"></div><div class="end"><button class="go" data-a="bind" disabled>Bind three</button><button class="quiet" data-a="title">Menu</button></div></div>`;
 export const about = (id, f) => {
