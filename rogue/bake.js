@@ -29,7 +29,7 @@ export class RogueBaker extends Baker {
     this.hook = new Gimmicks(s, cfg);
   }
   chunk(d) {
-    this.hook.chunkEnd(); if (this.sim.over && this.sim.t > this.sim.over.t + 2.4 && !this.done) { this.done = true; this.why = 'rest'; this.hook.finish(); }
+    this.hook.chunkEnd(); if (this.sim.over && this.sim.t > this.sim.over.t + 1.4 && !this.done) { this.done = true; this.why = 'rest'; this.hook.finish(); }
     if (!this.done && this.sim.t >= 45 && !this.sim.over) this.judge(); return super.chunk(d);
   }
   // nobody sits through a stalemate: after 34 seconds the faster top takes it

@@ -539,6 +539,7 @@ const PACE = .45, BRACE = .24;
 function battleTick(dt) {
   // the shot down the tunnel. Any key or a tap cuts it short
   if (bt.tun != null) { bt.tun += dt; if (bt.tun > TUNNEL * CUT) sent(); if (bt.tun < TUNNEL) return view.frame(dt, null, { duo: 1, tun: bt.tun }); bt.tun = null; document.body.classList.remove('tun'); view.white = 1.2; stage.shake = 1; view.fx.clear(); sfx.play('quake'); sfx.tone(120, 32, .6, .7, 'triangle'); shout('big', 0, score > .93 ? 'Perfect launch' : 'Launch', bt.cfg.specs[0].name); }
+  if (bt.rep) return replayTick(dt); if (bt.sta) bt.thaw = bt.pl.t;
   const pl = bt.pl; if (bt.err) { shotEnd(); call('The simulator tripped', 'Replaying this battle', 1800, true); bt = null; worker?.terminate(); worker = null; arenaKey = ''; setTimeout(prep, 1500); mode = 'load'; return; } if (!pl.ch.length) return; const lead = pl.len - pl.t; let sim = 0;
   const hid = bt.veil > 0, ready = pl.done, up = performance.now() - VEIL.at; if (bt.wait && (ready || (bt.f ? lead > .05 : hid ? up > VEIL.most && lead > 4 : lead > .12))) bt.wait = false; else if (!bt.wait && lead < .02 && !ready) bt.wait = true;
   // behind the loading screen the clock stands still while the first few frames are drawn
@@ -548,11 +549,12 @@ function battleTick(dt) {
   if (hid && bt.veil === 1 && bt.under) return shotFrame(dt); if (hid && bt.veil === 1) bt.under = 1;
   sound.feed(pl, sim > 0 ? bt.scale : 0, sim > 0, pan); if (sim > 0) for (const b of pl.bodies) { const q = bt.prev[b.id], s = b.s; if (b.piece == null && b.active && s[2] < .06 && q && Math.hypot(s[0] - q[0], s[1] - q[1]) < .03) { const l = LC[b.owner]; stage.trail.line(q[0], q[1], s[0], s[1], .07, { r: l.r * .3, g: l.g * .3, b: l.b * .3 }, .02); } bt.prev[b.id] = [s[0], s[1]]; }
   if (bt.f && !hid && pl.bodies.length) feet(dt); bt.f && !hid ? liveCam(dt) : battleCam(hid ? 0 : dt); stage.fadeStep(dt); if (bt.f && !hid) liveDraw(dt); stage.shapes(pl); stage.marks(pl, pl.cfg.specs); stage.ripple(pl); stage.slide(pl.table); stage.lidPose(pl); stage.frame(pl, { shutter: Math.max(bt.scale, .0008) / 60 * .55, dt, simDt: sim }); hudBattle(); if (hid && bt.veil) shotFrame(dt); if (hid && !bt.veil) { if (bt.f && !REDUCED && !bt.shot) { bt.shot = 1; bt.tun = shot?.t || 0; shot = null; clearTag(); return view.frame(0, null, { duo: 1, tun: bt.tun }); } shotEnd(); if (bt.n) { bt.scale = .1; stage.shake = 1; } else if (!bt.shot) shout('big', 0, score > .93 ? 'Perfect launch' : 'Launch', bt.cfg.specs[0].name); }
-  if (pl.over && (bt.f ? pl.done && bt.endT > 2.1 : pl.done && pl.t >= Math.min(pl.len, pl.over.t + 1.9) - 1e-6)) finish();
+  // three seconds after it is decided, whatever is still rolling about, we are gone. By the clock on the wall, so a slow machine waits no longer than a fast one
+  if (pl.over && pl.t >= pl.over.t - .01) { bt.cut ??= performance.now(); const been = performance.now() - bt.cut, again = bt.f && ['xtreme', 'over', 'burst'].includes(bt.fin_); if (again ? been > 1900 && (pl.done || been > LEAVE) : been > LEAVE || (pl.done && (bt.f ? bt.endT > 2.4 : pl.t >= Math.min(pl.len, pl.over.t + 1.9) - 1e-6))) again ? replay() : finish(); }
 }
 // ---------- the live fight: the fighters ride the tops, and every blow lands on the metal ----------
 // Real seconds against the tops' own: a little slower than life, so a blow can be read, quicker for a moment after a big one so the knock flies.
-const LIVE_PACE = .95;
+const LIVE_PACE = .95, LEAVE = 3000;
 function liveSet() {
   const m = foe.match ||= newMatch(), F = bt.F.map((f, i) => ({ ...f, meter: Math.min(100, bt.meter[i] + (m.spirit?.[i] || 0)) })); F[1].twist = foe.twist; F[1].style = habit() ? foe.build.style : null; bt.live = m;
   bt.f = new Fight(F[0], F[1], { live: 1, human: 0, both: !!foe.versus, slots: [3, foe.type === 'boss' ? 4 : 3], lvl: foe.ai, ease: (1.3 - .15 * Math.min(2, run.d.act)) * (document.body.classList.contains('touch') ? 1.15 : 1) }); bt.W = null; bt.stick = null; bt.show = 0; bt.brain = new Brain(foe.ai, Math.random, F[1].style); bt.brawl = new Brawl(bt.f, bt.cfg.specs.map(s => s.tip), bt.cfg.specs.map(s => s.rule)); bt.brawl.steal = [(bt.F[0].avatar === 'tidecoil' ? 1.4 : 1) * (run.has('leech') ? 2 : 1), bt.F[1].avatar === 'tidecoil' ? 1.4 : 1]; bt.sta = null; bt.since = 0; bt.fly = 0; bt.acc = 0; bt.endT = 0; bt.froze = 0; view.ice = null; stage.ice = 0; hit = {}; down.clear(); view.zoom = null;
@@ -662,6 +664,29 @@ function liveEnd() {
   const o = bt.pl.over, f = bt.f, k = finishOf(o, bt.ar), L = 1 - o.winner; bt.endT = .001; bt.fin_ = k; f.q = null; f.stop = 0; bt.sta = null; view.ice = null; document.body.classList.remove('stasis'); if (o.winner >= 0) { f.go(f.p[L], 'ko'); f.go(f.p[o.winner], 'idle'); } $('#pad')?.classList.add('off'); hudQte(null); stage.shake = 1;
   if (!k) { finishCard('Draw', 0, -1); return; } const [name, pts] = FINISH[k]; bt.live.s[o.winner] += pts; if (k === 'xtreme') { dome.smash(o.p ? Math.atan2(o.p[1], o.p[0]) : -Math.PI / 2); sfx.noise(5200, .9, .7, .7, 'highpass'); sfx.tone(2300, 300, .5, .3, 'triangle'); stage.shake = 1; } finishCard(name, pts, o.winner, k); sfx.play(o.winner ? 'no' : 'get'); sfx.play('ko'); view.lines(700);
 }
+// ---------- the replay: anything that ends with a top off the ring or in pieces is shown again, twice, for seven seconds. Out of the recording, so it is exactly what happened ----------
+const REPLAY = 7000, SHOT = 2900;
+function replay() {
+  const pl = bt.pl, o = pl.over, p = o.p || [0, -.2, 0], a = Math.max(0, bt.thaw || 0, o.t - 2.1), b = Math.max(a + .3, Math.min(pl.len, o.t + 1.05)); bt.rep = { at: performance.now(), a, b, o, k: bt.fin_, ang: Math.atan2(p[1], p[0]), shot: 0, t: a }; clearTag(); clearGoo(); view.fx.clear(); $('#finish')?.remove();
+  document.body.classList.add('replay'); const d = document.createElement('div'); d.id = 'rep'; d.innerHTML = `<i></i><b>Replay</b><span>${FINISH[bt.fin_][0]}</span><small>${pads.on ? 'Any button' : document.body.classList.contains('touch') ? 'Tap' : 'Any key'} to skip</small><i></i>`; hud.append(d); sfx.tone(1500, 160, .3, .25, 'sawtooth'); sfx.noise(3200, .25, .3, .5, 'highpass'); repCue(a);
+}
+const repCue = t => { const pl = bt.pl; pl.seek(t); bt.rep.boom = 0; dome.whole(); stage.shake = 0; bt.prev = {}; };
+const repOver = () => { document.body.classList.remove('replay'); $('#rep')?.remove(); bt.rep = null; finish(); };
+for (const n of ['keydown', 'pointerdown']) addEventListener(n, e => { if (bt?.rep && !e.repeat && !setup.shown && performance.now() - bt.rep.at > 350) { e.preventDefault(); e.stopPropagation(); repOver(); } }, true);
+function replayTick(dt) {
+  const R = bt.rep, pl = bt.pl, o = R.o, ar = bt.ar, B = pl.bodies, ms = performance.now() - R.at; if (ms > REPLAY) return repOver();
+  if (!R.shot && ms > SHOT) { R.shot = 1; R.from = Math.max(R.a, o.t - .72); repCue(R.from); const e = $('#rep'); if (e) { e.classList.remove('cut'); void e.offsetWidth; e.classList.add('cut'); } }
+  // first the run of play, then the moment itself, slowly
+  const u = R.shot ? (ms - SHOT) / (REPLAY - SHOT) : ms / SHOT, was = pl.t, mid = o.t + .10; pl.t = Math.min(pl.len, R.shot ? u < .58 ? R.from + (mid - R.from) * (u / .58) : mid + (R.b - mid) * ((u - .58) / .42) : R.a + (Math.min(R.b, o.t + .5) - R.a) * u); const sim = Math.max(0, pl.t - was), sp = sim / Math.max(dt, 1e-3); pl.sample(); if (B.length < 2) return repOver();
+  while (pl.evi < pl.ev.length && pl.ev[pl.evi].t <= pl.t) { const e = pl.ev[pl.evi++]; if (e.type === 'hit' && e.b >= 0 && e.peak > 40) { stage.sparks.emit(e.p, [0, 0, .4], Math.min(120, Math.round(e.peak / 6)), Math.min(3, .6 + e.peak / 380), 2600, .6, .3); if (e.peak > 90) { stage.hit(e, '#ffe2b0'); stage.shake = Math.min(.6, stage.shake + e.peak / 1400); } } else if (e.type === 'shatter') { stage.shards.shatter(e, pl.cfg.specs[e.a], pl.defs[e.a]); sound.shatter(pl.cfg.specs[e.a].blade.metal, 0); } }
+  if (!R.boom && pl.t >= o.t) { R.boom = 1; stage.shake = .7; if (R.k === 'xtreme') dome.smash(R.ang); sfx.play(R.shot ? 'ko' : 'quake'); }
+  sound.feed(pl, sim > 0 ? sp : 0, sim > 0, pan);
+  // the camera: across the ring looking the way it went, then out where it lands looking back in
+  const L = B[1 - o.winner] || B[0], tall = stage.W / stage.H < 1, fit = tall ? 1.5 : 1, rr = ar.R * 100, far = Math.hypot(L.s[0], L.s[1]) * 100, h = Math.min(1, (rr * 1.35) / Math.max(1, far)), tx = L.s[0] * 100 * h, ty = L.s[1] * 100 * h, k = R.set === R.shot ? 1 - Math.exp(-dt * 5) : 1; R.set = R.shot;
+  const [az, el, di, bias] = R.shot ? [R.ang + .5 - .22 * u, .34 + .06 * u, rr * (R.k === 'burst' ? 1.35 : 1.75) * fit, .85] : [R.ang + Math.PI + .55 - .25 * u, .46, rr * 2.7 * fit, .45]; cam.az = az; cam.el = el; cam.dist = di; cam.tx += (tx * bias - cam.tx) * k; cam.ty += (ty * bias - cam.ty) * k; cam.tz = Math.max(-2, 1.2 + (L.s[2] < 0 ? L.s[2] * 40 : 0)); view.zoom = null; stage.shake = Math.min(1, stage.shake); camPlace(ar);
+  if (stage.placeU) stage.placeU.t.value += dt; energy.step(dt, B, [.7, .7], 0, null); dome.step(dt); lipPose(); show_?.step(dt, pl.t, false, () => { }); stage.over = src => { dome.draw(stage.r, src, stage.cam, stage.scene); return src; };
+  stage.fadeStep(dt); stage.shapes(pl); stage.marks(pl, pl.cfg.specs); stage.ripple(pl); stage.slide(pl.table); stage.lidPose(pl); stage.frame(pl, { shutter: Math.max(sp, .02) / 60 * .55, dt, simDt: sim });
+}
 function finishCard(name, pts, w, k = '') { const d = document.createElement('div'); d.id = 'finish'; d.className = `${k} ${w === 0 ? 'mine' : w === 1 ? 'theirs' : ''}`; d.innerHTML = `<b>${name}</b><span>${w < 0 ? 'No points. Go again.' : `${pts} point${pts > 1 ? 's' : ''} to ${esc(bt.cfg.specs[w].name)}`}</span>`; hud.append(d); if (w >= 0) { d.classList.add('told'); shout(k === 'xtreme' ? 'max' : 'big', w, name, d.lastChild.textContent, { ms: 2100 }); } score_(); }
 const pips = (n, to) => Array.from({ length: to }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
 const scoreHtml = m => `<span class="l">${pips(m.s[0], m.to)}</span><b>${m.s[0]}<em>:</em>${m.s[1]}</b><span class="r">${pips(m.s[1], m.to)}</span><small>Round ${m.r}, first to ${m.to}</small>`, score_ = () => { const e = $('#match'); if (e) e.innerHTML = scoreHtml(bt.live); };
@@ -685,6 +710,9 @@ function hudLive() {
 // what floats over the arena: a marker on your fighter, and the clock while time is stopped
 const scr = p => { const v = new THREE.Vector3(p[0] * 100, p[1] * 100, p[2] * 100).project(stage.cam); return [clamp((v.x + 1) / 2 * innerWidth, 40, innerWidth - 40), clamp((1 - v.y) / 2 * innerHeight, 60, innerHeight - 60)]; };
 // the lips follow the same clock as the physics, so they are right whatever has been rewound. A lip blinks before it moves
+// the half of the glass top that is on our side is kept back in a fight, so it can go over the fighters. With nobody in the ring it goes on here, or the ring is left with half a lid
+const nearGlass = src => { const { r, cam: c, scene } = stage, k = c.layers.mask, bg = scene.background; c.layers.set(4); r.setRenderTarget(src); r.render(scene, c); scene.background = bg; c.layers.mask = k; };
+const lipPose = () => (stage.lips || []).forEach((q, i) => { const up = q.up = lipAt(i, bt.pl.t, bt.ar.cfg.seq); q.B.scale.z = q.low + (1 - q.low) * up; q.B.visible = up > .02; q.m.emissiveIntensity = .18; if (q.decal) q.decal.opacity = .22 + .75 * (1 - up); });
 function lipHud(dt) {
   abTick(); saveHud(); if (bt.thin && bt.pl.t > bt.thin[1] + .5) bt.thin = null; stage.thin = bt.thin ? 1 << bt.thin[0] : 0;
   const pl = bt.pl, L = stage.lips || []; bt.ar.shut = L.map((_, i) => lipAt(i, pl.t, bt.ar.cfg.seq) > .4); let hit = null; for (const v of pl.ev) if (v.type === 'gim' && v.k === 'bump' && v.t <= pl.t && v.t > (bt.bumpT ?? -9)) hit = v; if (hit) { bt.bumpT = hit.t; if (L[hit.n]) L[hit.n].hit = 1; sfx.tone(190, 520, .16, .5, 'square'); sfx.tone(95, 60, .3, .6, 'sine'); stage.shake = Math.max(stage.shake, .5); }
@@ -779,7 +807,7 @@ function padStep(now) {
   L.forEach((p, k) => {
     const H = p.hit, n = foe?.versus && mode !== 'menu' ? (L.length > 1 ? Math.min(1, k) : 1) : 0; if (H.has('START')) { setup.show(!setup.shown); return; }
     if (mode === 'battle' && !setup.shown && bt) {
-      if (bt.tun != null) { if (H.size && bt.tun > .35) bt.tun = TUNNEL; return; } if (bt.brink && bt.brink.i === n) { if ([...H].some(q => 'ABXY'.includes(q) || q === 'LB' || q === 'RB')) acts.save(n); return; }
+      if (bt.rep) { if (H.size && performance.now() - bt.rep.at > 350) repOver(); return; } if (bt.tun != null) { if (H.size && bt.tun > .35) bt.tun = TUNNEL; return; } if (bt.brink && bt.brink.i === n) { if ([...H].some(q => 'ABXY'.includes(q) || q === 'LB' || q === 'RB')) acts.save(n); return; }
       const dn = n ? press2 : press, up = n ? lift2 : lift, s = p.x || p.y ? [p.x, -p.y] : null; if (n) H2.stick = s; else if (s || bt.padS) { bt.stick = s; bt.padS = !!s; }
       if (bt.sta) { hold(n, 'h', p.held.has('Y'), dn, up); hold(n, 'g', p.held.has('B') || p.held.has('LT'), dn, up); hold(n, 'l', p.held.has('X'), dn, up); if (H.has('A')) { dn('d'); up('d'); } if (H.has('RB')) { dn('u'); up('u'); } if (H.has('RT')) { dn('s'); up('s'); } }
       else { for (const q of ['h', 'g', 'l']) hold(n, q, false, dn, up); if (H.has('A') || H.has('LT') || H.has('X')) { dn('f'); up('f'); } if (H.has('LB')) n ? able2(0) : acts.ab(0); if (H.has('RB')) n ? able2(1) : acts.ab(1); } return;
@@ -806,7 +834,7 @@ let tour = { t: 0, f: null };
 function tourTick(dt, o) {
   if (tour.f !== foe) tour = { t: 0, f: foe }; if (document.body.classList.contains('setup')) { if (!carved() || performance.now() < Math.max(card_.wait, cardAt + (foe.match?.r > 1 ? 700 : 1900))) tour.t = 0; else if (tour.t > .12) film('setup', false); } tour.t += dt; const ar = stage.ar, R = ar.R * 100, tall = stage.W < stage.H, T = REDUCED ? 0 : tour.t, q = { az: -1.57 + T * .13, el: .40 + .05 * Math.sin(T * .21), z: 1 }, c = stage.cam, d = 3.5 * R * (tall ? 1.7 : 1.3), ty = 0, dock = $('#launch'), top = dock ? clamp((innerHeight - dock.offsetHeight - 14) / innerHeight, .4, 1) : 1; if (dock && tour.dk !== dock.offsetHeight) ui.style.setProperty('--dock', (tour.dk = dock.offsetHeight) + 'px');
   c.position.set(Math.cos(q.az) * Math.cos(q.el) * d, ty + Math.sin(q.az) * Math.cos(q.el) * d, q.z + Math.sin(q.el) * d); c.up.set(0, 0, 1); c.near = 2; c.lookAt(0, ty, q.z); c.setViewOffset(stage.W, stage.H, 0, stage.H * (.5 - (top + (tall ? .16 : .17)) / 2 + .035), stage.W, stage.H); c.updateProjectionMatrix(); c.updateMatrixWorld(); for (const T of stage.tops) T.main.visible = T.spare.visible = false;
-  if (stage.placeU) stage.placeU.t.value += dt; show_?.step(dt, 2 + tour.t % 40, false, () => { }); six?.step(dt, panels(), { on: [run.d.me, ...(foe.versus ? [3 + (foe.on || 0)] : [])], spent: [...foe.match.used[0], ...foe.match.used[1].map(q => q + 3)], two: foe.versus }); stage.over = src => { view.frame(dt, null, { ...o, shift: [0, 0], safe: null, under: src, six }); return null; };
+  if (stage.placeU) stage.placeU.t.value += dt; show_?.step(dt, 2 + tour.t % 40, false, () => { }); six?.step(dt, panels(), { on: [run.d.me, ...(foe.versus ? [3 + (foe.on || 0)] : [])], spent: [...foe.match.used[0], ...foe.match.used[1].map(q => q + 3)], two: foe.versus }); stage.over = src => { nearGlass(src); view.frame(dt, null, { ...o, shift: [0, 0], safe: null, under: src, six }); return null; };
   if (aim) { aim.show(!lg); aim.step(dt); aim.seen(c); }
   try { stage.frame({ bodies: [], t: tour.t, g: 9.81 }, { shutter: .004, dt, simDt: 0 }); } finally { aim?.show(false); stage.over = null; c.clearViewOffset(); c.near = 4; c.updateProjectionMatrix(); }
 }
