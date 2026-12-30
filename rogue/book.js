@@ -5,6 +5,7 @@ import { ABILITIES } from './abilities.js';
 import { INSTINCT } from './instinct.js';
 import { BIT_TYPE } from './xparts.js';
 import { MOVE_LIST } from './moves.js';
+import { RINGS as BANDS } from './rings.js';
 import { LAUNCHERS } from './launch.js';
 import { icon, info, says } from './icons.js';
 import { PEOPLE, LINES, npc } from './people.js';
@@ -17,7 +18,7 @@ const byRar = f => (a, z) => f(a) - f(z), K = o => Object.keys(o), url = p => ne
 const TOPS = Object.fromEntries([...STARTERS.map(s => [s.avatar, { ...s, blade: OWN[s.avatar], gm: [], metal: 'steel', who: AVATARS[s.avatar].name }]), ...BOSSES.map(b => [b.id, { ...b, ...b.acts[2], gm: [], who: b.rival }])]);
 const PART = {
   top: ['Whole tops', () => K(TOPS)], blade: ['Blades', () => K(BLADES).sort(byRar(i => BLADES[i].rarity))], metal: ['Metals', () => K(MATS).sort(byRar(i => MATS[i].rarity))], assist: ['Assist blades', () => K(ASSISTS)], core: ['Ratchets', () => K(CORER)], tip: ['Bits', () => K(TIPR)],
-  gimmick: ['Gimmicks', () => K(GIMMICKS)], launcher: ['Launchers', () => K(LAUNCHERS)], item: ['Abilities', () => K(ABILITIES)], move: ['Moves', () => K(MOVE_LIST).filter(k => !MOVE_LIST[k].sp)], charm: ['Charms', () => K(CHARMS)], tech: ['Techniques', () => K(TECHS)],
+  gimmick: ['Gimmicks', () => K(GIMMICKS)], launcher: ['Launchers', () => K(LAUNCHERS)], item: ['Abilities', () => K(ABILITIES)], move: ['Moves', () => K(MOVE_LIST).filter(k => !MOVE_LIST[k].sp)], charm: ['Charms', () => K(CHARMS)], ring: ['Rings', () => K(BANDS)], tech: ['Techniques', () => K(TECHS)],
 };
 export const MODEL = ['top', 'blade', 'metal', 'assist', 'core', 'tip', 'gimmick'];      // the ones that are real models; the others are drawn as icons
 export const WHO = [...STARTERS.map(s => s.avatar), ...BOSSES.map(b => b.id)];

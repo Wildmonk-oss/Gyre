@@ -10,7 +10,7 @@ import * as dm from './dmath.js';
 import { N, TIPS, fragment } from './parts.js';
 import { solveModes } from './modes.js';
 export const RATE = 24000, DT = 1 / RATE;
-const TAU = Math.PI * 2, K8 = 8 / (3 * Math.PI);
+const sc = new Float64Array(2), TAU = Math.PI * 2, K8 = 8 / (3 * Math.PI);
 const AIR_NU = 1.5e-5;
 
 // state layout
@@ -195,7 +195,7 @@ export class Sim {
     this.arena = arena; this.g = opt.g ?? 9.81; this.rho = opt.rho ?? 1.2; this.muK = opt.mu ?? 1; this.lockK = opt.lock ?? 1;
     this.spinFloor = opt.floorRpm != null ? opt.floorRpm * TAU / 60 : (arena.floorW || 0);
     this.t = 0; this.n = 0; this.events = []; this.over = null; this.floorAng = 0;
-    this.tops = defs.length; this.bodies = defs.map((d, i) => makeBody(d, i)); this.pairs = {};
+    this.tops = defs.length; this.bodies = defs.map((d, i) => makeBody(d, i)); this.pairs = {}; this.onN = 0;      // touches, and how many are on right now
     this.rand = rng(opt.seed || 1); this.av = new Float64Array(this.tops * 3 + 2);              // sound channels: force on each top, on the walls, on the floor
     this.burstsOn = opt.bursts !== false;
     this.model = { ...MODEL, ...(opt.model || {}) }; this.laws = new Map(); this.fid = opt.fid || 1; this.fine = opt.fine || 2; this.record = !!opt.record; this.airK = opt.air || 1; this.film = FILMS[opt.film] || FILMS.clean; this.pol = new Float32Array(48).fill(opt.polish || 0); this.wallModes(); this.seat2 = this.model.seat * this.model.seat; this.ls = arena.lid ? { z: 0, a: 0, b: 0, vz: 0, va: 0, vb: 0, F: 0, A: 0, B: 0, on: 0, clip: [1, 1, 1, 1], off: false } : null; this.su = [0, 0, 0, 0, 0, 0]; this.sax = this.say = 0; this.whole = !!opt.whole;      // stadium: position, velocity, anchor of its feet
@@ -310,7 +310,7 @@ export class Sim {
     if (ar.rail && d.gear && !this.railOff) this.rail(b);
   }
   // A moulded floor is not perfectly true: a few hundredths of a millimetre of sink and warp over a couple of centimetres. Estimated size.
-  ripple(x, y, f) { const k = this.flK; for (let i = 0; i < 9; i += 3) { const kx = RP[i], ky = RP[i + 1], a = RP[i + 2] * k, p = kx * x + ky * y + i; f[0] += a * dm.sin(p); const c = a * dm.cos(p); f[1] += c * kx; f[2] += c * ky; } }
+  ripple(x, y, f) { const k = this.flK; for (let i = 0; i < 9; i += 3) { const kx = RP[i], ky = RP[i + 1], a = RP[i + 2] * k; dm.sincos(kx * x + ky * y + i, sc); f[0] += a * sc[0]; const c = a * sc[1]; f[1] += c * kx; f[2] += c * ky; } }
   // Friction of the floor at a point: surface film (dust, oil, damp) with patchiness, and polishing where tips have rubbed
   floorMu(x, y, work) {
     const q = this.film, r = Math.min(47, Math.sqrt(x * x + y * y) * 240 | 0), p = this.pol[r] += work; let f = q[0] * (1 - 0.16 * p / (p + 12));
@@ -373,13 +373,13 @@ export class Sim {
       const nx = side * k * rh[1] * ln, ny = side * k * rh[2] * ln, nz = side * ln, ca = nx * s[A] + ny * s[A + 1] + nz * s[A + 2]; let ux = nx - ca * s[A], uy = ny - ca * s[A + 1], uz = nz - ca * s[A + 2]; const sn = Math.sqrt(ux * ux + uy * uy + uz * uz); if (sn < 1e-6) continue; ux /= sn; uy /= sn; uz /= sn;
       let R = q === 3 ? d.trimR || 0.012 : 0.001; if (q < 2) { let i = atan2f(ux * s[E2] + uy * s[E2 + 1] + uz * s[E2 + 2], ux * s[E1] + uy * s[E1 + 1] + uz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; R = b.c.R[i | 0] || d.Rm; }
       const px = s[X] + s[A] * h + ux * R, py = s[X + 1] + s[A + 1] * h + uy * R, pz = s[X + 2] + s[A + 2] * h + uz * R; ar.rho(px, py, rq); if (rq[0] < L.ro || rq[0] > ar.R + 0.004) continue;
-      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, 0.5, 'd' + b.id + q);
+      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, 0.5, (b.kD ??= [0, 1, 2, 3].map(j => 'd' + b.id + j))[q]);
       ar.rho(s[X], s[X + 1], rh);
     }
     if (rc > 1e-4 && rc + d.Rm * 1.1 > L.ro && rc < L.ro + d.Rm) { // lip of the opening: nearest point of the ring, tested against the blade's side
       const f = L.ro / rc, qx = s[X] * f - s[X], qy = s[X + 1] * f - s[X + 1], qz = L.zo + lift - s[X + 2], h = qx * s[A] + qy * s[A + 1] + qz * s[A + 2]; if (h < d.zlo - d.zc - 0.001 || h > d.zhi - d.zc + 0.001) return;
       const rx = qx - h * s[A], ry = qy - h * s[A + 1], rz = qz - h * s[A + 2], r = Math.sqrt(rx * rx + ry * ry + rz * rz) + 1e-9; let i = atan2f(rx * s[E2] + ry * s[E2 + 1] + rz * s[E2 + 2], rx * s[E1] + ry * s[E1 + 1] + rz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; const dep = (b.c.R[i | 0] || d.Rm) - r, lo = h - d.zlo + d.zc + 0.001, hi = d.zhi - d.zc + 0.001 - h, ax = Math.min(lo, hi); if (dep <= 0 || r < 0.008) return;
-      const kq = 'q' + b.id; let m = this.lipm ||= {}; if (!(this.n - (m[kq + 'n'] ?? -9) <= 1)) m[kq] = dep <= ax ? 0 : lo < hi ? 1 : -1; m[kq + 'n'] = this.n;      // first touch decides: side of the blade, underside or top face
+      const kq = b.kQ ??= 'q' + b.id, kn = b.kN ??= kq + 'n'; let m = this.lipm ||= {}; if (!(this.n - (m[kn] ?? -9) <= 1)) m[kq] = dep <= ax ? 0 : lo < hi ? 1 : -1; m[kn] = this.n;      // first touch decides: side of the blade, underside or top face
       const f0 = m[kq]; if (f0 === 0) { const a = b.c.nx[i | 0] || rx / r, e = b.c.ny[i | 0] || 0, cr = Math.max(0.2, (a * (rx * s[E1] + ry * s[E1 + 1] + rz * s[E1 + 2]) + e * (rx * s[E2] + ry * s[E2 + 1] + rz * s[E2 + 2])) / r); this.solid(b, s[X] + qx, s[X + 1] + qy, s[X + 2] + qz, -(a * s[E1] + e * s[E2]), -(a * s[E1 + 1] + e * s[E2 + 1]), -(a * s[E1 + 2] + e * s[E2 + 2]), Math.min(dep * cr, 0.003), 0.16, 0.42, kq); }      // true outline normal, so notches don't pump energy
       else this.solid(b, s[X] + qx, s[X + 1] + qy, s[X + 2] + qz, f0 * s[A], f0 * s[A + 1], f0 * s[A + 2], Math.min(f0 > 0 ? lo : hi, 0.003), 0.16, 0.15, kq);
     }
@@ -393,7 +393,7 @@ export class Sim {
   }
   kerb(b, nx, ny, off, lip) {                              // low edge that stops the tip, not the blade
     const s = b.s, h = 0.0025 - b.def.zc, px = s[X] + s[A] * h, py = s[X + 1] + s[A + 1] * h, pz = s[X + 2] + s[A + 2] * h, dep = nx * px + ny * py + 0.004 - off;
-    if (dep > 0 && dep < 0.004 && pz - 0.0025 < lip) this.solid(b, px + nx * 0.004, py + ny * 0.004, pz, -nx, -ny, 0, Math.min(dep, 0.002), 0.16, 0.35, 'l' + b.id);
+    if (dep > 0 && dep < 0.004 && pz - 0.0025 < lip) this.solid(b, px + nx * 0.004, py + ny * 0.004, pz, -nx, -ny, 0, Math.min(dep, 0.002), 0.16, 0.35, b.kL ??= 'l' + b.id);
   }
   skirt(b) {                                               // outside of the stadium, for tops that have fallen beside it
     const s = b.s, ar = this.arena, Rs = ar.R + (ar.open ? 0.002 : 0.006); ar.rho(s[X], s[X + 1], rh); const g = 1 / rh[3], nx = rh[1] * g, ny = rh[2] * g, dep = b.def.Rm - (rh[0] - Rs) * g;
@@ -423,7 +423,7 @@ export class Sim {
     if (ar.cfg.fade && this.panels && this.panels[panelAt(s[X], s[X + 1], this.panels.length)] <= 0) open = true;
     if (!open && rc < w.R + 0.01) {
       let o = off, a = 0; if (this.wm) { a = dm.atan2(ny, nx); const y = this.wallAt(a), f = this.wphi(b); o += y * f; }
-      const F0 = this.wallF; this.wallPlane(b, nx, ny, o, w.top, 'w' + b.id); if (this.wm && this.wallF > F0) this.pushWall(a, (this.wallF - F0) * this.wphi(b));
+      const F0 = this.wallF; this.wallPlane(b, nx, ny, o, w.top, b.kW ??= 'w' + b.id); if (this.wm && this.wallF > F0) this.pushWall(a, (this.wallF - F0) * this.wphi(b));
     }
   }
   // The wall is a 2 mm polycarbonate strip fixed at its foot. It carries cantilever-strip modes cos(n a), sin(n a) that travel round as ripples.
@@ -611,14 +611,14 @@ export class Sim {
   }
   touch(key, a, b, px, py, pz, nx, ny, nz, Fn, pow, vx, vy, vz, vn) {
     let t = this.pairs[key]; if (!t) t = this.pairs[key] = blank(false); if (!t.on) t.tr = 0;
-    if (!t.on) { t.on = true; t.J = 0; t.peak = 0; t.E = 0; t.d = 0; t.wave = this.record && b ? [] : null; t.n0 = this.n; t.a = a.id; t.b = b ? b.id : -1; t.vn = Math.abs(vn); }
+    if (!t.on) { t.on = true; this.onN++; t.J = 0; t.peak = 0; t.E = 0; t.d = 0; t.wave = this.record && b ? [] : null; t.n0 = this.n; t.a = a.id; t.b = b ? b.id : -1; t.vn = Math.abs(vn); }
     t.J += Fn * this.dt; t.E += pow * this.dt; t.last = this.n; t.d += this.dt; if (t.wave && t.wave.length < 600) t.wave.push(Fn, pow);
     if (Fn > t.peak) { t.peak = Fn; t.p = [px, py, pz]; t.nrm = [nx, ny, nz]; t.v = [vx, vy, vz]; if (b) { t.pa = ci[0] / N; t.pb = ci[1] / N; const s = a.s, q = b.s; t.za = (px - s[X]) * s[A] + (py - s[X + 1]) * s[A + 1] + (pz - s[X + 2]) * s[A + 2] + a.def.zc - a.def.zlo; t.zb = (px - q[X]) * q[A] + (py - q[X + 1]) * q[A + 1] + (pz - q[X + 2]) * q[A + 2] + b.def.zc - b.def.zlo; t.xa = (vx * s[A] + vy * s[A + 1] + vz * s[A + 2]) / 2; t.xb = -(vx * q[A] + vy * q[A + 1] + vz * q[A + 2]) / 2; } }
   }
   flush() {                                               // turn finished touches into events
-    for (const k in this.pairs) {
+    if (this.onN) for (const k in this.pairs) {
       const t = this.pairs[k]; if (!t.on || (this.n - t.last < 3 && this.n - t.n0 < 72)) continue;
-      t.on = false; let dent = 0; if (t.la && this.n - t.last >= 3) { const A = this.bodies[t.a], B = this.bodies[t.b], M = this.law(A.def, B.def); t.da = this.emboss(A, t.va, t.la, M.kp, M.soft ? 1 : 0.5); t.db = this.emboss(B, t.vb, t.lb, M.kp, M.soft ? 1 : 0.5); dent = Math.max(t.da, t.db); t.w = Math.sqrt(t.peak / (Math.PI * M.pc)) * 1e3; if (t.p) {
+      t.on = false; this.onN--; let dent = 0; if (t.la && this.n - t.last >= 3) { const A = this.bodies[t.a], B = this.bodies[t.b], M = this.law(A.def, B.def); t.da = this.emboss(A, t.va, t.la, M.kp, M.soft ? 1 : 0.5); t.db = this.emboss(B, t.vb, t.lb, M.kp, M.soft ? 1 : 0.5); dent = Math.max(t.da, t.db); t.w = Math.sqrt(t.peak / (Math.PI * M.pc)) * 1e3; if (t.p) {
           this.chip(A, t, t.pa); this.chip(B, t, t.pb); this.attack(A, B, t); this.attack(B, A, t); this.fatigue(A, t, t.pa); this.fatigue(B, t, t.pb);
           for (const q of [A, B]) if (q.def.ringM) q.warm += (t.E + t.Wp) / 2 / (q.def.ringM * q.def.met.cp);
           // adhesive transfer (Archard, k = 1e-3): the softer metal smears onto the harder one
@@ -703,7 +703,7 @@ export class Sim {
       const sp = b.spin, as = Math.abs(sp), R = d.Rm;
       if (as > 1) { const Re = as * R * R / AIR_NU, sq = Math.sqrt(Re), G = d.G || 0.5,
         // open air above (von Karman), a rotor-stator gap below (Daily and Nece regimes I and II)
-        Cm = (1.935 / sq + Math.max(Math.PI / (G * Re), 1.85 * dm.pow(G, 0.1) / sq) + d.dragK) * this.airK, tq = -0.5 * this.rho * sp * as * R * R * R * R * R * Cm; s[T] += tq * s[A]; s[T + 1] += tq * s[A + 1]; s[T + 2] += tq * s[A + 2]; b.loss[1] -= tq * sp * dt; }
+        Cm = (1.935 / sq + Math.max(Math.PI / (G * Re), 1.85 * (d.G1 ??= dm.pow(G, 0.1)) / sq) + d.dragK) * this.airK, tq = -0.5 * this.rho * sp * as * R * R * R * R * R * Cm; s[T] += tq * s[A]; s[T + 1] += tq * s[A + 1]; s[T + 2] += tq * s[A + 2]; b.loss[1] -= tq * sp * dt; }
       // a tumbling shard is a small flat plate: about 1.1 dynamic heads on, averaged over its tumbling, half its face
       if (b.ring) { const A2 = d.m / (d.zhi - d.zlo) / (d.mat ? d.mat.rho : 2500) * 0.3 * this.rho * Math.sqrt(s[V] * s[V] + s[V + 1] * s[V + 1] + s[V + 2] * s[V + 2]); s[F] -= A2 * s[V]; s[F + 1] -= A2 * s[V + 1]; s[F + 2] -= A2 * s[V + 2]; }
       s[F] -= s[V] * 2e-4 * this.rho; s[F + 1] -= s[V + 1] * 2e-4 * this.rho; s[F + 2] -= s[V + 2] * 2e-4 * this.rho;
@@ -869,7 +869,10 @@ export function makeArena(cfg) {
   const n = K.length, prof = (r, o) => { let i = 1; while (i < n && r > K[i][0]) i++; const k = K[i - 1], u = r - k[0]; o[0] = k[1] + u * (k[2] + 0.5 * k[3] * u); o[1] = k[2] + k[3] * u; };
   const R = F.R * 1e-3, rho = outline(cfg.shape), t = new Float64Array(4), e = [0, 0], open = !(cfg.wall > 0), tray = cfg.frame ? cfg.tray * 1e-3 : 0.077; prof(R, e); const hR = e[0];
   const gap = !open && cfg.pockets ? POCKETS[cfg.pockets].map(([a, w]) => { const q = w * (cfg.mouth ?? 1); return [(a - q / 2) * deg, q * deg]; }) : null;
+  // the plain part of a round floor, in one go: the same sums as below without the calls in between
+  const flat = new Float64Array(n * 4); K.forEach((q, i) => flat.set(q, i * 4)); const rounds = !SHAPES[cfg.shape].n && cfg.shape !== 'oval', rim = open ? (cfg.kerb ? R : Math.min(R, R - 0.008)) : R;
   const floor = (x, y, o) => {
+    if (rounds) { const r = Math.sqrt(x * x + y * y) + 1e-12; if (r <= rim) { const gx = x / r, gy = y / r; let i = 4; while (i < n * 4 && r > flat[i]) i += 4; i -= 4; const u = r - flat[i]; o[0] = flat[i + 1] + u * (flat[i + 2] + 0.5 * flat[i + 3] * u); const d = flat[i + 2] + flat[i + 3] * u; o[1] = d * gx; o[2] = d * gy; return; } }
     rho(x, y, t); const r = t[0], gx = t[1], gy = t[2];
     if (r > R) {
       if (open) { o[0] = x * x + y * y > 3.1 ? -1 : BENCH; o[1] = o[2] = 0; return; }

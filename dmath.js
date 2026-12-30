@@ -5,6 +5,8 @@ function ks(x) { const z = x * x; return x * (1 + z * (-1 / 6 + z * (1 / 120 + z
 function kc(x) { const z = x * x; return 1 + z * (-0.5 + z * (1 / 24 + z * (-1 / 720 + z * (1 / 40320 + z * (-1 / 3628800 + z * (1 / 479001600 - z / 87178291200)))))); }
 export function sin(x) { const k = Math.round(x * 0.6366197723675814), r = x - k * P1 - k * P2; switch (((k % 4) + 4) % 4) { case 0: return ks(r); case 1: return kc(r); case 2: return -ks(r); } return -kc(r); }
 export function cos(x) { const k = Math.round(x * 0.6366197723675814), r = x - k * P1 - k * P2; switch (((k % 4) + 4) % 4) { case 0: return kc(r); case 1: return -ks(r); case 2: return -kc(r); } return ks(r); }
+// both at once, the same numbers sin() and cos() give
+export function sincos(x, o) { const k = Math.round(x * 0.6366197723675814), r = x - k * P1 - k * P2, a = ks(r), b = kc(r); switch (((k % 4) + 4) % 4) { case 0: o[0] = a; o[1] = b; return; case 1: o[0] = b; o[1] = -a; return; case 2: o[0] = -a; o[1] = -b; return; } o[0] = -b; o[1] = a; }
 export const tan = x => sin(x) / cos(x);
 export function atan(x) {
   if (x < 0) return -atan(-x); let a = 0, inv = false; if (x > 1) { x = 1 / x; inv = true; } if (x > 0.2679491924311227) { x = (x * 1.7320508075688772 - 1) / (1.7320508075688772 + x); a = 0.5235987755982988; }

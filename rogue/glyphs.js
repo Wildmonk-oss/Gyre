@@ -1,5 +1,6 @@
 // The picture on every thing you can find. One family: a thick-inked badge whose shape and colour say what kind of thing it is, and a drawing on it that is nobody else's.
 //   gimmick: an orange cog.  ability: a teal button.  charm: a violet tag.  technique: a red diamond.  move: a leaning card in its slot's colour.  launcher: a navy plate.
+import { RINGS } from './rings.js';
 const INK = '#17120f', W = '#fff4d8', Y = '#ffd12e', R = '#f0442c', B = '#3f9bff', G = '#7be04a', K = '#2a211c', M = '#b9c2cf';
 const p = (d, f = W, w = 2.4) => `<path d="${d}" fill="${f}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const l = (d, c = W, w = 4) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w + 4}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -7,6 +8,7 @@ const o = (x, y, r, f = W, w = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fil
 const TOP = (c = R) => p('M-4-12H4V-6H-4z', Y) + p('M-14-6H14L6 2 0 13-6 2z', c) + p('M-14-6H14L11-2H-11z', W, 2);      // a little spinning top
 const cog = () => { let d = ''; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, r = i % 6 < 3 ? 30 : 26; d += (i ? 'L' : 'M') + (Math.sin(a) * r).toFixed(1) + ' ' + (-Math.cos(a) * r).toFixed(1); } return d + 'z'; };
 const FRAME = {
+  boon: ['M0-31L27-12 17 27H-17L-27-12z', '#d0348a', '#6a0f4a'],
   gimmick: [cog(), '#ff8a1f', '#b84607'], item: ['M-19-29H19L29-19V19L19 29H-19L-29 19V-19z', '#17b8a6', '#07695f'], charm: ['M-24-17L-9-29H9L24-17V22Q24 29 17 29H-17Q-24 29-24 22z', '#a45cff', '#5a1fae'], tech: ['M0-31L31 0 0 31-31 0z', '#f0442c', '#8f120c'],
   light: ['M-22-28H29L22 28H-29z', '#3f8cff', '#16459e'], heavy: ['M-22-28H29L22 28H-29z', '#f0442c', '#8f120c'], skill: ['M-22-28H29L22 28H-29z', '#17b8a6', '#07695f'], special: ['M-22-28H29L22 28H-29z', '#ffb81f', '#a65f00'], launcher: ['M-29-23Q-29-28-24-28H24Q29-28 29-23V23Q29 28 24 28H-24Q-29 28-29 23z', '#33507f', '#14233f'],
 };
@@ -38,19 +40,14 @@ const ABL = {
 };
 const CHA = {
   tape: o(-2, -1, 17, K) + o(-2, -1, 8, W) + `<circle cx="-2" cy="-1" r="12.5" fill="none" stroke="#6b5a4c" stroke-width="2"/>` + p('M-2 16H21V9H12', K),
-  metronome: p('M-8-20H8L16 19H-16z', '#c9803a') + p('M-9 7H9L11 14H-11z', K, 2) + l('M0 10L11-19', W, 2.6) + p('M4-12L12-9 10-3 2-6z', Y, 2),
   threadlock: l('M-9-2V-10A9 9 0 0 1 9-10V-2', M, 4.4) + p('M-15-3H15V19H-15z', Y) + o(0, 6, 3.6, K, 1.6) + p('M-1.6 7H1.6V14H-1.6z', K, 0),
   graphite: t('rotate(45)', p('M-6-22H6V10L0 22-6 10z', Y) + p('M-6-22H6V-15H-6z', R) + p('M-6 10L0 22 6 10z', W) + p('M-2.4 17L0 22 2.4 17z', K, 1)),
   rimweight: `<circle r="16" fill="none" stroke="${INK}" stroke-width="8"/><circle r="16" fill="none" stroke="${M}" stroke-width="4"/>` + ring(3, a => t(`rotate(${a})`, p('M-8-23H8V-10H-8z', K) + `<path d="M-5-20H5" stroke="${Y}" stroke-width="2.4"/>`)) + o(0, 0, 4, Y),
-  whetstone: t('rotate(-18)', p('M-20 3H20V16H-20z', '#8d97a6') + p('M-20 3L-15-3H25L20 3z', '#c5cdd8')) + t('translate(3 -9) rotate(-30)', p('M-17 0L12-5 17 0 12 4z', W)) + l('M-17-15l-4-4M-9-19v-4M-19-7h-5', Y, 2.4),
-  coin: o(0, 0, 19, Y) + `<circle r="14" fill="none" stroke="#a86b00" stroke-width="2.4"/>` + p('M0-11L3.2-3.6 11-3.2 5 1.8 7 9.6 0 5.2-7 9.6-5 1.8-11-3.2-3.2-3.6z', W, 2),
-  fourleaf: l('M2 3Q5 15 14 21', G, 3) + ring(4, a => t(`rotate(${a})`, p('M0 0Q-15-6-10-16-5-21 0-14 5-21 10-16 15-6 0 0z', G)), 45),
   bell: p('M0-20Q13-18 13-3 13 8 19 13H-19Q-13 8-13-3-13-18 0-20z', Y) + o(0, 17, 4.6, R) + o(0, -20, 3.2, Y) + l('M-23-6Q-24-14-19-19M23-6Q24-14 19-19', W, 2.4),
   fuse: o(-3, 5, 15, K) + p('M2-13L10-8 6-2-2-7z', M) + l('M7-10Q12-19 18-14', W, 2.6) + p('M20-24L22-17 29-16 23-12 24-5 19-10 12-8 16-14 12-20 18-19z', Y, 2) + `<path d="M-12 0Q-11-5-6-6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`,
   leech: p('M0-22Q17-4 17 6 17 21 0 21T-17 6Q-17-4 0-22z', R) + p('M-11 5H11L8 14 5 7 2 13-1 7-4 13-7 7-9 13z', W, 2) + `<path d="M-9-2Q-8-7-4-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`,
   quartz: p('M-4-21L6-15V14L-4 20-13 13V-13z', R) + p('M-4-21L6-15 0-10-13-13z', '#ff9a8a', 2) + p('M9-6L17-1V15L9 19 6 14V-1z', '#ff7a66') + p('M-13 4L-20 8V16L-13 19z', '#c42816'),
   mirror: t('rotate(28)', p('M-4 9H4V24H-4z', '#c9803a') + `<ellipse cy="-7" rx="14" ry="16" fill="${Y}" stroke="${INK}" stroke-width="2.4"/><ellipse cy="-7" rx="9.6" ry="11.6" fill="#bfe8ff" stroke="${INK}" stroke-width="2"/><path d="M-5-3L4-14M-1 0L6-9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`),
-  ripcord: t('rotate(-45)', `<circle cy="-13" r="8" fill="none" stroke="${INK}" stroke-width="9"/><circle cy="-13" r="8" fill="none" stroke="${R}" stroke-width="5"/>` + p('M-3-5H3V-1L7 1 3 4V6L7 8 3 11V13L7 15 3 18V22H-3z', W)),
 };
 const TEC = {
   flurry: [-10, 0, 10].map((x, i) => p(`M${x + 6}-17Q${x + 3} 2 ${x - 8} 17 ${x - 4} 0 ${x + 6}-17z`, i === 1 ? Y : W)).join(''),
@@ -85,9 +82,24 @@ const gun = c => p('M-22-9H9V-16H20V8H9V1H-22z', c) + p('M-3 1H6L9 19H0z', K) + 
   crank: gun(W) + l('M14-14V-21H-1', R, 3) + o(-2, -21, 3.600, Y), turbo: gun(B) + l('M14-14V-21H-1', R, 3) + o(-2, -21, 3.600, Y) + l('M-23 9H-10M-20 15H-10', W, 2.2), dynamo: gun(Y) + p('M-9-26L-17-13H-11L-14-3 -2-17H-8L-5-26z', R, 2) + l('M14-14V-21H6', R, 3),
   clicker: gun(W) + ring(8, a => t(`translate(-4 -14) rotate(${a})`, p('M-1.500-9H1.500V-6H-1.500z', Y, 1.200))) + o(-4, -14, 5.600, R), tempo: gun(B) + o(-9, -13, 3.800, W, 2) + l('M-5.500-14V-24L4-26V-17', W, 2.2) + o(.5, -16, 3.800, W, 2), maestro: gun(Y) + l('M-20 17L-2-24', W, 2.600) + o(-20, 17, 3.600, R),
 };
+// what each ring does, drawn small in the middle of it
+const RNG = {
+  penny: o(0, 0, 15, '#e8a06a') + p('M-2.500-9H2.500V9H-2.500z', '#8a4a20', 1.600) + l('M9-15L15-21M15-21H9M15-21V-15', Y, 2), coin: o(0, 0, 19, Y) + `<circle r="14" fill="none" stroke="#a86b00" stroke-width="2.4"/>` + p('M0-11L3.2-3.6 11-3.2 5 1.8 7 9.6 0 5.2-7 9.6-5 1.8-11-3.2-3.2-3.6z', W, 2), road: p('M-13 20L-4-18H4L13 20z', '#6d7686') + l('M0 14V8M0 1V-4M0-10V-13', Y, 2), magpie: p('M-19-12L-3-16-7-4 2-2-5 8 6 12-14 16z', M) + p('M4-17L19-12 16 14 9 12 14 1 5-1 10-8z', '#8d97a6'), mender: t('rotate(-18)', p('M-20 3H20V16H-20z', '#8d97a6') + p('M-20 3L-15-3H25L20 3z', '#c5cdd8')) + t('translate(3 -9) rotate(-30)', p('M-17 0L12-5 17 0 12 4z', W)) + l('M-17-15l-4-4M-9-19v-4M-19-7h-5', Y, 2.4),
+  steady: p('M-8-20H8L16 19H-16z', '#c9803a') + p('M-9 7H9L11 14H-11z', K, 2) + l('M0 10L11-19', W, 2.6) + p('M4-12L12-9 10-3 2-6z', Y, 2), scout: p('M-22 0Q0-20 22 0 0 20-22 0z', W) + o(0, 0, 8, B) + o(0, 0, 3.200, K, 0), cap: p(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 6.283, r = i % 2 ? 17 : 21; return (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); }).join('') + 'z', R) + o(0, 0, 11, W, 2) + t('scale(.62)', TOP()),
+  haggle: l('M12-16L-12 16', Y, 4) + o(-9, -9, 6, W) + o(9, 9, 6, W), again: l('M15-8A17 17 0 1 0 16 7', W, 4) + p('M20-19V-2L5-8z', Y, 2), loaded: t('rotate(-12)', p('M-15-15H15V15H-15z', W) + [[-7, -7], [7, 7], [0, 0], [7, -7], [-7, 7]].map(([x, y]) => o(x, y, 2.600, R, 0)).join('')), student: FIST, clover: l('M2 3Q5 15 14 21', G, 3) + ring(4, a => t(`rotate(${a})`, p('M0 0Q-15-6-10-16-5-21 0-14 5-21 10-16 15-6 0 0z', G)), 45),
+  ticket: t('rotate(-16)', p('M-21-12H21V-5Q15 0 21 5V12H-21V5Q-15 0-21-5z', Y) + `<path d="M8-10V10" stroke="${INK}" stroke-width="2" stroke-dasharray="3 3"/>` + p('M-13-4H1V0H-13zM-13 3H-4V6H-13z', K, 0)), tinker: t('translate(-7 5) scale(.5)', p(cog(), M, 4) + o(0, 0, 11, K)) + t('translate(9 -8) scale(.4)', p(cog(), Y, 5) + o(0, 0, 11, K)), widow: p('M0 19Q-22 3-20-9-17-20-7-18-1-17 0-9 1-17 7-18 17-20 20-9 22 3 0 19z', R) + l('M-1-9L-6-1 3 3-2 12', K, 1.600),
+  signet: p('M-19 12L-21-11-10-2 0-18 10-2 21-11 19 12z', Y) + p('M-19 14H19V20H-19z', R), garnet: p('M0-22Q17-3 17 7 16 21 0 21T-17 7Q-17-3 0-22z', R) + `<path d="M-9 0Q-8-6-4-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`, opal: p('M0-21L6-7 21-6 9 4 13 19 0 10-13 19-9 4-21-6-6-7z', '#e8fbff') + l('M-4-6L2 1-3 9', '#8b5bff', 1.600),
+};
+const HEART_ = p('M0 19Q-22 3-20-9-17-20-7-18-1-17 0-9 1-17 7-18 17-20 20-9 22 3 0 19z', R);
+const BOO = {
+  life: HEART_, breath: HEART_ + p('M-3-8H3V-2H9V4H3V10H-3V4H-9V-2H-3z', W, 2), blood: p('M0-22Q17-3 17 7 16 21 0 21T-17 7Q-17-3 0-22z', '#e0203a'), scrap: p('M4-22L-14 4H-2L-6 22 14-6H2z', Y), purse: p('M-9-12Q-22 2-17 14-14 20 0 20T17 14Q22 2 9-12z', '#8a5a2a') + p('M-10-20L10-20 7-11H-7z', Y) + t('translate(0 5) scale(.5)', p('M4-22L-14 4H-2L-6 22 14-6H2z', Y, 4)),
+  grit: p('M0-21L17-14V2Q16 15 0 21-16 15-17 2V-14z', M) + l('M-7 0L-1 7 9-8', G, 3), room: p('M-17-17H17V17H-17z', K) + `<path d="M-12-12H12V12H-12z" fill="none" stroke="${Y}" stroke-width="2.400" stroke-dasharray="5 4"/>` + p('M-3-9H3V-3H9V3H3V9H-3V3H-9V-3H-3z', W, 2), hands: t('translate(4 0)', FIST) + l('M-23-8H-16M-25 1H-17M-22 10H-16', Y, 2.600),
+};
 export const glyph = {
+  ring: id => { const q = RINGS[id]; if (!q) return ''; const G_ = { round: `<circle cy="-23" r="7" fill="${q.gem}" stroke="${INK}" stroke-width="2.600"/>`, coin: `<ellipse cy="-23" rx="9" ry="6" fill="${q.gem}" stroke="${INK}" stroke-width="2.600"/>`, square: p('M-7-30H7V-16H-7z', q.gem, 2.6), drop: p('M0-32Q9-22 7-17 0-12-7-17-9-22 0-32z', q.gem, 2.6), eye: p('M-11-23Q0-33 11-23 0-13-11-23z', q.gem, 2.6) + o(0, -23, 2.6, K, 0) }[q.cut]; return `<circle cy="6" r="21" fill="#18213a"/><circle cy="6" r="21" fill="none" stroke="${INK}" stroke-width="10"/><circle cy="6" r="21" fill="none" stroke="${q.band}" stroke-width="5.400"/><path d="M-19-2A20 20 0 0 1-9-11" fill="none" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/>${t('translate(0 7) scale(.62)', RNG[id] || '')}${G_}<circle cx="-2" cy="-25" r="1.600" fill="#fff"/>`; },
+  boon: id => frame('boon', BOO[id] || '', .84),
   gimmick: id => frame('gimmick', GIM[id] || '', .84), item: id => frame('item', ABL[id] || '', .92), charm: id => frame('charm', t('translate(0 2)', CHA[id] || ''), .84), tech: id => frame('tech', TEC[id] || '', .72), move: (id, slot) => frame(slot, MOV[id] || '', .86), launcher: id => frame('launcher', LAU[id] || '', .96),
   // something you have not looked at yet
   sealed: () => `<path d="M-19-22H19V24H-19z" fill="#5b3fd6" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-19-22L-16-29-12.500-22-9-29-5.500-22-2-29 1.500-22 5-29 8.500-22 12-29 15.500-22 19-29V-20H-19z" fill="#8f78ff" stroke="${INK}" stroke-width="2.600" stroke-linejoin="round"/><path d="M-19 10L19-12V2L-19 24z" fill="#ffd12e"/><path d="M-19-22H19V24H-19z" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-14-16V18" stroke="#fff" stroke-width="3" opacity=".45" stroke-linecap="round"/><text y="13" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-weight="800" font-size="30" fill="#fff" stroke="${INK}" stroke-width="5" paint-order="stroke">?</text>`,
 };
-export const missing = { gimmick: GIM, item: ABL, charm: CHA, tech: TEC, move: MOV, launcher: LAU };
+export const missing = { gimmick: GIM, item: ABL, charm: CHA, tech: TEC, move: MOV, launcher: LAU, ring: RNG, boon: BOO };

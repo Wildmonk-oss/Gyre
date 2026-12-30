@@ -5,6 +5,8 @@ import { contour, N } from '../parts.js';
 import { plan } from '../wings.js';
 import { AVATARS, BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR, ASSISTS } from './data.js';
 import { MOVE_LIST } from './moves.js';
+import { RINGS } from './rings.js';
+import { BOONS } from './trade.js';
 import { ABILITIES } from './abilities.js';
 import { LAUNCHERS } from './launch.js';
 import { BITS } from './brawl.js';
@@ -25,10 +27,10 @@ function draw(k, id) {
   if (k === 'core') { const n = CORES[id].sides; return wrap(`<path d="M${Array.from({ length: n }, (_, i) => [Math.sin(i / n * 6.283) * 25, -Math.cos(i / n * 6.283) * 25].map(v => v.toFixed(1)).join(' ')).join('L')}z" fill="#2f6fd0" ${ink}/><circle r="10" fill="#fbf7ec" ${ink}/>`); }
   return wrap(glyph.sealed());
 }
-const KIND = { avatar: 'Avatar', item: 'Ability', move: 'Move', launcher: 'Launcher', blade: 'Blade', metal: 'Metal', gimmick: 'Gimmick', charm: 'Charm', tech: 'Technique', tip: 'Bit', core: 'Ratchet', assist: 'Assist blade' };
+const KIND = { avatar: 'Avatar', item: 'Ability', move: 'Move', launcher: 'Launcher', blade: 'Blade', metal: 'Metal', gimmick: 'Gimmick', charm: 'Charm', ring: 'Ring', boon: 'Blessing', tech: 'Technique', tip: 'Bit', core: 'Ratchet', assist: 'Assist blade' };
 // build: what you are running now. With it, a part says how it would change your stats (d); a is what it does, b what it does for the fighter
 export function info(q, build = null) {
-  const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS }[k]?.[id], rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
+  const { k, id } = q, R = { blade: BLADES, metal: MATS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST, launcher: LAUNCHERS, avatar: AVATARS, assist: ASSISTS, ring: RINGS, boon: BOONS }[k]?.[id], rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]);
   const name = k === 'tip' ? TIPS[id].name + ' bit' : k === 'core' ? CORES[id].name : R.name; let a = R?.note || '', b = '';
   if (k === 'avatar') { const S = styleOf(id); a = `<strong>${S.name}.</strong> ${S.plan} ${R.note}`; }
   if (k === 'item') a = `${R.note} Ready again after ${R.cd} s. ${Object.entries(R.syn).map(([t, v]) => `With ${TIPS[t].name.toLowerCase()} type bits: ${v}.`).join(' ')}`;

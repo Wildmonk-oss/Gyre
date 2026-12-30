@@ -2,13 +2,13 @@
 import { enter, hurry, fetchCast } from './cast.js';
 export { fetchCast };
 export const PEOPLE = {
-  odile: { name: 'Odile Vance', job: 'Parts shop', c: '#ff7a2e' },
-  brandt: { name: 'Old Brandt', job: 'Workbench', c: '#4da3ff' },
-  juno: { name: 'Juno Reyes', job: 'Courier', c: '#ff4fa0' },
-  kaito: { name: 'Kaito Brask', job: 'Trainer', c: '#ffc21a' },
-  sable: { name: 'Dr. Ines Sable', job: 'Collector', c: '#8b5bff' },
-  hale: { name: 'Conductor Hale', job: 'The old line', c: '#2fd39a' },
-  mira: { name: 'Mira Kohl', job: 'Smith', c: '#ff5a2a' },
+  odile: { name: 'Odile Vance', job: 'Parts, and only parts', c: '#ff7a2e' },
+  brandt: { name: 'Old Brandt', job: 'Scrap in, parts out', c: '#4da3ff' },
+  juno: { name: 'Juno Reyes', job: 'Courier, takes bets', c: '#ff4fa0' },
+  kaito: { name: 'Kaito Brask', job: 'Kung fu trainer', c: '#ffc21a' },
+  sable: { name: 'Dr. Ines Sable', job: 'Gives to those who give', c: '#8b5bff' },
+  hale: { name: 'Conductor Hale', job: 'Runs the old line', c: '#2fd39a' },
+  mira: { name: 'Mira Kohl', job: 'Works metal', c: '#ff5a2a' },
   pip: { name: 'Pip', job: 'Builder, age nine', c: '#ffcf4a' },
   patron: { name: 'The Patron', job: 'Owner of the Circuit', c: '#ff2b3a' },
 };
@@ -29,8 +29,15 @@ const STAND = { odile: 'cba', brandt: 'cab', kaito: 'bca', juno: 'acb', sable: '
 // and what they say when something has just been done
 export const ANSWER = {
   bought: ['odile', ['b', 'Sold. No, you cannot give it back.'], ['a', 'It likes you. Do not let it get used to that.'], ['b', 'A pleasure. Mostly mine.']],
-  fixed: ['odile', ['a', 'The dents are out. Go and collect some new ones.']],
-  spare: ['odile', ['c', 'A spare life. Do not tell me what happened to the last one.']],
+    spare: ['odile', ['c', 'A spare life. Do not tell me what happened to the last one.']],
+  taught: ['kaito', ['b', 'Good. Now do it a thousand more times.'], ['a', 'You have it. Do not get clever with it.'], ['c', 'Again tomorrow, and again the day after.']],
+  drilled: ['kaito', ['b', 'There. Did you hear the difference? He will.'], ['a', 'Same move. New owner.']],
+  beaten: ['kaito', ['a', 'Ha! You waited for me to miss. Who taught you that? Oh. I did.'], ['b', 'A deal is a deal. One lesson, on me.']],
+  won: ['kaito', ['c', 'You swung first and thought second. Get up. We go on.'], ['a', 'You were open for a whole breath. I only needed half.']],
+  gift: ['sable', ['b', 'How generous. Then I shall be generous too.'], ['a', 'Choose. I do so enjoy watching people choose.']],
+  sable: ['sable', ['c', 'It will pass. Most things do. Some people do not.'], ['a', 'You are not angry with me. You are angry with the bowl.']],
+  built: ['brandt', ['a', 'It is ugly and it is true. That is all I ask of anything.'], ['b', 'You would not know it was a bus door.'], ['c', 'Mind your fingers. It is still hot.']],
+  tuned: ['brandt', ['c', 'Listen to that. No, do not talk. Listen.']],
   pip: ['pip', ['b', 'I am going to check yours nine times too!']],
   hale: ['hale', ['b', 'There. Mind the gap.']],
   mira: ['mira', ['b', 'Good. Now it is awake.']],
