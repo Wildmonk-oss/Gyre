@@ -22,7 +22,9 @@ A fork of [Gyre](https://github.com/huntergcook/Gyre) by HunterGCook, whose phys
 
 1. Both of you open the link above and choose **Play a friend online**.
 2. Send them your friend code, or press **Copy link** and send that.
-3. They call, you accept, and you each pick three. It is the same three on three match, and you each see yourself on the left.
+3. They call, you accept, and you each pick three and a map. Pick different maps and one of the two is drawn. It is the same three on three match, and you each see yourself on the left.
+
+The matches each of you has won are kept with your friend's code.
 
 It runs from browser to browser, with no account and no game server. [PeerJS](https://peerjs.com)'s free public server introduces the two of you; after that you talk to each other directly, which means each side can see the other's internet address, so swap codes with people you trust. Some strict networks block direct connections.
 
