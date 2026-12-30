@@ -9,7 +9,7 @@ from bull import Skin
 from parts import *
 
 def build():
-    F = Fighter('hellbender', dict(feet=2.0, aside=7.2, wide=1.05, whirl=.5, u=2.55, f=2.6, sh=[-.1, 1.92, .62], rest=[2.05, 3.7, -2.0], head=[.7, 1.85], r0=.74, r1=.62, r2=.60, tor=dict(w=1.7, d=1.55, h=2.8),
+    F = Fighter('hellbender', dict(feet=2.0, aside=6.4, wide=1.05, whirl=.5, u=2.55, f=2.6, sh=[-.1, 1.92, .62], rest=[2.05, 3.7, -2.0], head=[.7, 1.85], r0=.74, r1=.62, r2=.60, tor=dict(w=1.7, d=1.55, h=2.8),
         chain=dict(kind='tail', at=[-.7, 0, -2.1], dir=[-1, 0, -.35], up=[0, 0, 1], len=8.3, n=16), motes='water',
         hang=[dict(name='jaw', on='head', at=[.2, 0, 1.6], jaw=.5), dict(name='legL', on='chest', at=[-.1, 1.0, -2.2], x=.04, y=.04, drag=.25, rate=2.1), dict(name='flapF', on='chest', at=[1.3, 0, -2.0], y=.07, drag=.5), dict(name='tassL', on='chest', at=[1.3, .7, -1.9], y=.09, x=.04, drag=.6, ph=.7)],
         gear=dict(head=dict(t=[-.3, 1.45, .1], b=[1.2, .75], c=1.25, r=1.3), sh=1.12)))

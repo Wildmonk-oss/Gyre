@@ -53,5 +53,4 @@ export const npc = (id, n = 0, big = true, r = null) => {
 };
 // a tap finishes the line, or asks for the next one
 export const chat = id => { if (hurry(id)) return; const a = at[id] ||= { i: 0 }, L = LINES[id]; a.i = ((a.i || 0) + 1) % L.length; enter(id, L[a.i], STAND[id][a.i]); const c = document.querySelector(`[data-a="chat:${id}"]`); if (c) c.setAttribute('aria-label', `${PEOPLE[id].name}, ${PEOPLE[id].job}: ${L[a.i]}`); };
-export const headUrl = id => new URL(`./people/${id}_head.webp`, import.meta.url).href;
 addEventListener('keydown', e => { const c = (e.code === 'Enter' || e.code === 'Space') && document.activeElement?.closest?.('.npc figcaption'); if (c) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) c.click(); } }, true);
