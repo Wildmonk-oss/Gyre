@@ -31,7 +31,9 @@ export const pan = (b) => {
 const BURN = [1, 450, 2350, 0.45];
 
 const GIMSAY = {
-  slam: (e) => ({ magnet: 'Reeled in!', anchor: 'Bounced off!', ghost: 'Out of nowhere!' })[e.id] || 'Slam!',
+  slam: (e) =>
+    ({ magnet: 'Reeled in!', anchor: 'Bounced off!', ghost: 'Out of nowhere!', snipe: 'Bullseye!', flash: 'Got under them!' })[e.id] ||
+    'Slam!',
   ab: (e) => ABILITIES[e.id].name + (e.syn ? ' +' : ''),
   dash: () => 'Rail dash',
   barrier: (e) => (e.on ? 'Centrifuge Wall out' : null),

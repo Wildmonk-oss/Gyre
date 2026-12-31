@@ -15,6 +15,20 @@ const X = 0,
   clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // scale the spin about the top's own axis
+// Attack beats Stamina: an attack top's own slam, on any top and on one made to last, which it knocks about and grinds down far more
+// A top at an angle. most: how far one may lean before it is helped up (radians, 12.8 degrees). settle: seconds for a leaning launch to come down to that.
+// free: lean that costs nothing (3 degrees). burn: share of its spin a second, times the sine of the rest
+export const LEAN = { most: 0.224, settle: 5, free: 0.052, burn: 0.09 };
+// The first hit of the round, for the two launches made for it. until: how soon it has to come. lean: how squarely it has to be going at them
+// Snipe is thrown at whoever sits in the middle. Flash comes in tilted, so its edge gets under them: a harder throw, for the launch that burns the most spin
+export const OPENER = {
+  snipe: { until: 2.5, push: 0.4, up: 0, cut: 0.07, lean: 0.45 },
+  flash: { until: 4, push: 0.75, up: 0.12, cut: 0.13, lean: 0 },
+};
+export const SLAM = {
+  other: { peak: 180, push: 0.28, cut: 0.015, cd: 3, lean: 0.35 },
+  stamina: { peak: 110, push: 0.45, cut: 0.11, cd: 0.7, lean: 0 },
+};
 export function scaleSpin(b, k) {
   const s = b.s,
     La = s[L] * s[A] + s[L + 1] * s[A + 1] + s[L + 2] * s[A + 2],
@@ -154,11 +168,11 @@ export class Gimmicks {
     return this.live ? this.sim.t < LIPS.first : this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first;
   }
   // what a top does by itself (instinct.js): is it this kind, and has it had time to gather itself? Asking uses it up
-  own_(i, type) {
+  own_(i, type, cd = INSTINCT[type].cd) {
     const q = this.own[i],
       s = this.sim;
     if (!q || q.type !== type || s.t < q.at || this.g[i].split) return false;
-    q.at = s.t + INSTINCT[type].cd;
+    q.at = s.t + cd;
     this.say(s.bodies[i], 'own', { id: type });
     return true;
   }
@@ -503,7 +517,14 @@ export class Gimmicks {
         ny = dy / l,
         rush = o.s[V] * nx + o.s[V + 1] * ny,
         shut = rush - (b.s[V] * nx + b.s[V + 1] * ny);
-      if (l > 0.14 || l < b.Rm + o.Rm + 0.004 || rush < 0.3 || shut < 0.35 || !this.own_(i, 'stamina')) continue;
+      if (
+        l > 0.14 ||
+        l < b.Rm + o.Rm + 0.004 ||
+        rush < 0.3 ||
+        shut < 0.35 ||
+        (!this.own[1 - i]?.type !== 'attack' && this.own_(i, 'stamina'))
+      )
+        continue;
       const side = b.s[X] * -ny + b.s[X + 1] * nx > 0 ? -1 : 1,
         v = Math.min(0.75, 0.35 + 0.4 * shut);
       b.s[V] += -ny * side * v;
@@ -693,7 +714,18 @@ export class Gimmicks {
       if (!b.active || !b.alive) continue;
       // while there is real spin left the avatar keeps its top on its feet and inside the ring for the opening exchange; after that, physics wins
       // down in a pocket nothing helps it: how it stands and whether it gets out is the blade, the ratchet and the bit
-      if (k > 0.24 && b.s[A + 2] < 0.975 && !(b.pit > 0)) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
+      // how it was let go is how it stays: a leaning launch is given time to right itself, and only past that is it helped
+      q.lean0 ??= Math.acos(clamp(b.s[A + 2], -1, 1));
+      const most = LEAN.most + Math.max(0, q.lean0 + 0.05 - LEAN.most) * Math.exp(-s.t / LEAN.settle);
+      // and a top at an angle rides the side of its bit and wobbles round, which all comes out of its spin
+      // level with the floor it is on is as good as upright: that is what a bank is for
+      s.arena.floor(b.s[X], b.s[X + 1], (this.fl ||= [0, 0, 0, 0]));
+      const g = this.fl,
+        flat = (b.s[A + 2] - g[1] * b.s[A] - g[2] * b.s[A + 1]) / Math.sqrt(1 + g[1] * g[1] + g[2] * g[2]);
+      const over = Math.acos(clamp(Math.max(flat, b.s[A + 2]), -1, 1)) - LEAN.free;
+      if (over > 0 && k > 0.02 && !(b.pit > 0)) scaleSpin(b, 1 - LEAN.burn * Math.sin(over) * dt);
+      if (k > 0.24 && b.s[A + 2] < Math.cos(most) && !(b.pit > 0))
+        upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (this.live ? s.t < 1.6 : s.t < 3 || this.early()) {
         const x = b.s[X],
           y = b.s[X + 1],
@@ -924,10 +956,21 @@ export class Gimmicks {
         const dx = o.s[X] - b.s[X],
           dy = o.s[X + 1] - b.s[X + 1],
           l = Math.hypot(dx, dy) + 1e-6;
-        if (e.peak > 180 && o.active && (p[1] * dx + p[2] * dy) / l > 0.35 && this.own_(i, 'attack')) {
-          o.s[V] += (dx / l) * 0.28;
-          o.s[V + 1] += (dy / l) * 0.28;
-          scaleSpin(o, 0.985);
+        const how = this.cfg.pulls?.[i]?.stance,
+          O = OPENER[how];
+        if (O && this.opened == null && s.t < O.until && o.active && (p[1] * dx + p[2] * dy) / l > O.lean) {
+          this.opened = i;
+          o.s[V] += (dx / l) * O.push;
+          o.s[V + 1] += (dy / l) * O.push;
+          o.s[V + 2] += O.up;
+          scaleSpin(o, 1 - O.cut);
+          this.say(b, 'slam', { id: how });
+        }
+        const K = this.own[1 - i].type === 'stamina' ? SLAM.stamina : SLAM.other;
+        if (e.peak > K.peak && o.active && (p[1] * dx + p[2] * dy) / l > K.lean && this.own_(i, 'attack', K.cd)) {
+          o.s[V] += (dx / l) * K.push;
+          o.s[V + 1] += (dy / l) * K.push;
+          scaleSpin(o, 1 - K.cut);
         }
         if (e.peak > 260 && this.own_(i, 'defense')) {
           for (let k = 0; k < 2; k++) b.s[V + k] += (p[1 + k] - b.s[V + k]) * 0.45;

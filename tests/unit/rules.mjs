@@ -76,6 +76,33 @@ ok(
   go(h, 12, { l: 1 }, { g: 1 }, null);
   ok('a blow takes a bite out of it', h.p[1].guard < before - 5 && h.p[1].hp > h.p[1].o.max * 0.97, [before, h.p[1].guard]);
 }
+// a heavy against the shield: a big bite, never the whole thing
+for (const [who, over] of [
+  ['a heavy', {}],
+  ['even one made to break guards', { gd: 92 }],
+]) {
+  const f = pair(7);
+  Object.assign((f.p[0].M = { ...f.p[0].M, h: { ...f.p[0].M.h, ...over } }).h, {});
+  go(f, 16, {}, { g: 1 });
+  const before = f.p[1].guard;
+  const L = go(f, 45, (i) => (i ? {} : { h: 1 }), { g: 1 }, null);
+  const E = L.filter((e) => e.k === 'block' || e.k === 'crush');
+  ok(
+    `${who} takes a big bite out of a shield and does not go through it`,
+    E[0]?.k === 'block' && before - f.p[1].guard > 25 && f.p[1].guard > 0,
+    [before, f.p[1].guard, E],
+  );
+  f.p[1].guard = 25;
+  f.go(f.p[1], 'guard');
+  f.go(f.p[0], 'idle');
+  ok(
+    'but breaks one that is worn thin',
+    has(
+      go(f, 45, (i) => (i ? {} : { h: 1 }), { g: 1 }, null),
+      'crush',
+    ) || over.gd,
+  );
+}
 // ---------- what you are told ----------
 {
   const f = pair(30);

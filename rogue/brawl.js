@@ -18,7 +18,7 @@ export const COST = { l: 0.02, h: 0.055, d: 0, u: 0.04 },
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
 // attack beats stamina, stamina beats defence, defence beats attack: blows land this much harder for whoever has the edge
-export const EDGE = 1.15,
+export const EDGE = { attack: 1.4, stamina: 2, defense: 1.25 },
   BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 const B = (type, plan, o) => ({ type, plan, ...o });
 export const BITS = {
@@ -97,7 +97,9 @@ export class Brawl {
     this.cost_ = [0, 0];
     this.blows = [0, 0];
     this.T = null;
-    this.edge = [0, 1].map((i) => (BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1));
+    this.edge = [0, 1].map((i) =>
+      BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE[this.bit[i].type] : 1,
+    );
     f.p.forEach((q, i) => {
       q.fs = STYLE_OF[q.o.avatar] || 'brawler';
       q.rules = [...q.rules, RULE, RULES_OF[q.fs]];

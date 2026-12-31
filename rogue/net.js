@@ -6,7 +6,7 @@
 //
 // The introduction goes through PeerJS's free public server (peerjs.com), which only ever sees the two codes. After that the browsers talk to each other directly.
 import { HD, BF, SF } from '../baker.js';
-export const NETV = 6; // both sides must have the same number here. Raise it whenever what is sent changes
+export const NETV = 7; // both sides must have the same number here. Raise it whenever what is sent changes
 // ---- friend codes: eight letters and numbers, none that can be mistaken for another ----
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
   ID = (c) => 'gyromancer-' + c;

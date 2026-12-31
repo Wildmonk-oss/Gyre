@@ -1,6 +1,6 @@
 // Before the launch: who goes in, how you let go, and where round the ring.
 import { ARENA_PRESETS } from '../../physics.js';
-import { BEATS, BITS, TYPES } from '../brawl.js';
+import { BEATS, BITS, EDGE, TYPES } from '../brawl.js';
 import { THEMES, arenaShape } from '../stadiums.js';
 import { styleOf } from '../styles.js';
 import { pairOf } from '../gui.js';
@@ -204,6 +204,11 @@ export const newMatch = () => ({
   cracks: [],
 });
 
+const WHY = {
+  attack: 'Attack tops slam Stamina tops around and grind their spin away.',
+  stamina: 'Stamina tops outlast Defence tops.',
+  defense: 'Defence tops shrug off Attack tops, which wear themselves out.',
+};
 // what your top does by itself, and who has the edge if you already know who they are sending
 const ownRow = (b, shown) => {
   const a = BITS[b.tip].type,
@@ -211,7 +216,7 @@ const ownRow = (b, shown) => {
     Q = INSTINCT[a],
     P = INSTINCT[z],
     m = (BEATS[a] === z) - (BEATS[z] === a);
-  return `<div class="bits"><p class="ownit" data-t="${a}"><b>${Q.name}</b><small>${TYPES[a][0]} top, works by itself.</small> ${Q.note}</p>${shown ? `<p class="vs" data-t="${z}"><b>Theirs: ${P.name}.</b> ${P.note} ${m > 0 ? '<b class="up">Your type beats theirs: you hit 15% harder.</b>' : m < 0 ? '<b class="dn">Their type beats yours: they hit 15% harder.</b>' : ''}</p>` : ''}<p class="how2"></p></div>`;
+  return `<div class="bits"><p class="ownit" data-t="${a}"><b>${Q.name}</b><small>${TYPES[a][0]} top, works by itself.</small> ${Q.note}</p>${shown ? `<p class="vs" data-t="${z}"><b>Theirs: ${P.name}.</b> ${P.note} ${m > 0 ? '<b class="up">Your type beats theirs. ${WHY[a]} You also hit ${Math.round(EDGE[a] * 100 - 100)}% harder.</b>' : m < 0 ? '<b class="dn">Their type beats yours. ${WHY[z]} They also hit ${Math.round(EDGE[z] * 100 - 100)}% harder.</b>' : ''}</p>` : ''}<p class="how2"></p></div>`;
 };
 
 // before a round: everyone back after three, a top you still have in hand, and if you lost the last one, the rival shows theirs first

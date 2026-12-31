@@ -34,7 +34,8 @@ export const KEEP = 15;
 export const FLOW = { len: 60, swing: 0.2, dash: 0.9, guard: 0.6 };
 // ---- the shield ----
 // Smash rules: it shrinks while you hold it and with every blow it takes, grows back while it is down, and leaves whoever breaks theirs reeling. Shares of a full one, in per cent, a frame
-export const SHIELD = { drain: 0.33, grow: 0.25, broken: 84 };
+// heavy: the most one heavy takes off it, and breaker: one made for the job, or a grappler's. Only a shield worn down to 'thin' can be broken by one, so it takes two or three, or one after somebody has been holding it
+export const SHIELD = { drain: 0.33, grow: 0.25, broken: 84, heavy: 50, breaker: 70, thin: 30 };
 const blow = (n) => n[0] === 'l' || n === 'h';
 const heft = (n, M) => (n === 'gb' ? 3 : n === 'h' ? 2 : M?.next ? 0 : 1);
 // how much longer this swing holds its owner
@@ -1300,6 +1301,8 @@ export class Fight {
         (hv && q.G.has('flip') && q.o.flip === 'smash' ? 1.5 : 1) *
         (hv && o.o.style === 'wall' ? 2 : 1);
       g /= 1 + this.worth(o, 'guard');
+      for (const R of q.rules) if (hv && R.bite) g *= R.bite;
+      if (hv) g = Math.min(g, M.gd > 60 || q.fs === 'grappler' ? SHIELD.breaker : SHIELD.heavy, o.guard > SHIELD.thin ? o.guard - 3 : 999);
       o.guard -= g;
       const chip = o.G.has('jaw') ? 0 : d * (o.o.make?.chip ?? 0.12) * (1 - this.worth(o, 'guard'));
       this.hurt(q, o, chip);
