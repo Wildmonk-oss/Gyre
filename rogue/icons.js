@@ -8,7 +8,7 @@ import './rarity.js';
 import { MOVE_LIST } from './moves.js';
 import { RINGS } from './rings.js';
 import { BOONS } from './trade.js';
-import { ABILITIES } from './abilities.js';
+import { ABILITIES, PRICE } from './abilities.js';
 import { LAUNCHERS } from './launch.js';
 import { BITS } from './brawl.js';
 import { glyph } from './glyphs.js';
@@ -106,7 +106,9 @@ export function info(q, build = null) {
     a = `<strong>${S.name}.</strong> ${S.plan} ${R.note}`;
   }
   if (k === 'item')
-    a = `${R.note} Ready again after ${R.cd} s. ${Object.entries(R.syn)
+    a = `${R.note} ${PRICE[id] ? `Costs you ${Math.round(PRICE[id] * 100)}% spin. ` : 'Costs no spin. '}Ready again after ${R.cd} s. ${Object.entries(
+      R.syn,
+    )
       .map(([t, v]) => `With ${TIPS[t].name.toLowerCase()} type bits: ${v}.`)
       .join(' ')}`;
   if (k === 'tip')
@@ -117,7 +119,7 @@ export function info(q, build = null) {
   if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
   if (k === 'launcher') a = launcherText(R);
   if (k === 'gimmick') {
-    a = R.sim;
+    a = `${R.sim} Sits on the ${R.on}.`;
     b = R.clash;
   }
   if (k === 'blade') a = bladeText(id);

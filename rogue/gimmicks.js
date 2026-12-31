@@ -3,7 +3,7 @@
 import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';
 import { N } from '../parts.js';
-import { coolOf, synergy } from './abilities.js';
+import { PRICE, broke, coolOf, synergy } from './abilities.js';
 import { TIPS } from '../parts.js';
 import { kin, railOf, BIT_TYPE } from './xparts.js';
 import { INSTINCT } from './instinct.js';
@@ -287,6 +287,12 @@ export class Gimmicks {
       o = s.bodies[i ? 0 : 1],
       a = this.ab[i]?.find((q) => q.id === id);
     if (!a || s.t < a.at || s.over || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
+    if (broke(id, Math.abs(b.spin) / b.spin0)) return false;
+    if (PRICE[id]) {
+      const k = Math.abs(b.spin) / b.spin0;
+      scaleSpin(b, (k - PRICE[id]) / k);
+      this.g[i].was = 0; // the live fight gives half of what a top loses back to it, but not this
+    }
     a.at = s.t + coolOf(id, this.cfg.specs[i].tip);
     this.ready[i] = s.t + 0.7;
     const tip = kin(this.cfg.specs[i].tip),
@@ -568,7 +574,8 @@ export class Gimmicks {
   rival(s) {
     if (this.cfg.versus || this.brink || s.t < this.think) return;
     this.think = s.t + 0.5;
-    const L = this.ab[1].filter((a) => s.t >= a.at);
+    // it keeps some spin back rather than firing itself to a stop
+    const L = this.ab[1].filter((a) => s.t >= a.at && Math.abs(s.bodies[1].spin) / s.bodies[1].spin0 > PRICE[a.id] * 2.5);
     if (!L.length) return;
     const [a, b] = s.bodies,
       d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]),
@@ -663,7 +670,7 @@ export class Gimmicks {
         const b = s.bodies[i],
           q = this.g[i],
           now = Math.abs(b.spin);
-        if (q.was > now && now > 1 && b.active && b.alive && !q.split && !s.over)
+        if (q.was > now && now > 1 && b.active && b.alive && !q.split && !s.over && !(b.pit > 0))
           scaleSpin(
             b,
             1 + (((this.cfg.keep ?? 0.5) + (q.has.has('stage') && this.cfg.specs[i].mods?.lift > 0 ? 0.14 : 0)) * (q.was - now)) / now,
@@ -685,7 +692,8 @@ export class Gimmicks {
       }
       if (!b.active || !b.alive) continue;
       // while there is real spin left the avatar keeps its top on its feet and inside the ring for the opening exchange; after that, physics wins
-      if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
+      // down in a pocket nothing helps it: how it stands and whether it gets out is the blade, the ratchet and the bit
+      if (k > 0.24 && b.s[A + 2] < 0.975 && !(b.pit > 0)) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (this.live ? s.t < 1.6 : s.t < 3 || this.early()) {
         const x = b.s[X],
           y = b.s[X + 1],

@@ -41,4 +41,8 @@ export const ABILITIES = {
   boost: A('Nitro winder', 3, 10, 'Gives you back 12% spin.', { bearing: 'gives back 20% instead' }),
 };
 export const synergy = (id, tip) => ABILITIES[id]?.syn[kin(tip)] || null;
+// what firing one costs, as a share of a full spin. It is gone whether or not the ability lands. The winder is the one that gives spin instead
+export const PRICE = { jump: 0.06, tilt: 0.06, slime: 0.08, anchor: 0.06, antigrav: 0.08, magnet: 0.08, ghost: 0.08, boost: 0 };
+// too slow to pay for it and still stand
+export const broke = (id, k) => !!PRICE[id] && k < PRICE[id] + 0.04;
 export const coolOf = (id, tip) => ABILITIES[id].cd * (id === 'tilt' && kin(tip) === 'dash' ? 0.6 : 1);

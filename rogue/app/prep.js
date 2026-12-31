@@ -7,10 +7,10 @@ import { pairOf } from '../gui.js';
 import { SCULPT } from '../avatar.js';
 import { SAYS } from '../lore.js';
 import { HABITS } from '../fight.js';
-import { Run, TEAM, assemble, freshOf, stageOf } from '../run.js';
+import { Run, TEAM, assemble, freshOf, gmOf, stageOf } from '../run.js';
 import { BEST, STANCES } from '../bake.js';
 import { Aim } from '../aim.js';
-import { AVATARS, BOSSES, GIMMICKS } from '../data.js';
+import { AVATARS, BOSSES, BUILT, GIMMICKS } from '../data.js';
 import { Six } from '../six.js';
 import { REGIONS, regionOf } from '../worldmap.js';
 import { icon } from '../icons.js';
@@ -321,7 +321,7 @@ export function prep() {
     M_.used[0],
     game.run.d.me,
     true,
-  )}${gm(b.gm)}</div><div class="where"><b>${PLACES[whereAt(game.foe)].name}</b><span><i>${ARENA_PRESETS[game.foe.arena].name}.</i> ${ARENA_PRESETS[game.foe.arena].note}</span>${shown_ ? '' : `<em>${M_.back === M_.r && M_.r > 1 ? 'Everyone is back. ' : ''}${game.foe.net ? `Neither of you sees who the other sends until the tunnel.` : M_.last === 0 ? 'You took the last round, so they see your pick first.' : 'You find out who they send in the tunnel.'}</em>`}</div><div class="bill" aria-hidden="true"><b style="--c:${pairOf(b.colors)[1]}">${badge(0)}${esc(B.name)}</b><i>vs</i><b style="--c:${pairOf(game.foe.build.colors)[1]}">${badge(1)}${esc(shown_ ? A.name : game.foe.rival.split(' ').at(-1))}</b><small>${game.foe.versus ? (([a, b]) => (a + b ? `Matches won ${a} : ${b}` : 'First match'))(game.foe.net ? game.net.won : vs.won) : game.foe.type === 'boss' ? 'Keeper’s match' : game.foe.type === 'fight' ? 'Crown Circuit' : 'Featured match'}. First to ${M_.to}</small></div><div class="side r"><h2>${esc(shown_ ? game.foe.build.name : game.foe.rival)}</h2><p>${shown_ ? esc(game.foe.rival) : ''}${game.foe.title ? (shown_ ? ', ' : '') + game.foe.title : ''}</p>${
+  )}${gm(gmOf(b))}</div><div class="where"><b>${PLACES[whereAt(game.foe)].name}</b><span><i>${ARENA_PRESETS[game.foe.arena].name}.</i> ${ARENA_PRESETS[game.foe.arena].note}</span>${shown_ ? '' : `<em>${M_.back === M_.r && M_.r > 1 ? 'Everyone is back. ' : ''}${game.foe.net ? `Neither of you sees who the other sends until the tunnel.` : M_.last === 0 ? 'You took the last round, so they see your pick first.' : 'You find out who they send in the tunnel.'}</em>`}</div><div class="bill" aria-hidden="true"><b style="--c:${pairOf(b.colors)[1]}">${badge(0)}${esc(B.name)}</b><i>vs</i><b style="--c:${pairOf(game.foe.build.colors)[1]}">${badge(1)}${esc(shown_ ? A.name : game.foe.rival.split(' ').at(-1))}</b><small>${game.foe.versus ? (([a, b]) => (a + b ? `Matches won ${a} : ${b}` : 'First match'))(game.foe.net ? game.net.won : vs.won) : game.foe.type === 'boss' ? 'Keeper’s match' : game.foe.type === 'fight' ? 'Crown Circuit' : 'Featured match'}. First to ${M_.to}</small></div><div class="side r"><h2>${esc(shown_ ? game.foe.build.name : game.foe.rival)}</h2><p>${shown_ ? esc(game.foe.rival) : ''}${game.foe.title ? (shown_ ? ', ' : '') + game.foe.title : ''}</p>${
     shown_
       ? trio(
           game.foe.team.map((t) => t.build),
@@ -334,13 +334,13 @@ export function prep() {
           M_.used[1],
           shown_ ? game.foe.on : -1,
         )
-  }${shown_ && game.foe.trick ? `<div class="g"><b>Their trick</b>${game.foe.trick}</div>` : ''}${shown_ ? `<p class="tip"><b>${styleOf(game.foe.build.avatar).name}.</b> ${styleOf(game.foe.build.avatar).beat}</p><p class="tip"><b>${KITS[game.foe.build.avatar].sig.name}.</b> ${VERSUS[game.foe.build.avatar]}</p>${TWISTS[game.foe.twist] ? `<p class="tip"><b>${TWISTS[game.foe.twist].name}.</b> ${TWISTS[game.foe.twist].tip}</p>` : ''}${habit() ? `<p class="tip"><b>${habit().name}.</b> ${habit().tip}</p>` : ''}${gm(game.foe.build.gm)}` : ''}</div><div id="launch">${game.foe.match?.r > 1 ? `<div id="match" class="in">${scoreHtml(game.foe.match)}</div>` : `<p class="sub format">First to ${newMatch().to} points. Spin 1, Burst 2, Over 2, Xtreme 3.</p>`}${game.foe.trick ? `<p class="sub trick" style="grid-column:1/-1;text-align:center;color:var(--sun)">${shown_ ? game.foe.trick : ''}</p>` : ''}${ownRow(b, shown_)}<div class="seg stance" role="group" aria-label="How you let go">${Object.entries(
+  }${shown_ && game.foe.trick ? `<div class="g"><b>Their trick</b>${game.foe.trick}</div>` : ''}${shown_ ? `<p class="tip"><b>${styleOf(game.foe.build.avatar).name}.</b> ${styleOf(game.foe.build.avatar).beat}</p><p class="tip"><b>${KITS[game.foe.build.avatar].sig.name}.</b> ${VERSUS[game.foe.build.avatar]}</p>${TWISTS[game.foe.twist] ? `<p class="tip"><b>${TWISTS[game.foe.twist].name}.</b> ${TWISTS[game.foe.twist].tip}</p>` : ''}${habit() ? `<p class="tip"><b>${habit().name}.</b> ${habit().tip}</p>` : ''}${gm(gmOf(game.foe.build))}` : ''}</div><div id="launch">${game.foe.match?.r > 1 ? `<div id="match" class="in">${scoreHtml(game.foe.match)}</div>` : `<p class="sub format">First to ${newMatch().to} points. Spin 1, Burst 2, Over 2, Xtreme 3.</p>`}${game.foe.trick ? `<p class="sub trick" style="grid-column:1/-1;text-align:center;color:var(--sun)">${shown_ ? game.foe.trick : ''}</p>` : ''}${ownRow(b, shown_)}<div class="seg stance" role="group" aria-label="How you let go">${Object.entries(
     STANCES,
   )
     .map(([k, s]) => `<button data-a="stance:${k}" aria-pressed="${k === stance}">${TRACE[k]}<span>${s.name}</span></button>`)
     .join(
       '',
-    )}</div>${b.gm.includes('stage') ? `<div class="seg"><button data-a="stage:low" aria-pressed="${stageOf(b) === 'low'}">Low<small>Scoops under them. Heavies launch 20% harder.</small></button><button data-a="stage:high" aria-pressed="${stageOf(b) !== 'low'}">High<small>Keeps its spin. Swings cost 20% less.</small></button></div>` : ''}${b.gm.includes('flip') ? `<div class="seg"><button data-a="flip:upper" aria-pressed="${b.flip !== 'smash'}">Upper<small>Lifts rivals. Heavies launch further.</small></button><button data-a="flip:smash" aria-pressed="${b.flip === 'smash'}">Smash<small>Drives them down. Heavies break guards.</small></button></div>` : ''}${
+    )}</div>${b.gm.includes('stage') ? `<div class="seg"><button data-a="stage:low" aria-pressed="${stageOf(b) === 'low'}">Low<small>Scoops under them. Heavies launch 20% harder.</small></button><button data-a="stage:high" aria-pressed="${stageOf(b) !== 'low'}">High<small>Keeps its spin. Swings cost 20% less.</small></button></div>` : ''}${b.gm.includes('flip') && !BUILT[b.blade]?.side ? `<div class="seg"><button data-a="flip:upper" aria-pressed="${b.flip !== 'smash'}">Upper<small>Lifts rivals. Heavies launch further.</small></button><button data-a="flip:smash" aria-pressed="${b.flip === 'smash'}">Smash<small>Drives them down. Heavies break guards.</small></button></div>` : ''}${
     game.run.d.path
       ? `<div class="mylaunch" data-r="${LAUNCHERS[game.run.d.launcher].rarity}">${icon('launcher', game.run.d.launcher)}<span><b>${LAUNCHERS[game.run.d.launcher].name}</b>${PATH[game.run.d.path][0]}, level ${LAUNCHERS[game.run.d.launcher].rarity} of 3</span><i>${[1, 2, 3].map((n) => `<u class="${n <= LAUNCHERS[game.run.d.launcher].rarity ? 'on' : ''}"></u>`).join('')}</i></div>`
       : `<div class="seg launchers">${game.run.d.launchers

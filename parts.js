@@ -129,7 +129,7 @@ export const STYLES = {
   gear: { name: 'Gear', steps: 0 }, shard: { name: 'Shards', steps: 0 }, flame: { name: 'Flames', steps: 1 }, twin: { name: 'Twin fang', steps: 0 }, petal: { name: 'Petals', steps: 0 },
   wing: { name: 'Wings', steps: 0 }, duo: { name: 'Big and small', steps: 0 }, wave: { name: 'Waves', steps: 0 }, bump: { name: 'Bumps', steps: 0 }, arrow: { name: 'Points', steps: 0 }, scythe: { name: 'Scythes', steps: 0 }, drake: { name: 'Dragon fangs', steps: 0 },
   jag: { name: 'Broken edge', steps: 0 }, barb: { name: 'Barbs', steps: 0 }, cleaver: { name: 'Cleavers', steps: 0 }, antler: { name: 'Antlers', steps: 0 }, rip: { name: 'Chainsaw', steps: 0 }, rake3: { name: 'Three claws', steps: 0 }, bolt: { name: 'Lightning', steps: 0 },
-  star: { name: 'Star', steps: 0 }, poly: { name: 'Flat sides', steps: 0 }, scoop: { name: 'Scoops', steps: 0 }, bat: { name: 'Bat wings', steps: 0 }, stair: { name: 'Stairs', steps: 0 },
+  star: { name: 'Star', steps: 0 }, poly: { name: 'Flat sides', steps: 0 }, scoop: { name: 'Scoops', steps: 0 }, bat: { name: 'Bat wings', steps: 0 }, stair: { name: 'Stairs', steps: 0 }, swell: { name: 'Swells', steps: 0 }, sweep: { name: 'Sweeps', steps: 0 },
 };
 const clip = (v, a, b) => v < a ? a : v > b ? b : v, saw3 = (u, P) => { for (let i = 1; i < P.length; i++) if (u <= P[i][0]) { const [x, y] = P[i - 1], [X, Y] = P[i]; return X - x < 1e-9 ? Y : y + (Y - y) * (u - x) / (X - x); } return P[P.length - 1][1]; };
 export const edgeOf = b => { const n = Math.max(1, Math.round(b.lobes)), S = STYLES[b.style] || STYLES.classic; return { crisp: b.crisp ?? 0.85, steps: Math.round(b.steps ?? (n > 8 ? Math.min(1, S.steps) : S.steps)), cut: b.cut ?? clip(0.16 + 0.1 * b.depth, 0.2, 0.45) }; };
@@ -175,10 +175,13 @@ export function contour(b, spin) {
     else if (st === 'scoop') { const v = Math.min(u, 1 - u) / 0.3; f = v < 1 ? 1 - Math.sqrt(1 - v * v) : 1; }
     else if (st === 'bat') { const v = Math.abs(2 * u - 1), q = v < .42 ? v / .42 : (v - .42) / .58, top = v < .42 ? 1 - .42 * q : .58 * (1 - q); f = Math.max(0, top - (v < .42 ? .34 : .2) * dm.sin(Math.PI * q)); }
     else if (st === 'stair') { const v = Math.min(u, 1 - u), s = Math.min(steep, .07); f = saw3(v, [[0, 0], [s, .34], [.17, .34], [.17 + s, .68], [.31, .68], [.31 + s, 1], [.51, 1]]); }
+    else if (st === 'swell') f = dm.pow(0.5 - 0.5 * dm.cos(TAU * dm.pow(u, 1 + 0.35 * b.rake)), 0.38);       // broad and blunt: no corner anywhere
+    else if (st === 'sweep') { const L = Math.max(0.05, 1.5 * b.depth / arc), e = 1 - sp0 - L, q = u < e ? u / e : u < 1 - L ? 1 : (1 - u) / L; f = u < e ? dm.pow(q * q * (3 - 2 * q), 0.75) : q * q * (3 - 2 * q); }   // long plates wrapped round, one after another: a slow rise, a stretch on the full circle, a blunt nose
     else if (st === 'petal') f = Math.sqrt(dm.sin(Math.PI * u));
     r = b.R - b.depth * (1 - f * (W ? W.h[k] : tall(k)));
     // small secondary teeth along the crown: each rises gently, then drops off a sharp corner on its leading side
     if (steps > 0 && f > 0.98) { const v = clip((u - a) / sp, 0, 0.9999) * (steps + 1), q = v - Math.floor(v); r -= cut * (1 - q); }
+    if (b.off) r = b.off * dm.cos(i / N * TAU) + Math.sqrt(r * r - dm.ip(b.off * dm.sin(i / N * TAU), 2));      // off: the whole outline sits this many mm to one side of the axis, so one flank comes round like a cam
     if (b.heavy && k === 0) r += b.heavy * dm.ip(dm.sin(Math.PI * u), 2); else if (b.heavy) r -= b.heavy * 0.25;
     R[spin > 0 ? i : (N - i) % N] = r * MM;
   }
@@ -258,7 +261,7 @@ export function build(spec) {
   const tm = tip.m * 1e-3, tr = 4.6 * MM, tipIz = 0.5 * tm * tr * tr, zT = zR * 0.55;
   const Q = trimBody(b, spec.trim, R, zB + t, spec.spin);       // moulded plastic on top, or null
   const m = Q ? bladeM + cm + tm + Q.m : bladeM + cm + tm;
-  const zc = Q ? (bladeM * zM + cm * zC + tm * zT + Q.m * Q.z) / m : (bladeM * zM + cm * zC + tm * zT) / m, cx = (Q ? ring.cx + Q.cx : ring.cx) / m, cy = (Q ? ring.cy + Q.cy : ring.cy) / m;
+  const zc = Q ? (bladeM * zM + cm * zC + tm * zT + Q.m * Q.z) / m : (bladeM * zM + cm * zC + tm * zT) / m, lean = 1 - (b.poise || 0), cx = (Q ? ring.cx + Q.cx : ring.cx) / m * lean, cy = (Q ? ring.cy + Q.cy : ring.cy) / m * lean;      // poise: how much of an uneven outline is evened out again by pockets on the heavy side
   const Ia = (Q ? bladeIz + Q.Iz : bladeIz) + coreIz + tipIz - m * (cx * cx + cy * cy);
   const tr2 = (M, Iz, h, z) => Iz / 2 + M * (h * h / 12 + dm.ip(z - zc, 2));
   const It = tr2(bladeM, bladeIz, t, zM) + tr2(cm, coreIz, ct, zC) + tr2(tm, tipIz, zR, zT) + (Q ? tr2(Q.m, Q.Iz, Q.h, Q.z) : 0);

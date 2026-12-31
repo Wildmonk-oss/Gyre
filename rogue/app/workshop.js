@@ -5,7 +5,7 @@ import { PARTS } from '../blueprint.js';
 import { styleOf } from '../styles.js';
 import { pairOf } from '../gui.js';
 import { assemble } from '../run.js';
-import { AVATARS, GIMMICKS, STARTERS } from '../data.js';
+import { AVATARS, BLADES, BUILT, GIMMICKS, STARTERS } from '../data.js';
 import { graph } from '../graph.js';
 import { TALK, asks, verdict } from '../voices.js';
 import { card as cardOf, icon, info, says } from '../icons.js';
@@ -141,7 +141,7 @@ export function bench() {
           ? ST.rings()
           : game.bslot === 'avatar'
             ? rider()
-            : `<h3>${SLOT[game.bslot]}</h3>${c ? thinks(q, b, c.build) : ''}${own.map((p) => row(p)).join('')}${bagged.length ? `<h4>In your bag</h4>${bagged.map(([p, k]) => row(p, `data-a="look:${k}" aria-pressed="${k === game.look}"`)).join('')}` : `<p class="sub">${own.length ? 'No spares' : 'Nothing fitted'} yet. Win, buy or find ${game.bslot === 'gimmick' ? 'gimmicks' : game.bslot === 'assist' ? 'assist blades' : 'more'} on the way.</p>`}${game.bslot === 'blade' && wear > 1 ? `<p class="sub">Worn ${wear.toFixed(0)}%. A new blade starts clean.</p>` : ''}${c ? `<div class="cmp">${graph(b, c.build)}${bars(game.run.spec, b, c)}</div><div class="end">${q.k === 'gimmick' && b.gm.length >= b.slots && b.slots > 1 ? b.gm.map((m, k) => `<button data-a="slot:${k}" aria-pressed="${k === game.slot}">Replace ${GIMMICKS[m].name}</button>`).join('') : ''}<button class="go" data-a="fit" ${c.ok ? '' : 'disabled'}>${c.ok ? `Fit ${i.name}` : 'Will not balance'}</button></div>` : `<h4>Your whole top</h4>${graph(b)}${bars(game.run.spec, b)}${extras(b)}`}`;
+            : `<h3>${SLOT[game.bslot]}</h3>${c ? thinks(q, b, c.build) : ''}${game.bslot === 'gimmick' && BUILT[b.blade] ? `<h4>Built into ${BLADES[b.blade].name}</h4>${row({ k: 'gimmick', id: BUILT[b.blade].id })}${BUILT[b.blade].side ? `<p class="sub">This blade is cut for ${BUILT[b.blade].side === 'smash' ? 'Smash' : 'Upper'}, so there is nothing to pick.</p>` : ''}${own.length ? '<h4>Fitted</h4>' : ''}` : ''}${own.map((p) => row(p)).join('')}${bagged.length ? `<h4>In your bag</h4>${bagged.map(([p, k]) => row(p, `data-a="look:${k}" aria-pressed="${k === game.look}"`)).join('')}` : `<p class="sub">${own.length ? 'No spares' : 'Nothing fitted'} yet. Win, buy or find ${game.bslot === 'gimmick' ? 'gimmicks' : game.bslot === 'assist' ? 'assist blades' : 'more'} on the way.</p>`}${game.bslot === 'blade' && wear > 1 ? `<p class="sub">Worn ${wear.toFixed(0)}%. A new blade starts clean.</p>` : ''}${c ? `<div class="cmp">${graph(b, c.build)}${bars(game.run.spec, b, c)}</div><div class="end">${q.k === 'gimmick' && b.gm.length >= b.slots && b.slots > 1 ? b.gm.map((m, k) => `<button data-a="slot:${k}" aria-pressed="${k === game.slot}">Replace ${GIMMICKS[m].name}</button>`).join('') : ''}<button class="go" data-a="fit" ${c.ok ? '' : 'disabled'}>${c.ok ? `Fit ${i.name}` : c.twice ? 'Already built into your blade' : 'Will not balance'}</button></div>` : `<h4>Your whole top</h4>${graph(b)}${bars(game.run.spec, b)}${extras(b)}`}`;
   const y = $('.notes')?.dataset.p === game.part + game.bslot ? $('.notes').scrollTop : 0;
   ui.innerHTML = paper(
     t,

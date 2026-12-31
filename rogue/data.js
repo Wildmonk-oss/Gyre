@@ -158,80 +158,103 @@ export const AVATARS = {
 };
 
 // ---- gimmicks: moving parts. `sim` is what it does to the spinning top, `clash` what it gives the avatar ----
+// on: the part it sits on, which is where it is drawn and what its card says
 export const GIMMICKS = {
   barrier: {
+    on: 'blade',
     name: 'Centrifuge Wall',
     rarity: 2,
     sim: 'Above 55% spin, guards fill the gaps in your blade so hits glance off. They pull back in below 38%.',
     clash: 'The first hit you take each round does nothing.',
   },
   split: {
+    on: 'blade',
     name: 'Breakaway Core',
     rarity: 3,
     sim: 'The first hard hit after 3 seconds splits you into two spinning tops, and so does a burst. Both attack. Only the core can lose you the round.',
     clash: 'Once a round, when your last slot breaks you stay up with 25% spin.',
   },
   coil: {
+    on: 'ratchet',
     name: 'Coil Spring',
     rarity: 2,
     sim: 'Charges while your top moves, fastest on the rail. Once charged, the next hit kicks the rival away.',
     clash: 'Your first heavy to connect each round does 50% more damage.',
   },
   twist: {
+    on: 'bit',
     name: 'Sting Twist',
     rarity: 2,
     sim: 'After three solid hits, your tip changes to a high-grip attack tip.',
     clash: 'You do 20% more damage once your spin is below full.',
   },
   flip: {
+    on: 'blade',
     name: 'Flip Blade',
     rarity: 1,
     sim: 'Pick Upper or Smash before each launch. Upper lifts rivals on contact, Smash drives them down.',
     clash: 'Upper: heavies launch 50% harder. Smash: heavies do 50% more guard damage.',
   },
   jaw: {
+    on: 'blade',
     name: 'Floating Jaw',
     rarity: 1,
     sim: 'You get back half the spin each blade hit costs you.',
     clash: 'Blocking costs no spin. Normally 12% of the damage gets through.',
   },
   canopy: {
+    on: 'blade',
     name: 'Canopy',
     rarity: 1,
     sim: 'Cuts the wobble you take from each hit, so you are harder to topple.',
     clash: 'Skills and specials do half damage to you.',
   },
   roller: {
+    on: 'blade',
     name: 'Slip Rollers',
     rarity: 2,
     sim: 'Free-turning rollers round the rim. Hits slide off to the side, so you take about half the push and half the spin loss.',
     clash: 'You get launched 25% less.',
   },
   stage: {
+    on: 'bit',
     name: 'Two-Stage Shaft',
     rarity: 2,
     sim: 'Pick Low or High before each launch. Low rides 1.6 mm down and scoops under rivals. High rides 1.6 mm up and keeps its spin longer.',
     clash: 'Low: your heavies launch 20% harder. High: your swings cost 20% less spin.',
   },
   ratch: {
+    on: 'ratchet',
     name: 'Click Ring',
     rarity: 2,
     sim: 'A lower ring that turns against stiff clicks. Each hit costs you 25% less spin and winds it once. After five, the next hit kicks the rival away.',
     clash: 'Every third hit you take in a freeze does half damage.',
   },
   fused: {
+    on: 'ratchet',
     name: 'One-Piece Frame',
     rarity: 3,
     sim: 'Blade and ratchet are a single piece. Your lock holds 50% harder, and a launch never shakes a pin loose.',
     clash: 'Losing a slot of spin slips a pin only every other time.',
   },
   mail: {
+    on: 'blade',
     name: 'Rolling Mail',
     rarity: 2,
     sim: 'Halves how far hard blade hits throw you, and takes the strain off your lock.',
     clash: 'Light hits do not interrupt your heavies, except the last hit of a string.',
   },
 };
+// Some blades have one of these built in. It takes no gimmick slot, works exactly like the fitted kind, and does not add up with one. Upper and Smash are then set by how the blade is cut
+export const BUILT = {};
+for (const [id, side, L] of [
+  ['flip', 'upper', 'talon scythe crescent leviathan'],
+  ['flip', 'smash', 'anvilhead siege pagoda ziggurat'],
+  ['split', '', 'shatterglass brokencrown faultline'],
+  ['jaw', '', 'razorwind comet stiletto'],
+  ['mail', '', 'mammoth hexbolt'],
+])
+  for (const k of L.split(' ')) BUILT[k] = { id, side };
 
 // ---- blades: only the shape. Thickness follows from the metal so the weight stays playable ----
 const B = (name, rarity, s) => ({

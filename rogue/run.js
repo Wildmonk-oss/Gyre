@@ -7,6 +7,7 @@ import {
   LOOKS,
   COVERS,
   METAL,
+  BUILT,
   TIPR,
   CORER,
   CHARMS,
@@ -56,6 +57,9 @@ export function upgrades(o) {
 }
 // Two-Stage Shaft: the height picked for this round. Left alone, an attack bit rides low and the rest ride high
 export const stageOf = (o) => o.stage || (BIT_TYPE[o.tip] === 'attack' ? 'low' : 'high');
+// every gimmick a top has: the one built into its blade, then the ones fitted
+export const gmOf = (o) => [...new Set([BUILT[o.blade]?.id, ...(o.gm || [])].filter(Boolean))];
+const flipSide = (o) => BUILT[o.blade]?.side || o.flip || 'upper';
 // ---- a build (part ids) becomes a top the engine understands ----
 export function assemble(o) {
   const B = BLADES[o.blade],
@@ -63,9 +67,9 @@ export function assemble(o) {
     left = s.left;
   delete s.left;
   delete s.only;
-  const gm = o.gm || [];
+  const gm = gmOf(o);
   const blade = { ...s, metal: METAL, thick: 6, rho: 6600 };
-  if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
+  if (gm.includes('flip')) blade.bevel = flipSide(o) === 'smash' ? -14 : 14;
   const t = o.trim || ['wings', 3, 3.6],
     mods = {};
   for (const c of o.charms || []) {
@@ -119,7 +123,7 @@ export function fighter(o, spec, extra = {}) {
     q = statsOf(spec),
     T = new Set(o.techs || []),
     C = new Set(o.charms || []),
-    G = new Set(o.gm || []);
+    G = new Set(gmOf(o));
   let pow = A.st.pow * (0.84 + 0.28 * q.bite + 0.16 * q.weight),
     spd = A.st.spd * (1.08 - 0.2 * q.weight + 0.12 * q.grip),
     hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14,
@@ -150,7 +154,7 @@ export function fighter(o, spec, extra = {}) {
     tech: [...T],
     charm: [...C],
     gm: [...G],
-    flip: o.flip || 'upper',
+    flip: flipSide(o),
     stage: stageOf(o),
     moves: { ...DEFAULT_MOVES, ...o.moves },
     drill: extra.drill || null,
@@ -1233,7 +1237,7 @@ export class Run {
                 : k === 'ring'
                   ? d.rings.includes(id) || !!RINGS[id].from
                   : (k === 'gimmick'
-                      ? b.gm.includes(id)
+                      ? gmOf(b).includes(id)
                       : k === 'charm'
                         ? b.charms.includes(id)
                         : k === 'tech'
@@ -1446,7 +1450,7 @@ export class Run {
       old = t[q.k];
       t[q.k] = q.id;
     }
-    if (!assemble(t).ok) return false;
+    if (!assemble(t).ok || (q.k === 'gimmick' && BUILT[t.blade]?.id === q.id)) return false;
     d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : []));
     d.build = t;
     if (q.k === 'blade') d.worn = null;
@@ -1459,7 +1463,8 @@ export class Run {
     if (q.k === 'gimmick') t.gm[slot] = q.id;
     else t[q.k] = q.id;
     const s = assemble({ ...t, launcher: this.d.launcher });
-    return { ok: s.ok, spec: s, build: t };
+    const twice = q.k === 'gimmick' && BUILT[t.blade]?.id === q.id;
+    return { ok: s.ok && !twice, twice, spec: s, build: t };
   }
   nextAct() {
     const d = this.d;

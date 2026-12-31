@@ -1,7 +1,7 @@
 // What is on screen while the tops spin: spin, abilities, the last-second save.
 import { clamp } from '../run.js';
 import { icon } from '../icons.js';
-import { ABILITIES, coolOf, synergy } from '../abilities.js';
+import { ABILITIES, PRICE, broke, coolOf, synergy } from '../abilities.js';
 import { BRINK } from '../gimmicks.js';
 import { $, acts, call, esc, game, hud, sfx } from './core.js';
 import { LANE, duo, phys } from './battle.js';
@@ -39,6 +39,13 @@ export function abHud() {
   abTick();
 }
 
+// how much spin a top has left, as a share of what it launched with
+export const spinOf = (i) => {
+  const s = game.bt.pl.stat(game.bt.pl.t),
+    m = game.bt.max?.[i];
+  return s && m ? Math.abs(s[i].spin) / m : 1;
+};
+
 // the cooldown: a shade that drains off the button, in the top's own time, so it stands still while a freeze lasts
 export function abTick() {
   if (duo() && game.bt?.pl) {
@@ -48,7 +55,7 @@ export function abTick() {
         const id = game.foe.build.items[k],
           u = Math.max(0, (game.bt.at2?.[k] ?? 0.5) - game.bt.pl.t) / coolOf(id, game.foe.build.tip);
         E[k].style.setProperty('--cd', Math.min(1, u));
-        E[k].classList.toggle('on', u <= 0);
+        E[k].classList.toggle('on', u <= 0 && !broke(id, spinOf(1)));
       }
   }
   const B = $('#abs')?.children;
@@ -57,10 +64,20 @@ export function abTick() {
     const b = B[k];
     if (!b) return;
     const left = Math.max(0, a.at - game.bt.pl.t),
-      on = left <= 0 && !a.wait;
+      poor = broke(a.id, spinOf(0)),
+      on = left <= 0 && !a.wait && !poor;
     b.disabled = !on;
     b.style.setProperty('--cd', a.wait ? 1 : Math.min(1, left / a.cd));
-    const t = on ? 'Ready' : left > 0 ? left.toFixed(1) + ' s' : '';
+    const t =
+      left > 0
+        ? left.toFixed(1) + ' s'
+        : poor
+          ? 'Too slow'
+          : on
+            ? PRICE[a.id]
+              ? `\u2212${Math.round(PRICE[a.id] * 100)}% spin`
+              : 'Ready'
+            : '';
     if (a.say !== t) {
       a.say = t;
       b.querySelector('small').textContent = t;
@@ -86,7 +103,7 @@ export function used(id, ok, cut) {
 acts.ab = (k) => {
   if (game.bt?.brink && !game.bt.brink.i) return acts.save();
   const a = game.bt?.ab[+k];
-  if (game.mode !== 'battle' || game.bt.veil > 0 || game.bt.sta || !a || a.wait || game.bt.pl.t < a.at) return;
+  if (game.mode !== 'battle' || game.bt.veil > 0 || game.bt.sta || !a || a.wait || game.bt.pl.t < a.at || broke(a.id, spinOf(0))) return;
   a.wait = true;
   if (game.bt.far) return (game.net.link.send({ k: 'use', r: game.bt.r, id: a.id }), abTick());
   game.worker.postMessage({ fn: 'use', id: game.bt.id, ab: a.id, t: game.bt.pl.t, lead: 0.12 * Math.max(1, game.bt.scale) + 0.04 });

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeTopMesh, disposeTree } from '../render.js';
 import { Kit, lathe, ball, plate, horn } from './avatar.js';
 import { assemble } from './run.js';
-import { METALS, METAL } from './data.js';
+import { METALS, METAL, GIMMICKS } from './data.js';
 const V3 = THREE.Vector3,
   C = (c) => new THREE.Color(c),
   TAU = Math.PI * 2,
@@ -734,6 +734,15 @@ export class Board {
       if (was && (k === 'gimmick' ? String(was.gm) !== String(build.gm) : was[k] !== build[k])) this.pop[k] = 1;
     }
   }
+  // top to bottom, with the gimmick under the part it sits on
+  stack() {
+    const on = GIMMICKS[this.build?.gm?.[0]]?.on;
+    return on === 'blade'
+      ? ['avatar', 'blade', 'gimmick', 'assist', 'core', 'tip']
+      : on === 'ratchet'
+        ? PARTS
+        : ['avatar', 'blade', 'assist', 'core', 'gimmick', 'tip'];
+  }
   show(on) {
     if (on && !this.on) {
       this.open = 0;
@@ -757,7 +766,7 @@ export class Board {
       Z = {};
     let run = 0,
       last = 0;
-    for (const k of PARTS)
+    for (const k of this.stack())
       if (P[k]) {
         const n = (P[k].userData.h * (BIG[k] || 1)) / 2;
         run += last ? Math.max(DROP[k] * 0.8, last + n + 0.5) : 0;
@@ -766,7 +775,7 @@ export class Board {
       }
     const tall = run || 5.8;
     this.pivot.rotation.z = this.az;
-    for (const k of PARTS) {
+    for (const k of this.stack()) {
       const g = P[k];
       if (!g) continue;
       this.pop[k] = Math.max(0, (this.pop[k] || 0) - dt * 1.6);
@@ -846,7 +855,7 @@ export class Board {
     // where each piece is on the page, for the leader lines
     const at = {},
       v = new V3();
-    for (const k of PARTS) {
+    for (const k of this.stack()) {
       const g = P[k];
       if (!g) continue;
       v.set((g.userData.r || 2) * 0.92, 0, g.position.z).project(c);
