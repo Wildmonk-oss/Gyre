@@ -14,7 +14,7 @@
 <meta property="og:description" content="Pick three spirits, rip the cord and let real physics throw the tops around. When they clash, time stops and you fight. A free browser roguelike, with online matches by friend code.">
 <meta property="og:image" content="https://wildmonk-oss.github.io/Gyre/docs/screens/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Gyromancer title beside Palisade, a blue knight spirit with a shield">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Gyromancer is a 3D roguelike spinning-top battler with a fighting game inside it. Bind three of eleven spirits, climb a branching map, and collect blades, metals, bits and moving gimmicks. Real physics moves the tops; when they clash, time stops and you fight with the spirits that live in them. Three-on-three matches, five bosses, painted arenas, controllers, two players on one screen, and online matches against a friend by friend code. Similar to Beyblade games, Slay the Spire style runs and one-on-one fighters.">
+<meta name="claude:search" content="Gyromancer is a 3D roguelike spinning-top battler with a fighting game inside it. Bind three of eleven spirits, climb a branching map, and collect blades, bits and moving gimmicks. Real physics moves the tops; when they clash, time stops and you fight with the spirits that live in them. Three-on-three matches, five bosses, painted arenas, controllers, two players on one screen, and online matches against a friend by friend code. Similar to Beyblade games, Slay the Spire style runs and one-on-one fighters.">
 <link rel="stylesheet" href="rogue/game.css">
 <link rel="stylesheet" href="rogue/spirit.css">
 <link rel="stylesheet" href="rogue/arcade.css">
@@ -32,14 +32,24 @@
 <div id="call" role="status"></div>
 <div id="veil" role="status" hidden></div>
 <script>
-// Simple local servers never say when a file has changed, so browsers go on playing old copies for days. On this machine only: ask about every file before the game starts.
+// Browsers keep old copies of the game's files. Before it starts, look at the stamp of what is out now (build.json, tools/stamp.mjs): if it is not the one we have, ask about every file again.
+// On this machine, where files change without a new stamp, always ask.
 (async () => {
-  if (/^(localhost|127\.|\[::1\]|192\.168\.|10\.)/.test(location.hostname)) {
-    const get = window.fetch.bind(window), mine = u => new URL(u.url || u, location.href).origin === location.origin, seen = new Set();
-    window.fetch = (u, o) => get(u, mine(u) ? { cache: 'no-cache', ...o } : o);
-    for (const l of document.querySelectorAll('link[rel=stylesheet]')) if (mine(l.href)) l.href += '?' + Date.now();
-    const check = async url => { if (seen.has(url)) return; seen.add(url); try { const t = await (await fetch(url)).text(); await Promise.all([...t.matchAll(/(?:from\s*|import\s*\(?\s*|new URL\(\s*)['"](\.{1,2}\/[^'"]+\.js)['"]/g)].map(m => check(new URL(m[1], url).href))); } catch {} };
-    await check(new URL('rogue/game.js', location.href).href);
+  const get = window.fetch.bind(window), mine = u => new URL(u.url || u, location.href).origin === location.origin, seen = new Set();
+  const local = /^(localhost|127\.|\[::1\]|192\.168\.|10\.)/.test(location.hostname);
+  let now = null, had = null;
+  try { had = localStorage.getItem('gyrebound.build'); } catch {}
+  try { const stop = new AbortController(); setTimeout(() => stop.abort(), 4000); now = (await (await get('build.json?' + Date.now(), { cache: 'no-store', signal: stop.signal })).json()).build; } catch {}
+  self.BUILD = now;
+  if (local || (now && now !== had)) {
+    if (local) window.fetch = (u, o) => get(u, mine(u) ? { cache: 'no-cache', ...o } : o);
+    let all = true;
+    const ask = async u => { const r = await get(u, { cache: 'no-cache' }); if (!r.ok) throw 0; return r.text(); };
+    const check = async url => { if (seen.has(url)) return; seen.add(url); try { const t = await ask(url); await Promise.all([...t.matchAll(/(?:from\s*|import\s*\(?\s*|new URL\(\s*)['"](\.{1,2}\/[^'"]+\.js)['"]/g)].map(m => check(new URL(m[1], url).href))); } catch { all = false; } };
+    const looks = [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => mine(l.href));
+    await Promise.all([check(new URL('rogue/game.js', location.href).href), ask(location.href.split('#')[0]).catch(() => {}), ...looks.map(l => ask(l.href).catch(() => { all = false; }))]);
+    for (const l of looks) l.href += '?' + (now || Date.now());
+    if (now && all) try { localStorage.setItem('gyrebound.build', now); } catch {}
   }
   import('./rogue/game.js');
 })();

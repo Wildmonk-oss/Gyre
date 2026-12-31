@@ -1,4 +1,5 @@
 // The stage the avatars fight on: the two real tops blown up to the size of cars, avatars on their backs, and all the hit effects.
+import { Wordmark } from './wordmark.js';
 import { Tunnel } from './tunnel.js';
 import * as THREE from 'three';
 import { makeTopMesh, lookTop, disposeTree } from '../render.js';
@@ -34,7 +35,16 @@ const ZUP = new V3(0, 0, 1),
   QZ = new THREE.Quaternion(),
   QT = new THREE.Quaternion();
 // what each colour means is in hue()
-const TONE = { free: [1, 1, 1], parry: [0.15, 1, 0.35], armor: [0.12, 0.5, 1], caught: [1, 0.1, 0.06] };
+const TONE = {
+  free: [1, 1, 1],
+  parry: [0.15, 1, 0.35],
+  armor: [0.12, 0.5, 1],
+  caught: [1, 0.1, 0.06],
+  // the three boosts of a Balance top (FLOW in fight.js); the last number is how strongly it shows
+  swing: [1, 0.48, 0.05, 0.75],
+  dash: [0.1, 0.95, 1, 0.75],
+  guard: [0.68, 0.32, 1, 0.75],
+};
 export class FightView {
   constructor(stage) {
     this.stage = stage;
@@ -936,6 +946,14 @@ export class FightView {
     if (!st.A) return;
     if (f) this.fought = true;
     this.t += dt;
+    {
+      const el = !f && this.men.length === 1 && this.host?.root.visible ? document.querySelector('#title h1 canvas') : null;
+      if (el || this.wm)
+        (this.wm ||= new Wordmark(this.scene)).place(
+          el,
+          this.cam.position.distanceTo(this.men[0]?.root.position || this.cam.position) + 2.2,
+        );
+    }
     const act = dt * (o.k ?? 1);
     this.scene.environment = st.scene.environment;
     this.bg.t.value = this.fl.t.value = this.t;
@@ -1321,7 +1339,7 @@ export class FightView {
       T.x = c[0];
       T.y = c[1];
       T.z = c[2];
-      T.w = caught > 0 ? Math.min(1, caught * 5) : 1;
+      T.w = caught > 0 ? Math.min(1, caught * 5) : (c[3] ?? 1);
     } else T.w = Math.max(0, T.w - dt * 7);
   }
   // the shield: a bubble in its owner's colour, as big as what is left of it

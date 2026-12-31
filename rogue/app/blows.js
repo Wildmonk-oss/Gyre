@@ -388,6 +388,7 @@ function fightEvent(e, f) {
     }
   }
   if (e.k === 'parry') call('Parry', '', 500, true);
+  if (e.k === 'flow' && !e.i) sfx.tone(...{ swing: [420, 640], dash: [640, 960], guard: [320, 480] }[e.to], 0.08, 0.12, 'triangle');
   if (e.k === 'burst') call('Burst', '', 600, true);
   if (e.k === 'crush') call('Shield broken', '', 700, true);
   if (e.k === 'special' && f.p[e.i].spk === 'vorhelm') sfx.play('breath');

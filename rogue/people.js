@@ -9,6 +9,7 @@ export const PEOPLE = {
   sable: { name: 'Dr. Ines Sable', job: 'Gives to those who give', c: '#8b5bff' },
   hale: { name: 'Conductor Hale', job: 'Runs the old line', c: '#2fd39a' },
   mira: { name: 'Mira Kohl', job: 'Works metal', c: '#ff5a2a' },
+  chuy: { name: 'Chuy Montes', job: 'Chrome and candy paint', c: '#ff3b5c' },
   pip: { name: 'Pip', job: 'Builder, age nine', c: '#ffcf4a' },
   patron: { name: 'The Patron', job: 'Owner of the Circuit', c: '#ff2b3a' },
 };
@@ -45,6 +46,11 @@ export const LINES = {
     'They tell you the Crown is at the end of the line. I drove that line. It has no end.',
   ],
   mira: ['Fire first. Talk after.', 'Anything gets better if something else goes in.', 'That metal is tired. I can hear it from here.'],
+  chuy: [
+    'Look at that. You can see your whole life in it. Low and slow, my friend.',
+    'My father painted cars. I paint these. Same patience, smaller hood.',
+    'First coat is on the house. I cannot let you go out there looking like that.',
+  ],
   pip: [
     'It is bottle caps, but it is balanced. I checked it nine times.',
     'When I win I will not give mine to anybody.',
@@ -57,7 +63,18 @@ export const LINES = {
   ],
 };
 // how they stand for each of those lines: three paintings each, a, b and c
-const STAND = { odile: 'cba', brandt: 'cab', kaito: 'bca', juno: 'acb', sable: 'abc', hale: 'cba', mira: 'abc', pip: 'abc', patron: 'abc' };
+const STAND = {
+  odile: 'cba',
+  brandt: 'cab',
+  kaito: 'bca',
+  juno: 'acb',
+  sable: 'abc',
+  hale: 'cba',
+  mira: 'abc',
+  pip: 'abc',
+  chuy: 'aaa',
+  patron: 'abc',
+};
 // and what they say when something has just been done
 export const ANSWER = {
   bought: [
@@ -95,6 +112,12 @@ export const ANSWER = {
   tuned: ['brandt', ['c', 'Listen to that. No, do not talk. Listen.']],
   pip: ['pip', ['b', 'I am going to check yours nine times too!']],
   hale: ['hale', ['b', 'There. Mind the gap.']],
+  painted: [
+    'chuy',
+    ['a', 'Hold it up to the light. Now turn it. There it is.'],
+    ['a', 'Do not touch it for an hour. You will touch it. Everybody touches it.'],
+    ['a', 'That is not paint. That is respect.'],
+  ],
   mira: ['mira', ['b', 'Good. Now it is awake.']],
 };
 // who is behind each encounter
@@ -106,6 +129,7 @@ export const MET = {
   wager: 'juno',
   broken: 'hale',
   forge: 'mira',
+  paint: 'chuy',
   heap: null,
   capsule: null,
 };

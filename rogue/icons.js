@@ -1,14 +1,14 @@
 // Small pictures for parts. Blades are drawn from the very outline the physics collides.
 import { tiny } from './graph.js';
-import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, metalText, moveText } from './plain.js';
+import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
-import { plan } from '../wings.js';
-import { AVATARS, BLADES, LOOKS, GIMMICKS, MATS, CHARMS, TECHS, METALS, TIPS, CORES, TIPR, CORER, TRAITS, RAR, ASSISTS } from './data.js';
+import { flat, plan } from '../plates.js';
+import { AVATARS, BLADES, LOOKS, GIMMICKS, CHARMS, TECHS, TIPS, CORES, TIPR, CORER, RAR, ASSISTS } from './data.js';
 import './rarity.js';
 import { MOVE_LIST } from './moves.js';
 import { RINGS } from './rings.js';
 import { BOONS } from './trade.js';
-import { ABILITIES } from './abilities.js';
+import { ABILITIES, PRICE } from './abilities.js';
 import { LAUNCHERS } from './launch.js';
 import { BITS } from './brawl.js';
 import { glyph } from './glyphs.js';
@@ -23,7 +23,7 @@ export const face = (id) => new URL(`./faces/${id}.webp`, import.meta.url).href;
 export const icon = (k, id, flat) =>
   k === 'avatar'
     ? `<img class="p3 face" alt="" src="${face(id)}">`
-    : !flat && art && ['blade', 'metal', 'core', 'tip', 'gimmick', 'assist'].includes(k)
+    : !flat && art && ['blade', 'core', 'tip', 'gimmick', 'assist'].includes(k)
       ? art(k, id, draw(k, id))
       : draw(k, id);
 function draw(k, id) {
@@ -33,27 +33,12 @@ function draw(k, id) {
   if (k === 'blade') {
     const b = { ...BLADES[id].s, thick: 6 },
       dir = b.left ? -1 : 1,
-      R = contour(b, dir),
-      P = plan(LOOKS[id].wings, R, dir),
+      P = plan(LOOKS[id].wings, contour(b, dir), dir),
       f = 29 / P.top,
-      d = (L) => `M${L.map(([x, y]) => (x * f).toFixed(1) + ' ' + (-y * f).toFixed(1)).join('L')}z`,
-      c = b.rim === 'rubber' ? '#3a3d46' : '#b8bfca',
-      core = [];
-    for (let i = 0; i < N; i += 4) {
-      const a = (i / N) * 6.2832,
-        r = P.base[i] * 100;
-      core.push([r * Math.cos(a), r * Math.sin(a)]);
-    }
-    const W = Array.from({ length: LOOKS[id].wings.n }, (_, i) => d(P.line(P.W.p).map((q) => P.put(...q, i)))).join('');
+      d = (L) => `M${L.map(([x, y]) => (x * f).toFixed(1) + ' ' + (-y * f).toFixed(1)).join('L')}`,
+      F = flat(P, dir);
     return wrap(
-      `<path d="${W}" fill="${c}" ${ink}/><path d="${d(core)}" fill="${c}" ${ink}/><circle r="13" fill="#e8402a" ${ink}/><circle r="5" fill="#ffd12e" ${ink}/>`,
-    );
-  }
-  if (k === 'metal') {
-    const m = METALS[id],
-      c = hex(m.color);
-    return wrap(
-      `<path d="M-26 8L-16-14H16L26 8 20 18H-20z" fill="${c}" ${ink}/><path d="M-16-14L-11 6H11L16-14M-11 6L-20 18M11 6L20 18" fill="none" stroke="#17181c" stroke-width="1.6"/><path d="M-12-10h13l-3 8h-8z" fill="#fff" opacity=".55"/>`,
+      `<path d="${d(F.rim)}z" fill="${b.rim === 'rubber' ? '#3a3d46' : '#b8bfca'}" ${ink}/><path d="${F.seams.map(d).join('')}" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round"/><circle r="15" fill="#e8402a" ${ink}/><circle r="5" fill="#ffd12e" ${ink}/>`,
     );
   }
   if (k === 'tip') {
@@ -79,7 +64,6 @@ const KIND = {
   move: 'Move',
   launcher: 'Launcher',
   blade: 'Blade',
-  metal: 'Metal',
   gimmick: 'Gimmick',
   charm: 'Charm',
   ring: 'Ring',
@@ -94,7 +78,6 @@ export function info(q, build = null) {
   const { k, id } = q,
     R = {
       blade: BLADES,
-      metal: MATS,
       gimmick: GIMMICKS,
       charm: CHARMS,
       tech: TECHS,
@@ -106,7 +89,7 @@ export function info(q, build = null) {
       ring: RINGS,
       boon: BOONS,
     }[k]?.[id],
-    rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : (R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]));
+    rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : (R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id] || 1));
   const name = k === 'tip' ? TIPS[id].name + ' bit' : k === 'core' ? CORES[id].name : R.name;
   let a = R?.note || '',
     b = '';
@@ -115,7 +98,9 @@ export function info(q, build = null) {
     a = `<strong>${S.name}.</strong> ${S.plan} ${R.note}`;
   }
   if (k === 'item')
-    a = `${R.note} Ready again after ${R.cd} s. ${Object.entries(R.syn)
+    a = `${R.note} ${PRICE[id] ? `Costs you ${Math.round(PRICE[id] * 100)}% spin. ` : 'Costs no spin. '}Ready again after ${R.cd} s. ${Object.entries(
+      R.syn,
+    )
       .map(([t, v]) => `With ${TIPS[t].name.toLowerCase()} type bits: ${v}.`)
       .join(' ')}`;
   if (k === 'tip')
@@ -126,17 +111,12 @@ export function info(q, build = null) {
   if (k === 'move') a = `${{ light: 'Light attack', heavy: 'Heavy attack', skill: 'Skill', special: 'Special' }[R.slot]}. ${moveText(id)}`;
   if (k === 'launcher') a = launcherText(R);
   if (k === 'gimmick') {
-    a = R.sim;
+    a = `${R.sim} Sits on the ${R.on}.`;
     b = R.clash;
   }
   if (k === 'blade') a = bladeText(id);
-  if (k === 'core') a = coreText(id);
+  if (k === 'core') a = coreText(id) + (CORES[id].own ? ' Its numbers are counted in the blade’s.' : '');
   if (k === 'assist') a = assistText(id);
-  if (k === 'metal') {
-    a = metalText(id);
-    b = TRAITS[R.t];
-    if (!a && !b) a = 'No special effect.';
-  }
   return {
     name,
     kind: KIND[k],
@@ -146,7 +126,7 @@ export function info(q, build = null) {
     b,
     d: change(k, id, build),
     n:
-      tiny(k, id) +
+      (k === 'core' && CORES[id].own ? '' : tiny(k, id)) +
         (k === 'tip'
           ? (numsOf(k, id) || [])
               .slice(3)

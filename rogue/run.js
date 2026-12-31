@@ -6,7 +6,9 @@ import {
   BLADES,
   LOOKS,
   COVERS,
-  MATS,
+  METAL,
+  BUILT,
+  isCustom,
   TIPR,
   CORER,
   CHARMS,
@@ -20,13 +22,13 @@ import {
   MINIS,
   CORES,
   TIPS,
-  METALS,
   ASSISTS,
   OWN,
 } from './data.js';
-import { kit, bladeNums, BIT_TYPE } from './xparts.js';
+import { COATS } from './coats.js';
+import { kit, bladeNums, BIT_TYPE, assistOf, coreOf, makeOf, OWN_RATCHET } from './xparts.js';
 export { BIT_TYPE };
-import { clone } from '../parts.js';
+import { build, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng, ARENA_PRESETS as ARENAS_ } from '../physics.js';
 import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
@@ -42,10 +44,10 @@ export const ROWS = 7,
 // ---- every part shows on the fighter: this list is what gear.js models ----
 export function upgrades(o) {
   const L = [...(o.gm || []).map((k) => 'g:' + k)],
-    m = MATS[o.metal]?.rarity || 1,
+    m = BLADES[o.blade]?.rarity || 1,
     t = TIPR[o.tip]?.rarity || 1,
-    c = CORER[o.core] || 1;
-  if (m > 1) L.push('r:metal' + m);
+    c = CORER[coreOf(o)] || 1;
+  if (m > 1) L.push('r:blade' + m);
   if (t > 1) L.push('r:tip' + t);
   if (c > 1) L.push('r:core' + c);
   for (const k of new Set(o.charms || [])) L.push('c:' + k);
@@ -57,19 +59,21 @@ export function upgrades(o) {
 }
 // Two-Stage Shaft: the height picked for this round. Left alone, an attack bit rides low and the rest ride high
 export const stageOf = (o) => o.stage || (BIT_TYPE[o.tip] === 'attack' ? 'low' : 'high');
+// every gimmick a top has: the one built into its blade, then the ones fitted
+export const gmOf = (o) => [...new Set([BUILT[o.blade]?.id, ...(o.gm || [])].filter(Boolean))];
+const flipSide = (o) => BUILT[o.blade]?.side || o.flip || 'upper';
 // ---- a build (part ids) becomes a top the engine understands ----
 export function assemble(o) {
   const B = BLADES[o.blade],
-    rho = METALS[o.metal].rho,
     s = clone(B.s),
     left = s.left;
   delete s.left;
   delete s.only;
-  const gm = o.gm || [];
-  // in the game every metal's weight is pulled toward the middle, so a light one is not simply shoved out
-  const blade = { ...s, metal: o.metal, thick: 6, rho: Math.round(6600 * (rho / 6600) ** 0.3) };
-  if (blade.rim === 'rubber' && METALS[o.metal].soft) blade.rim = 'bare';
-  if (gm.includes('flip')) blade.bevel = o.flip === 'smash' ? -14 : 14;
+  delete s.nums;
+  delete s.g;
+  const gm = gmOf(o);
+  const blade = { ...s, metal: METAL, thick: 6, rho: 6600 };
+  if (gm.includes('flip')) blade.bevel = flipSide(o) === 'smash' ? -14 : 14;
   const t = o.trim || ['wings', 3, 3.6],
     mods = {};
   for (const c of o.charms || []) {
@@ -89,7 +93,7 @@ export function assemble(o) {
     name: o.name,
     kind: '',
     blade,
-    core: o.core,
+    core: coreOf(o),
     tip: o.tip,
     spin: left ? -1 : 1,
     colors: o.colors,
@@ -100,48 +104,49 @@ export function assemble(o) {
     mods,
     rule: X.rule,
     total: X.total,
-    assist: ASSISTS[o.assist] ? { ...ASSISTS[o.assist], id: o.assist } : null,
-    look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', up: upgrades(o) },
+    assist: ASSISTS[assistOf(o)] ? { ...ASSISTS[assistOf(o)], id: o.assist } : null,
+    look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', coat: COATS[o.paint] || null, up: upgrades(o) },
   };
-  // light metals get a thick blade and dense ones a thin blade, the way a toy maker would keep them in one weight class; then nudge until it can stand up
-  const want = clamp(6 * (6600 / rho) ** 0.42, 3, 9.5);
+  // nudge the thickness until it can stand up
+  // and as heavy as the blade it follows, to the gram: if it has to be thinner or thicker to stand, the metal makes up for it
+  const want = B.s.g / 1000;
+  let to = 6;
+  for (let i = 0; i < 4; i++) {
+    blade.thick = clamp(to, 2.4, 11);
+    to = blade.thick * (want / build(spec).pieces[0].m);
+  }
+  to = clamp(to, 2.4, 11);
   let best = null;
   for (const k of [1, 0.92, 1.08, 0.84, 1.16, 0.76, 1.26, 0.68]) {
-    blade.thick = +clamp(want * k, 3, 10).toFixed(2);
+    blade.thick = +clamp(to * k, 2.4, 11).toFixed(2);
+    blade.rho = 6600;
+    blade.rho = Math.round((6600 * want) / build(spec).pieces[0].m);
     if (playable(spec, 2)) {
       best = blade.thick;
       break;
     }
   }
-  blade.thick = best ?? +want.toFixed(2);
+  blade.thick = best ?? +to.toFixed(2);
   spec.ok = best != null;
   return spec;
 }
-export const traitOf = (o) => MATS[o.metal]?.t || 'none';
 // ---- what the top is worth in a clash ----
 export function fighter(o, spec, extra = {}) {
   const A = AVATARS[o.avatar],
     q = statsOf(spec),
-    t = traitOf(o),
     T = new Set(o.techs || []),
     C = new Set(o.charms || []),
-    G = new Set(o.gm || []);
+    G = new Set(gmOf(o));
   let pow = A.st.pow * (0.84 + 0.28 * q.bite + 0.16 * q.weight),
     spd = A.st.spd * (1.08 - 0.2 * q.weight + 0.12 * q.grip),
     hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14,
     grd = A.st.grd * (0.8 + 0.45 * q.burst);
-  if (t === 'dense') spd *= 0.96;
-  if (t === 'light') spd *= 1.05;
-  if (t === 'glass') {
-    pow *= 1.16;
-    hp -= 12;
-  }
-  {
-    const c = CORES[o.core]?.nums || [11, 10, 7],
-      a = ASSISTS[o.assist]?.nums;
-    pow *= 1 + (c[0] - 11) * 0.006 + (a ? (a[0] - 10) * 0.005 : 0);
-    hp += (c[1] - 10) * 0.9 + (a ? (a[1] - 5) * 0.5 : 0);
-  }
+  // the Attack, Defence and Stamina of the whole top, blade to bit (makeOf in xparts.js)
+  const make = makeOf(spec.total);
+  pow *= make.pow;
+  spd *= make.spd;
+  hp *= make.tough;
+  grd *= make.guard;
   if (isOwn(o)) {
     pow *= OWN_GAIN.pow;
     hp += OWN_GAIN.hp;
@@ -159,11 +164,11 @@ export function fighter(o, spec, extra = {}) {
     spd,
     max: Math.round(hp * (extra.hp || 1)),
     grd,
-    trait: t,
+    make,
     tech: [...T],
     charm: [...C],
     gm: [...G],
-    flip: o.flip || 'upper',
+    flip: flipSide(o),
     stage: stageOf(o),
     moves: { ...DEFAULT_MOVES, ...o.moves },
     drill: extra.drill || null,
@@ -280,7 +285,7 @@ const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
 export const BASIC = {
   attack: { name: 'Attack', line: 'Fast and rough. Hits hard, tires early.', blade: 'talon', tip: 'flat', core: 'tri' },
   defense: { name: 'Defence', line: 'Hard to move. Waits for you to miss.', blade: 'rampart', tip: 'needle', core: 'quad' },
-  stamina: { name: 'Stamina', line: 'Outlasts everyone. Rewards patience.', blade: 'halo', tip: 'ball', core: 'penta' },
+  stamina: { name: 'Stamina', line: 'Outlasts everyone. Rewards patience.', blade: 'moonsaw', tip: 'ball', core: 'penta' },
   balance: { name: 'Balance', line: 'No weakness, no specialty. Mix your attacks.', blade: 'lotus', tip: 'taper', core: 'quad' },
 };
 // The one skill each avatar already knows: a way to move the rival, or to get round them
@@ -338,7 +343,6 @@ export function mendSave(d) {
       return null;
     const HAS = {
         blade: BLADES,
-        metal: METALS,
         core: CORES,
         tip: TIPS,
         gimmick: GIMMICKS,
@@ -355,17 +359,23 @@ export function mendSave(d) {
       ok = (k, id) => !!HAS[k]?.[id],
       real = (q) => q && ok(q.k, q.id),
       only = (k, L) => (Array.isArray(L) ? L : []).filter((id) => ok(k, id));
+    const spare = [];
     const fix = (b) => {
       const P = BASIC[FIRST_TOP[b.avatar]] || BASIC.attack;
       for (const [k, v] of [
         ['blade', P.blade],
         ['core', P.core],
         ['tip', P.tip],
-        ['metal', 'zinc'],
       ])
         if (!ok(k, b[k])) b[k] = v;
       if (b.assist && !ok('assist', b.assist)) b.assist = null;
+      // only Custom blades take an assist blade now. One on anything else goes back in the bag
+      if (b.assist && !isCustom(b.blade)) {
+        spare.push({ k: 'assist', id: b.assist });
+        b.assist = null;
+      }
       b.gm = only('gimmick', b.gm);
+      if (b.paint && !COATS[b.paint]) delete b.paint;
       b.charms = only('charm', b.charms);
       b.techs = only('tech', b.techs);
       b.items = only('item', b.items);
@@ -375,7 +385,7 @@ export function mendSave(d) {
       const S = STARTERS.find((q) => q.avatar === b.avatar);
       b.colors ||= S?.colors || STARTERS[0].colors;
       b.name ||= S?.name || AVATARS[b.avatar].name;
-      if (!assemble(b).ok) Object.assign(b, { blade: P.blade, core: P.core, tip: P.tip, metal: 'zinc', assist: null, gm: [] });
+      if (!assemble(b).ok) Object.assign(b, { blade: P.blade, core: P.core, tip: P.tip, assist: null, gm: [] });
     };
     // the opening used to ask for a kind of top as well. A run saved in the middle of it goes on from the same question, or the one after that
     if (d.draft) {
@@ -418,9 +428,16 @@ export function mendSave(d) {
       if (d.team.length !== TEAM || !d.team[d.me]) {
         delete d.team;
         delete d.me;
-      } else d.team.forEach((t) => fix(t.build));
+      } else
+        d.team.forEach((t, i) => {
+          const n = spare.length;
+          fix(t.build);
+          if (i === d.me) spare.length = n; // the one in your hand has been done
+        });
     }
-    d.bag = (d.bag || []).filter(real);
+    // blades used to come in many metals. Spare ones are paid out as scrap
+    if (Array.isArray(d.bag)) d.scrap = (d.scrap || 0) + 10 * d.bag.filter((q) => q?.k === 'metal').length;
+    d.bag = [...(d.bag || []).filter(real), ...spare];
     if (d.items) d.items = only('item', d.items);
     if (d.moves) d.moves = only('move', d.moves);
     if (d.launchers) {
@@ -452,13 +469,7 @@ export function mendSave(d) {
       const L = [d.foe, ...(d.foe.team || [])];
       if (
         !L.every(
-          (q) =>
-            q?.build &&
-            AVATARS[q.build.avatar] &&
-            ok('blade', q.build.blade) &&
-            ok('tip', q.build.tip) &&
-            ok('core', q.build.core) &&
-            ok('metal', q.build.metal),
+          (q) => q?.build && AVATARS[q.build.avatar] && ok('blade', q.build.blade) && ok('tip', q.build.tip) && ok('core', q.build.core),
         ) ||
         odd(d.foe.arena)
       ) {
@@ -506,7 +517,6 @@ export class Run {
         name: S.name,
         avatar: S.avatar,
         blade: S.blade,
-        metal: S.metal,
         core: S.core,
         tip: S.tip,
         gm: [],
@@ -541,7 +551,6 @@ export class Run {
       blade: B.blade,
       core: B.core,
       tip: B.tip,
-      metal: 'zinc',
       gm: [],
       items: [],
       charms: [],
@@ -618,7 +627,6 @@ export class Run {
           emblem: STARTERS.indexOf(S),
           serial: (d.seed % 99991) + 1 + STARTERS.indexOf(S),
           blade: B.blade,
-          metal: 'zinc',
           core: B.core,
           tip: B.tip,
           assist: null,
@@ -756,7 +764,6 @@ export class Run {
             blade: B.blade,
             core: B.core,
             tip: B.tip,
-            metal: 'zinc',
             gm: [],
             charms: [],
             techs: [],
@@ -928,7 +935,6 @@ export class Run {
               ...L,
               avatar: b.avatar,
               blade: b.blade,
-              metal: b.metal,
               core: b.core,
               tip: b.tip,
               gm: [...b.gm],
@@ -958,13 +964,6 @@ export class Run {
               lvl(BLADES, (v) => v.rarity),
             ),
           ),
-          metal:
-            r() < 0.35 && !el
-              ? pick(r, ['zinc', 'blued', 'redbrass', 'brass', 'copper'])
-              : pick(
-                  r,
-                  lvl(MATS, (v) => v.rarity),
-                ),
           core: pick(
             r,
             fresh(
@@ -1009,9 +1008,10 @@ export class Run {
           ['#b5651d', '#f8edd8', '#1d4e4a'],
         ];
         o.colors = AVATARS[o.avatar].colors || pick(r, P);
+        if (!isCustom(o.blade)) o.assist = null;
         if (green) {
           const B = BASIC[pick(r, Object.keys(BASIC))];
-          Object.assign(o, { blade: B.blade, core: B.core, tip: B.tip, metal: 'zinc' });
+          Object.assign(o, { blade: B.blade, core: B.core, tip: B.tip });
         }
         o.name =
           pick(
@@ -1035,10 +1035,11 @@ export class Run {
     ])
       met[k] = [...met[k], o[k]].slice(-n);
     if ((boss || M0 || wyrm) && act + (boss ? 1 : 0) > 0)
-      o.assist ||= pick(
-        r,
-        Object.keys(ASSISTS).filter((k) => ASSISTS[k].rarity <= act + 2),
-      );
+      if (isCustom(o.blade))
+        o.assist ||= pick(
+          r,
+          Object.keys(ASSISTS).filter((k) => ASSISTS[k].rarity <= act + 2),
+        );
     o.serial = 1 + Math.floor(r() * 9e4);
     o.style = M0
       ? { magnet: 'wall', glass: 'rusher', mimic: 'runner', sleeper: 'brute' }[node.mini]
@@ -1147,7 +1148,7 @@ export class Run {
     d.clashes += stats.clashes || 0;
     d.best = Math.max(d.best, stats.best || 0);
     d.time += stats.time || 0;
-    if (worn) d.worn = this.mend(worn, traitOf(d.build) === 'heal' ? 1 : this.ring('mender') ? 0.5 : 0);
+    if (worn) d.worn = this.mend(worn, this.ring('mender') ? 0.5 : 0);
     else if (stats.shattered) d.worn = null;
     // a friendly with Kaito costs nothing and pays nothing but the lesson
     if (foe.spar) {
@@ -1161,11 +1162,7 @@ export class Run {
       d.wins++;
       if (foe.build.avatar === 'zephyrax') d.slain = true;
       const base = { fight: 22, elite: 45, legend: 65, boss: 70, mini: 55 }[foe.type] || 22;
-      out.scrap = this.cursed('dry')
-        ? 0
-        : Math.round(
-            base * (1 + 0.15 * d.act) * (this.ring('coin') ? 1.3 : 1) * (traitOf(d.build) === 'rich' ? 1.4 : 1) * (foe.bet ? 2 : 1),
-          );
+      out.scrap = this.cursed('dry') ? 0 : Math.round(base * (1 + 0.15 * d.act) * (this.ring('coin') ? 1.3 : 1) * (foe.bet ? 2 : 1));
       d.scrap += out.scrap;
       if (this.ring('cap')) say('cap', 6);
       if (node) node.done = true;
@@ -1268,7 +1265,7 @@ export class Run {
                 : k === 'ring'
                   ? d.rings.includes(id) || !!RINGS[id].from
                   : (k === 'gimmick'
-                      ? b.gm.includes(id)
+                      ? gmOf(b).includes(id)
                       : k === 'charm'
                         ? b.charms.includes(id)
                         : k === 'tech'
@@ -1277,7 +1274,6 @@ export class Run {
     const R = want || rarity(this, r, src || 'win');
     const T = {
       blade: BLADES,
-      metal: MATS,
       gimmick: GIMMICKS,
       charm: CHARMS,
       tech: TECHS,
@@ -1290,7 +1286,15 @@ export class Run {
       assist: ASSISTS,
       core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])),
     };
-    const k = pick(r, kinds);
+    let k = pick(r, kinds);
+    // an assist blade is no use to somebody with no Custom blade to put it under
+    if (
+      k === 'assist' &&
+      src !== 'any' &&
+      ![b, ...(d.team || []).map((t) => t.build)].some((q) => isCustom(q.blade)) &&
+      !d.bag.some((q) => q.k === 'blade' && isCustom(q.id))
+    )
+      k = 'blade';
     let L = Object.keys(T[k]).filter(
         (i) =>
           !own(k, i) &&
@@ -1321,7 +1325,7 @@ export class Run {
       src = foe.wager ? 'prize' : foe.type === 'boss' ? 'boss' : tough ? 'tough' : 'win',
       n = this.cursed('short') ? 1 : this.ring('opal') ? 2 : 3 + (this.ring('clover') ? 1 : 0),
       K = [
-        ['blade', 'blade', 'metal'],
+        ['blade'],
         ['gimmick', 'move', 'item', 'gimmick'],
         ['tip', 'tip', 'core', 'core'],
         ['tech', 'charm', 'launcher', 'item', 'move'],
@@ -1341,7 +1345,7 @@ export class Run {
       if (q) out.push(q);
     }
     if (!stay && d.kid && d.wins >= d.kid.at) {
-      const q = this.draw(['blade', 'metal', 'gimmick', 'move'], r, 'prize');
+      const q = this.draw(['blade', 'gimmick', 'move'], r, 'prize');
       if (q && !out.some((o) => o.id === q.id)) {
         out.push({ ...q, extra: true, kid: true });
         delete d.kid;
@@ -1409,13 +1413,7 @@ export class Run {
     return id;
   }
   prizes() {
-    return this.pickSome(['blade', 'metal', 'gimmick', 'move'], 'prize');
-  }
-  // a rarer metal this blade can actually be cast in
-  temper() {
-    const b = this.d.build,
-      now = MATS[b.metal]?.rarity || 1;
-    return Object.keys(MATS).filter((m) => MATS[m].rarity === Math.min(3, now + 1) && m !== b.metal && assemble({ ...b, metal: m }).ok);
+    return this.pickSome(['blade', 'gimmick', 'move'], 'prize');
   }
   can2(need) {
     const d = this.d;
@@ -1428,7 +1426,7 @@ export class Run {
           : need === 'stake'
             ? d.bag.length > 0 || d.scrap >= 30
             : need === 'temper'
-              ? this.temper().length > 0 && (MATS[d.build.metal]?.rarity || 1) < 3
+              ? !!d.worn
               : true;
   }
   take(q) {
@@ -1465,7 +1463,7 @@ export class Run {
       if (s === 'skill' && !b.moves.skill) b.moves.skill = q.id;
       else return 'move';
     } else if (q.k === 'gimmick' && b.gm.length < b.slots) b.gm.push(q.id);
-    else if (q.k === 'assist' && !b.assist) b.assist = q.id;
+    else if (q.k === 'assist' && !b.assist && isCustom(b.blade)) b.assist = q.id;
     else {
       d.bag.push({ k: q.k, id: q.id });
       return 'bag';
@@ -1488,10 +1486,19 @@ export class Run {
       old = t[q.k];
       t[q.k] = q.id;
     }
-    if (!assemble(t).ok) return false;
-    d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : []));
+    if (
+      !assemble(t).ok ||
+      (q.k === 'gimmick' && BUILT[t.blade]?.id === q.id) ||
+      (q.k === 'assist' && !isCustom(t.blade)) ||
+      (q.k === 'core' && coreOf(t) !== q.id)
+    )
+      return false;
+    // the assist blade comes off with the last Custom blade
+    const loose = t.assist && !isCustom(t.blade) ? [{ k: 'assist', id: t.assist }] : [];
+    if (loose.length) t.assist = null;
+    d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : []), ...loose);
     d.build = t;
-    if (q.k === 'blade' || q.k === 'metal') d.worn = null;
+    if (q.k === 'blade') d.worn = null;
     return true;
   }
   can(i, slot = 0) {
@@ -1501,7 +1508,18 @@ export class Run {
     if (q.k === 'gimmick') t.gm[slot] = q.id;
     else t[q.k] = q.id;
     const s = assemble({ ...t, launcher: this.d.launcher });
-    return { ok: s.ok, spec: s, build: t };
+    const twice = q.k === 'gimmick' && BUILT[t.blade]?.id === q.id;
+    const wrong = q.k === 'assist' && !isCustom(t.blade);
+    const locked = q.k === 'core' && coreOf(t) !== q.id;
+    return { ok: s.ok && !twice && !wrong && !locked, twice, wrong, locked, spec: s, build: t };
+  }
+  // take the assist blade off and carry it in the bag
+  bare() {
+    const b = this.d.build;
+    if (!b.assist || !assemble({ ...b, assist: null }).ok) return false;
+    this.d.bag.push({ k: 'assist', id: b.assist });
+    b.assist = null;
+    return true;
   }
   nextAct() {
     const d = this.d;

@@ -35,7 +35,7 @@ export const TALK = {
     gm: ['fused', 'barrier', 'ratch'],
     play: 'I put the shield up. They tire themselves on it. When they stop to breathe, I hit them one time, properly.',
     who: 'You will like me if you like being right more than being fast.',
-    want: 'Heavy metal, a defence bit, and a lock that does not rattle. One piece would be best. I dislike moving parts.',
+    want: 'A heavy blade, a defence bit, and a lock that does not rattle. One piece would be best. I dislike moving parts.',
     yes: ['Solid. I approve.', 'That will hold.'],
     no: ['It rattles.', 'I would feel a draught.'],
     meh: 'It will serve.',
@@ -168,7 +168,7 @@ export function verdict(id, q, was, will) {
     s = t === V.bits ? 1 : t === no ? -1 : s;
   }
   if (q.k === 'gimmick') s = T.gm.includes(q.id) ? 1 : 0;
-  if (!['blade', 'metal', 'core', 'tip', 'assist', 'gimmick'].includes(q.k)) return null;
+  if (!['blade', 'core', 'tip', 'assist', 'gimmick'].includes(q.k)) return null;
   return { s, say: s > 0 ? turn(T.yes, hash(q.id)) : s < 0 ? turn(T.no, hash(q.id)) : T.meh };
 }
 export const asks = (id) => (TALK[id] ? TALK[id].gm.map((g) => GIMMICKS[g].name) : []);

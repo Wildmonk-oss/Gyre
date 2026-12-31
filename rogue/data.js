@@ -1,6 +1,6 @@
-// Everything the run hands out: avatars, moving parts, blades, metals, charms, techniques, rivals and arenas.
+// Everything the run hands out: avatars, moving parts, blades, charms, techniques, rivals and arenas.
 import { METALS, CORES, TIPS } from '../parts.js';
-import { RATCHETS, ASSISTS } from './xparts.js';
+import { RATCHETS, ASSISTS, CUSTOM, OWN_RATCHET } from './xparts.js';
 
 // ---- avatars: the spirit that stands up out of a top when two of them meet hard ----
 // size: how big the body is drawn, and nothing else. Set so that everyone you can bind comes out about as big as the rest; bosses are bigger
@@ -39,7 +39,7 @@ export const AVATARS = {
     name: 'Tidecoil',
     role: 'Thief',
     look: 'serpent',
-    note: 'Hits give back 40% more spin.',
+    note: 'Hits steal a little spin, whichever way the top turns.',
     special: 'Riptide',
     sp: 'Drags the rival in and hits up to 4 times. Each hit takes about 2.5% spin and gives you 2.6%.',
     st: { pow: 1, spd: 1.04, hp: 100, grd: 1 },
@@ -158,311 +158,339 @@ export const AVATARS = {
 };
 
 // ---- gimmicks: moving parts. `sim` is what it does to the spinning top, `clash` what it gives the avatar ----
+// on: the part it sits on, which is where it is drawn and what its card says
 export const GIMMICKS = {
   barrier: {
+    on: 'blade',
     name: 'Centrifuge Wall',
     rarity: 2,
     sim: 'Above 55% spin, guards fill the gaps in your blade so hits glance off. They pull back in below 38%.',
     clash: 'The first hit you take each round does nothing.',
   },
   split: {
+    on: 'blade',
     name: 'Breakaway Core',
     rarity: 3,
     sim: 'The first hard hit after 3 seconds splits you into two spinning tops, and so does a burst. Both attack. Only the core can lose you the round.',
     clash: 'Once a round, when your last slot breaks you stay up with 25% spin.',
   },
   coil: {
+    on: 'ratchet',
     name: 'Coil Spring',
     rarity: 2,
     sim: 'Charges while your top moves, fastest on the rail. Once charged, the next hit kicks the rival away.',
     clash: 'Your first heavy to connect each round does 50% more damage.',
   },
   twist: {
+    on: 'bit',
     name: 'Sting Twist',
     rarity: 2,
     sim: 'After three solid hits, your tip changes to a high-grip attack tip.',
     clash: 'You do 20% more damage once your spin is below full.',
   },
   flip: {
+    on: 'blade',
     name: 'Flip Blade',
     rarity: 1,
     sim: 'Pick Upper or Smash before each launch. Upper lifts rivals on contact, Smash drives them down.',
     clash: 'Upper: heavies launch 50% harder. Smash: heavies do 50% more guard damage.',
   },
   jaw: {
+    on: 'blade',
     name: 'Floating Jaw',
     rarity: 1,
     sim: 'You get back half the spin each blade hit costs you.',
     clash: 'Blocking costs no spin. Normally 12% of the damage gets through.',
   },
   canopy: {
+    on: 'blade',
     name: 'Canopy',
     rarity: 1,
     sim: 'Cuts the wobble you take from each hit, so you are harder to topple.',
     clash: 'Skills and specials do half damage to you.',
   },
   roller: {
+    on: 'blade',
     name: 'Slip Rollers',
     rarity: 2,
     sim: 'Free-turning rollers round the rim. Hits slide off to the side, so you take about half the push and half the spin loss.',
     clash: 'You get launched 25% less.',
   },
   stage: {
+    on: 'bit',
     name: 'Two-Stage Shaft',
     rarity: 2,
     sim: 'Pick Low or High before each launch. Low rides 1.6 mm down and scoops under rivals. High rides 1.6 mm up and keeps its spin longer.',
     clash: 'Low: your heavies launch 20% harder. High: your swings cost 20% less spin.',
   },
   ratch: {
+    on: 'ratchet',
     name: 'Click Ring',
     rarity: 2,
     sim: 'A lower ring that turns against stiff clicks. Each hit costs you 25% less spin and winds it once. After five, the next hit kicks the rival away.',
     clash: 'Every third hit you take in a freeze does half damage.',
   },
   fused: {
+    on: 'ratchet',
     name: 'One-Piece Frame',
     rarity: 3,
     sim: 'Blade and ratchet are a single piece. Your lock holds 50% harder, and a launch never shakes a pin loose.',
     clash: 'Losing a slot of spin slips a pin only every other time.',
   },
   mail: {
+    on: 'blade',
     name: 'Rolling Mail',
     rarity: 2,
     sim: 'Halves how far hard blade hits throw you, and takes the strain off your lock.',
     clash: 'Light hits do not interrupt your heavies, except the last hit of a string.',
   },
 };
+// Some blades have one of these built in. It takes no gimmick slot, works exactly like the fitted kind, and does not add up with one. Upper and Smash are then set by how the blade is cut
+export const BUILT = {};
+// Only what the real blade behind each one does (see BLADES). flip: two modes, picked before the round
+for (const [k, id] of Object.entries({
+  razorwind: 'flip',
+  stag: 'flip',
+  comet: 'jaw',
+  hexbolt: 'mail',
+  rebound: 'coil',
+  millstone: 'roller',
+  nightgate: 'barrier',
+  piledriver: 'stage',
+  twinfall: 'split',
+}))
+  BUILT[k] = { id, side: '' };
 
-// ---- blades: only the shape. Thickness follows from the metal so the weight stays playable ----
-const B = (name, rarity, s) => ({
-  name,
-  rarity,
-  s: { depth: 1.2, rake: 0, edge: 1.1, inner: 15, bevel: 0, span: 0.6, heavy: 0, rim: 'bare', ...s },
-});
-export const BLADES = {
-  talon: B('Talon', 1, { lobes: 3, R: 24.6, depth: 2.6, rake: 0.62, edge: 1.5, bevel: 8, span: 0.74, wild: 0.25, seed: 3 }),
-  rampart: B('Rampart', 1, { lobes: 6, R: 23.8, depth: 0.8, rake: -0.35, inner: 14, bevel: -4 }),
-  halo: B('Halo', 1, { lobes: 9, R: 25, depth: 0.45, rake: -0.6, inner: 16.5, span: 0.5 }),
-  undertow: B('Undertow', 1, { lobes: 4, R: 24.2, depth: 0.6, rake: -0.5, rim: 'rubber', span: 0.72, left: 1 }),
-  ripsaw: B('Ripsaw', 1, {
-    lobes: 8,
-    R: 24.2,
-    depth: 1.6,
-    rake: 0.9,
-    edge: 1.3,
-    inner: 14,
-    bevel: 5,
-    span: 0.5,
-    style: 'saw',
-    wild: 0.3,
-    seed: 2,
-  }),
-  lotus: B('Lotus', 1, { lobes: 5, R: 24.4, depth: 1.4, rake: -0.15, bevel: 3, style: 'petal' }),
-  twinhorn: B('Twinhorn', 2, { lobes: 2, R: 25, depth: 3.2, rake: 0.35, edge: 1.4, inner: 14.5, bevel: 12, span: 0.8 }),
-  scythe: B('Scythe', 2, { lobes: 4, R: 25, depth: 2.4, rake: 0.7, edge: 1.6, inner: 14.5, bevel: 4, span: 0.5, style: 'scythe' }),
-  thorn: B('Thorn', 2, { lobes: 7, R: 24.6, depth: 2, rake: 0.4, edge: 2, inner: 14, span: 0.4, style: 'spike', wild: 0.4, seed: 4 }),
-  gearwheel: B('Gearwheel', 2, { lobes: 10, R: 24.4, depth: 1.3, edge: 1.3, inner: 14.5, span: 0.5, style: 'gear' }),
-  tempest: B('Tempest', 2, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.2,
-    rake: 0.5,
-    edge: 1.5,
-    inner: 15,
-    bevel: 10,
-    span: 0.6,
-    style: 'wing',
-    wild: 0.3,
-    seed: 5,
-  }),
-  shatterglass: B('Shardline', 3, {
+// ---- blades: a shape for each number of points the real ones have ----
+// Every one is broad plates wrapped round the edge, one after another, with blunt noses (parts.js, 'sweep'). off: the whole outline sits this many mm to one side. poise: how much of that is evened out again.
+export const SHAPES = {
+  nose: { name: 'One point', note: 'One big point, and the rest is round.', lobes: 1, R: 24.3, depth: 2.2, span: 0.45, poise: 0.8 },
+  twin: { name: 'Two points', note: 'Two huge plates.', lobes: 2, R: 24.3, depth: 2.2, span: 0.14 },
+  oval: { name: 'Oval', note: 'Two wide ends, no corners.', lobes: 2, R: 24.4, depth: 2.4, rake: 0, span: 0, style: 'swell' },
+  tri: { name: 'Three points', note: 'Three plates.', lobes: 3, R: 24.2, depth: 1.9, span: 0.14 },
+  cant: { name: 'Three uneven points', note: 'Three points, and no two hit alike.', lobes: 3, R: 23.9, depth: 1.6, off: 0.5, poise: 0.7 },
+  quad: { name: 'Four points', note: 'Four plates.', lobes: 4, R: 24.2, depth: 1.8, span: 0.14 },
+  five: { name: 'Five points', note: 'Five plates.', lobes: 5, R: 24.2, depth: 1.7, span: 0.26 },
+  six: { name: 'Six points', note: 'Six small plates that hit all the way round.', lobes: 6, R: 24.1, depth: 1.5, span: 0.16 },
+  duo: { name: 'Big and small', note: 'Six points, tall and short in turn.', lobes: 6, R: 24.3, depth: 2, vary: 0.6 },
+  half: {
+    name: 'Half and half',
+    note: 'Smooth on one side and spiked on the other.',
     lobes: 6,
-    R: 25,
-    depth: 2.3,
-    rake: 0.3,
-    edge: 1.8,
-    inner: 14,
-    span: 0.5,
-    style: 'shard',
-    seed: 17,
-    wild: 0.5,
-  }),
-  crescent: B('Crescent', 3, {
-    lobes: 4,
-    R: 25.4,
-    depth: 2.5,
-    rake: 0.55,
-    edge: 1.7,
-    inner: 14,
-    bevel: -8,
-    span: 0.5,
-    style: 'cusp',
-    wild: 0.35,
-    seed: 12,
-  }),
-  warhead: B('Warhead', 3, {
-    lobes: 3,
-    R: 25,
-    depth: 2.7,
-    rake: 0.3,
-    edge: 1.6,
-    inner: 14,
-    bevel: -6,
-    span: 0.6,
-    heavy: 0.3,
-    style: 'arrow',
-  }),
-  bulwark: B('Bulwark', 1, { lobes: 8, R: 24, depth: 0.9, inner: 14, span: 0.6, style: 'bump' }),
-  anvilhead: B('Anvilhead', 1, { lobes: 4, R: 24.2, depth: 1.3, rake: -0.2, inner: 14, span: 0.8 }),
-  razorwind: B('Razorwind', 1, {
-    lobes: 5,
-    R: 24.6,
-    depth: 1.7,
-    rake: 0.75,
-    edge: 1.6,
-    inner: 14.5,
-    bevel: 4,
-    span: 0.45,
-    style: 'hook',
-    wild: 0.35,
-    seed: 6,
-  }),
-  swallow: B('Swallow', 1, {
-    lobes: 3,
-    R: 24.8,
-    depth: 1.8,
-    rake: 0.6,
-    edge: 1.4,
-    inner: 15,
-    span: 0.5,
-    style: 'wing',
-    wild: 0.3,
-    seed: 9,
-  }),
-  ironclad: B('Ironclad', 2, { lobes: 12, R: 24.4, depth: 0.6, inner: 14, span: 0.6, style: 'wave' }),
-  mammoth: B('Mammoth', 2, { lobes: 6, R: 25, depth: 2, edge: 1.3, inner: 14, bevel: 6, span: 0.7, style: 'duo' }),
-  stiletto: B('Stiletto', 2, { lobes: 6, R: 24.8, depth: 1.9, rake: 0.5, edge: 2.1, inner: 14.5, span: 0.3, style: 'twin' }),
-  comet: B('Comet', 2, {
-    lobes: 4,
-    R: 25,
+    R: 24.05,
     depth: 2,
-    rake: 0.6,
-    edge: 1.5,
-    inner: 14.5,
-    bevel: 5,
-    span: 0.5,
-    style: 'flame',
-    wild: 0.35,
-    seed: 7,
-  }),
-  siege: B('Siege Engine', 3, { lobes: 5, R: 25.2, depth: 2.2, edge: 1.4, inner: 14, bevel: 8, span: 0.75, style: 'arrow' }),
-  vector: B('Vector', 3, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.5,
-    rake: 0.75,
-    edge: 1.8,
-    inner: 14.5,
-    bevel: 5,
-    span: 0.5,
-    style: 'scythe',
-    wild: 0.3,
-    seed: 15,
-  }),
-  // ---- the rough lot: no two teeth alike, all of them balanced ----
-  scrapjaw: B('Scrapjaw', 1, { lobes: 5, R: 24.8, depth: 2.6, inner: 13.5, bevel: 4, style: 'cleaver', wild: 0.5, seed: 3 }),
-  brokencrown: B('Broken Crown', 1, { lobes: 4, R: 24.8, depth: 2.6, inner: 13, bevel: -4, style: 'jag', wild: 0.55, seed: 11 }),
-  briar: B('Briar', 1, { lobes: 6, R: 24.8, depth: 2.2, inner: 13.5, bevel: 3, style: 'barb', wild: 0.4, seed: 5 }),
-  shiv: B('Shiv', 1, { lobes: 3, R: 24.8, depth: 2.5, inner: 13.5, bevel: 5, style: 'jag', wild: 0.4, seed: 23 }),
-  chainfang: B('Chainfang', 2, { lobes: 12, R: 24.8, depth: 1.9, inner: 13.5, bevel: 4, style: 'rip', wild: 0.3, seed: 8 }),
-  voltedge: B('Voltedge', 2, { lobes: 5, R: 25.2, depth: 2.5, inner: 13.5, bevel: 6, style: 'bolt', wild: 0.4, seed: 14 }),
-  stag: B('Stagbreaker', 2, { lobes: 4, R: 25.2, depth: 2.9, inner: 13, bevel: 6, style: 'antler', wild: 0.45, seed: 9 }),
-  grinder: B('Bonegrinder', 2, { lobes: 8, R: 25, depth: 2.1, inner: 13, bevel: 7, style: 'rip', wild: 0.5, seed: 31 }),
-  raptor: B('Raptor', 3, { lobes: 3, R: 25.4, depth: 2.8, inner: 13.5, bevel: 8, style: 'rake3', wild: 0.3, seed: 6 }),
-  faultline: B('Faultline', 3, { lobes: 6, R: 25.4, depth: 2.8, inner: 13, bevel: 4, style: 'jag', wild: 0.7, seed: 42 }),
-  executioner: B('Executioner', 3, { lobes: 3, R: 25.4, depth: 3.0, inner: 13, bevel: 9, style: 'cleaver', wild: 0.45, seed: 19 }),
-  hailstorm: B('Hailstorm', 3, { lobes: 7, R: 25.4, depth: 2.5, inner: 13.5, bevel: 5, style: 'barb', wild: 0.7, seed: 27 }),
-  // ---- plain geometry: stars, slabs, stairs, scoops ----
-  hexbolt: B('Hexbolt', 1, { lobes: 6, R: 24.4, depth: 1.7, inner: 13.5, bevel: -3, span: 0, style: 'poly' }),
-  millwheel: B('Millwheel', 1, { lobes: 8, R: 24.6, depth: 1.8, inner: 14, bevel: 3, style: 'scoop' }),
-  ziggurat: B('Ziggurat', 1, { lobes: 4, R: 24.6, depth: 2.3, inner: 13.5, bevel: -5, style: 'stair' }),
-  starfall: B('Starfall', 1, { lobes: 5, R: 25, depth: 3, edge: 1.6, inner: 13.5, bevel: 5, style: 'star' }),
-  ironbloom: B('Ironbloom', 1, { lobes: 3, R: 24.8, depth: 2.8, inner: 13.5, bevel: 4, style: 'petal' }),
-  nightwing: B('Nightwing', 2, { lobes: 4, R: 25, depth: 2.7, edge: 1.6, inner: 13.5, bevel: 5, style: 'bat' }),
-  monolith: B('Monolith', 2, { lobes: 4, R: 25, depth: 3, inner: 13, bevel: -6, style: 'poly' }),
-  moonsaw: B('Moonsaw', 2, { lobes: 10, R: 24.8, depth: 1.8, edge: 1.7, inner: 14, bevel: 4, style: 'star', left: 1 }),
-  leviathan: B('Leviathan', 2, { lobes: 5, R: 25.2, depth: 2.6, inner: 13.5, bevel: 6, style: 'scoop' }),
-  kaleido: B('Kaleido', 3, { lobes: 8, R: 25.2, depth: 2.3, edge: 1.8, inner: 13.5, bevel: 5, style: 'star', vary: 0.5 }),
-  pagoda: B('Pagoda', 3, { lobes: 3, R: 25.4, depth: 3, inner: 13, bevel: 7, style: 'stair' }),
-  bloodmoon: B('Bloodmoon', 3, { lobes: 3, R: 25.4, depth: 3, edge: 1.8, inner: 13, bevel: 7, style: 'bat', left: 1 }),
+    span: 0.16,
+    half: 1,
+    poise: 0.8,
+  },
+  uneven: { name: 'Nine uneven points', note: 'Nine points of three heights.', lobes: 9, R: 24.2, depth: 1.5, span: 0.16, vary: 0.5 },
+  teeth: { name: 'Teeth', note: 'Chunky teeth all the way round.', lobes: 8, R: 24.2, depth: 1.4, span: 0.3 },
+  shield: { name: 'Shield', note: 'Nearly round, with a few small gaps.', lobes: 4, R: 24, depth: 1.5, span: 0.6 },
+  skirt: { name: 'Skirt', note: 'Wide and round, with an edge that slopes under a rival.', lobes: 8, R: 24.4, depth: 1, span: 0.4 },
+  ring: { name: 'Round', note: 'As round as they come.', lobes: 9, R: 24.2, depth: 0.55, span: 0.4 },
+};
+// where the metal is. spread: how far out (1 is as the outline has it). sink: how many mm lower or higher. load: how heavy
+export const WEIGHTS = {
+  even: { name: 'even', note: 'Its weight is spread evenly.', spread: 0.95 },
+  rim: { name: 'at the rim', note: 'Its weight is at the rim: spins longer, turns slower.', spread: 1.03 },
+  hub: {
+    name: 'in the middle',
+    note: 'Its weight is in the middle: heavy and hard to shove, but it runs down sooner.',
+    spread: 0.87,
+    load: 1.05,
+  },
+  low: { name: 'low', note: 'Its weight hangs low: hard to tip over.', spread: 0.95, sink: -1.4 },
+  high: { name: 'high', note: 'Its weight sits high: it leans into its hits, and topples sooner.', spread: 1, sink: 1.2 },
+  side: { name: 'to one side', note: 'Its weight is a touch to one side: it wanders, and no two hits are alike.', spread: 0.97, off: 0.2 },
+};
+// the three lines, built the way the real ones are. band: the color each goes by.
+// Basic: one piece with metal hooks, so its weight sits nearer the middle. Unique: plastic hooks, so the metal goes to the rim, and there is room for a gimmick.
+// Custom: a chip, a main blade and an assist blade under it, so it stands taller and carries its weight a little high; the others cannot take an assist blade
+export const LINES = {
+  basic: {
+    name: 'Basic',
+    band: '#4b9bff',
+    note: 'One solid piece with metal hooks. Its weight is near the middle, so it runs steady.',
+    spread: 0.98,
+    load: 1.01,
+    sink: 0,
+  },
+  unique: {
+    name: 'Unique',
+    band: '#ff9a2e',
+    note: 'Plastic hooks, so more of its metal is at the rim: harder hits and a longer spin.',
+    spread: 1.06,
+    load: 1,
+    sink: 0,
+  },
+  custom: {
+    name: 'Custom',
+    band: '#f04fd0',
+    note: 'It comes apart, so it takes an assist blade under it. Taller, and a little top-heavy.',
+    spread: 1,
+    load: 0.95,
+    sink: 0.7,
+  },
+};
+// nums: Attack, Defence and Stamina. g: grams. Both are the real blade's own; a Custom one is listed there with an assist blade under it, so here it is that much less until you fit one
+const B = (name, rarity, shape, line, weight, nums, g, s = {}) => {
+  const { name: _, note: __, ...S } = SHAPES[shape],
+    W = WEIGHTS[weight],
+    L = LINES[line],
+    custom = line === 'custom',
+    q = {
+      rake: 0.5,
+      edge: 1.1,
+      inner: 14,
+      bevel: 0,
+      span: 0.2,
+      heavy: 0,
+      rim: 'bare',
+      crisp: 0.3,
+      style: 'sweep',
+      ...S,
+      // the more it is made to attack, the deeper the cuts between its points
+      depth: +((S.depth ?? 1) * (0.45 + nums[0] / 75)).toFixed(2),
+      ...s,
+    };
+  return {
+    name,
+    rarity,
+    shape,
+    line,
+    weight,
+    s: {
+      ...q,
+      nums: custom ? nums.map((v) => Math.round(v * 0.7)) : nums,
+      g: custom ? +(g - 5).toFixed(1) : g,
+      spread: +(W.spread * L.spread).toFixed(3),
+      sink: +((W.sink || 0) + L.sink).toFixed(2),
+    },
+  };
+};
+// Every one plays like one real blade: its points, its numbers, its weight, which way it spins, and its moving part if it has one. After each: the one it follows.
+// The names, the creatures and the look are ours.
+export const BLADES = {
+  // ---- one point
+  warhead: B('Warhead', 2, 'nose', 'unique', 'side', [70, 20, 10], 36.8, { bevel: -6 }), // Dran Buster
+  executioner: B('Executioner', 2, 'nose', 'basic', 'even', [65, 25, 10], 31, { bevel: 9 }), // Xeno Xcalibur
+  // ---- two points
+  twinhorn: B('Twinhorn', 2, 'twin', 'basic', 'even', [60, 25, 15], 34.5, { bevel: 12 }), // Shark Edge
+  crescent: B('Crescent', 3, 'twin', 'unique', 'low', [70, 15, 15], 37.6, { bevel: 14 }), // Shark Scale
+  scrapjaw: B('Scrapjaw', 1, 'twin', 'basic', 'hub', [65, 27, 23], 33.8, { bevel: 4 }), // Croco Crunch
+  stag: B('Stagbreaker', 2, 'twin', 'custom', 'even', [47, 33, 20], 39.9, { bevel: 6 }), // Sol Eclipse
+  nightwing: B('Nightwing', 2, 'oval', 'custom', 'rim', [20, 20, 60], 35.5), // Wizard Arc
+  leviathan: B('Leviathan', 2, 'oval', 'unique', 'low', [13, 60, 27], 34.9, { bevel: -6 }), // Hover Wyvern
+  ironbloom: B('Ironbloom', 1, 'oval', 'basic', 'even', [45, 25, 30], 35.2, { bevel: 4 }), // Crimson Garuda
+  lotus: B('Lotus', 1, 'oval', 'basic', 'rim', [25, 40, 35], 32.5, { bevel: 3 }), // Shelter Drake
+  starfall: B('Starfall', 1, 'oval', 'basic', 'high', [35, 30, 35], 27.8, { bevel: 5 }), // Dranzer Spiral
+  // ---- three points
+  talon: B('Talon', 1, 'tri', 'unique', 'rim', [60, 25, 30], 38.7, { bevel: 8 }), // Aero Pegasus
+  shiv: B('Shiv', 1, 'tri', 'basic', 'even', [55, 25, 20], 34.9, { bevel: 8 }), // Dran Sword
+  voltedge: B('Voltedge', 2, 'tri', 'basic', 'rim', [65, 30, 20], 38.3, { bevel: 6 }), // Phoenix Wing
+  swallow: B('Swallow', 1, 'tri', 'basic', 'hub', [50, 20, 30], 33.4, { bevel: 7 }), // Phoenix Feather
   // only: never drawn at random. You take it off the dragon.
-  skyrend: B('Skyrend', 3, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.6,
-    rake: 0.6,
-    edge: 1.8,
-    inner: 14.5,
-    bevel: 7,
-    span: 0.55,
-    style: 'drake',
-    only: 1,
-  }),
+  skyrend: B('Skyrend', 3, 'tri', 'basic', 'high', [58, 25, 17], 41.2, { only: 1, bevel: 7 }), // Dran Strike
+  pagoda: B('Pagoda', 2, 'tri', 'unique', 'high', [60, 28, 12], 36, { span: 0.4, bevel: 7 }), // Tyranno Roar
+  comet: B('Comet', 2, 'tri', 'unique', 'low', [65, 20, 25], 36.4, { bevel: 5 }), // Samurai Saber
+  siege: B('Siege Engine', 1, 'tri', 'unique', 'low', [50, 25, 25], 33.3, { span: 0.34, bevel: -8 }), // Hells Hammer
+  anvilhead: B('Anvilhead', 2, 'shield', 'unique', 'even', [10, 70, 20], 28.3, { lobes: 3 }), // Shinobi Shadow
+  raptor: B('Raptor', 3, 'tri', 'custom', 'rim', [75, 20, 20], 39.5, { bevel: 8 }), // Pegasus Blast
+  vector: B('Vector', 2, 'tri', 'custom', 'even', [60, 20, 20], 37.8, { rake: 0.7, bevel: 5 }), // Dran Brave
+  tempest: B('Tempest', 3, 'tri', 'custom', 'hub', [69, 29, 27], 41.4, { rake: 0.7, bevel: 10 }), // Valkyrie Volt
+  bloodmoon: B('Bloodmoon', 3, 'cant', 'unique', 'rim', [75, 15, 35], 39, { left: 1, rim: 'rubber', bevel: 7 }), // Meteor Dragoon
+  undertow: B('Undertow', 1, 'tri', 'basic', 'even', [55, 25, 20], 33.4, { left: 1, bevel: 5 }), // Lightning L-Drago
+  // ---- four points
+  riptide: B('Riptide', 3, 'quad', 'basic', 'even', [60, 15, 25], 37.8, { left: 1, bevel: 8 }), // Cobalt Dragoon
+  brokencrown: B('Broken Crown', 3, 'quad', 'unique', 'low', [75, 25, 10], 39, { rim: 'rubber', bevel: -4 }), // Impact Drake
+  scythe: B('Scythe', 1, 'quad', 'basic', 'even', [30, 35, 35], 33.7, { bevel: 4 }), // Hells Scythe
+  broadside: B('Broadside', 1, 'quad', 'basic', 'hub', [20, 50, 30], 32.8, { span: 0.4, bevel: 4 }), // Rhino Horn
+  mammoth: B('Mammoth', 1, 'quad', 'basic', 'rim', [38, 40, 37], 32.5, { span: 0.3 }), // Mammoth Tusk
+  quarry: B('Quarry', 2, 'quad', 'custom', 'hub', [50, 20, 30], 37.6, { bevel: 6 }), // Leon Fang
+  thorn: B('Thorn', 2, 'quad', 'custom', 'even', [40, 20, 40], 36.5, { span: 0.24 }), // Hells Reaper
+  hailstorm: B('Hailstorm', 2, 'shield', 'custom', 'rim', [25, 30, 55], 38.8), // Wolf Hunt
+  // ---- five points
+  gauntlet: B('Gauntlet', 1, 'five', 'basic', 'even', [40, 40, 20], 31.4, { bevel: 5 }), // Leon Claw
+  grinder: B('Bonegrinder', 1, 'five', 'basic', 'low', [35, 40, 25], 33.3, { bevel: 7 }), // Hells Chain
+  eventide: B('Eventide', 2, 'five', 'basic', 'rim', [45, 35, 20], 38.3, { span: 0.44, bevel: 5 }), // Whale Wave
+  briar: B('Briar', 1, 'five', 'basic', 'hub', [45, 42, 28], 31.5, { bevel: 3 }), // Steel Samurai
+  pentacle: B('Pentacle', 3, 'five', 'custom', 'rim', [65, 20, 15], 40.2, { bevel: 6 }), // Bahamut Blitz
+  // ---- six points
+  chainfang: B('Chainfang', 1, 'six', 'basic', 'even', [50, 25, 25], 35.2, { bevel: 4 }), // Dran Dagger
+  kaleido: B('Kaleido', 2, 'six', 'basic', 'rim', [27, 23, 50], 34.4, { bevel: 5 }), // Ptera Swing
+  ripsaw: B('Ripsaw', 1, 'duo', 'basic', 'rim', [30, 20, 50], 34.6, { bevel: 5 }), // Viper Tail
+  stiletto: B('Stiletto', 2, 'six', 'unique', 'rim', [15, 40, 60], 34.5, { span: 0.4 }), // Phoenix Rudder
+  monolith: B('Monolith', 2, 'shield', 'unique', 'hub', [30, 60, 10], 34.3, { lobes: 6, bevel: -6 }), // Golem Rock
+  faultline: B('Faultline', 2, 'shield', 'unique', 'rim', [10, 65, 35], 36.5, { lobes: 6 }), // Knight Mail
+  razorwind: B('Razorwind', 2, 'six', 'unique', 'rim', [25, 55, 30], 39.7, { span: 0.3 }), // Scorpio Spear
+  janus: B('Janus', 1, 'half', 'basic', 'even', [35, 35, 30], 34, { bevel: 5 }), // Unicorn Sting
+  // ---- seven and more
+  shatterglass: B('Shardline', 2, 'teeth', 'unique', 'low', [15, 70, 15], 34.8, { lobes: 7 }), // Leon Crest
+  ziggurat: B('Ziggurat', 2, 'teeth', 'custom', 'high', [15, 67, 18], 38.8, { lobes: 7, bevel: -5 }), // Croco Tread
+  rampart: B('Rampart', 1, 'shield', 'basic', 'even', [10, 65, 25], 32.4, { lobes: 8 }), // Black Shell
+  undertaker: B('Undertaker', 2, 'skirt', 'basic', 'low', [13, 65, 22], 31.8, { bevel: 14 }), // Goat Tackle
+  sawtooth: B('Sawtooth', 2, 'teeth', 'basic', 'rim', [65, 30, 5], 37, { bevel: 5 }), // Tyranno Beat
+  coronet: B('Coronet', 3, 'teeth', 'custom', 'hub', [44, 44, 37], 45.6, { bevel: 4 }), // Emperor Might
+  portcullis: B('Portcullis', 1, 'teeth', 'basic', 'hub', [35, 55, 10], 32.9, { lobes: 9, bevel: 6 }), // Sphinx Cowl
+  vulpine: B('Vulpine', 2, 'uneven', 'custom', 'side', [60, 30, 10], 36.9, { bevel: 5 }), // Fox Brush
+  ironclad: B('Ironclad', 2, 'ring', 'custom', 'rim', [20, 60, 20], 37.5), // Perseus Dark
+  // ---- round
+  bulwark: B('Bulwark', 1, 'ring', 'basic', 'hub', [20, 55, 25], 32.5, { lobes: 6 }), // Knight Shield
+  moonsaw: B('Moonsaw', 1, 'ring', 'basic', 'rim', [15, 30, 55], 31.8, { lobes: 8 }), // Wizard Arrow
+  mantle: B('Mantle', 1, 'skirt', 'basic', 'rim', [20, 25, 55], 29.9, { lobes: 2, R: 24.95, bevel: 10 }), // Shark Gill
+  halo: B('Halo', 3, 'ring', 'unique', 'rim', [15, 25, 60], 35.3, { lobes: 5, R: 24.95 }), // Wizard Rod
+  hexbolt: B('Hexbolt', 3, 'ring', 'unique', 'even', [15, 30, 65], 36.7, { lobes: 6 }), // Silver Wolf
+  gearwheel: B('Gearwheel', 2, 'ring', 'custom', 'rim', [10, 30, 60], 37.8, { lobes: 7 }), // Cerberus Flame
+  millwheel: B('Millwheel', 3, 'ring', 'unique', 'high', [10, 10, 80], 37.7, { lobes: 12, depth: 0.2 }), // Clock Mirage
+  // ---- one piece: the ratchet is part of the blade (OWN_RATCHET in xparts.js), so there is only a bit to choose. Their numbers have the ratchet's in them
+  rebound: B('Rebound', 3, 'tri', 'unique', 'rim', [85, 35, 25], 36.8, { span: 0.24, bevel: 8 }), // Glory Valkyrie
+  millstone: B('Millstone', 2, 'tri', 'unique', 'even', [36, 58, 36], 36.4, { span: 0.5 }), // Valor Bison
+  nightgate: B('Nightgate', 3, 'tri', 'unique', 'rim', [25, 80, 25], 38.7, { span: 0.4, depth: 1.8 }), // Vanish Lucifer
+  piledriver: B('Piledriver', 3, 'quad', 'unique', 'low', [50, 50, 30], 36, { span: 0.3, bevel: 4 }), // Hells Nether
+  twinfall: B('Twinfall', 3, 'teeth', 'unique', 'rim', [45, 45, 40], 38.5, { lobes: 7 }), // Bullet Griffon
 };
+// what each is made of, to look at. The rim is metal on all of them. solid: metal through and through. shell: a plastic body set in a metal rim. pair: every other plate is plastic
+export const madeOf = (id) =>
+  BLADES[id].line === 'basic'
+    ? 'solid'
+    : BLADES[id].line === 'custom' && BLADES[id].s.lobes % 2 === 0 && BLADES[id].s.lobes > 1
+      ? 'pair'
+      : 'shell';
+export const MADE = {
+  solid: 'All metal.',
+  shell: 'A plastic body in a metal rim.',
+  pair: 'Metal and plastic plates in turn, with a metal rim.',
+};
+export const isCustom = (id) => BLADES[id]?.line === 'custom';
+for (const id in BLADES) if (isCustom(id)) CUSTOM.add(id);
 
-// ---- the jagged blades round the edge, 3 to 5 to a top: [how many, how deep the notches cut as a share of the radius, shape (wings.js)] ----
-// Attack cuts deep, defence is a wall with bites out of it, stamina stays close to round. Looks only, like the bodies below.
-const WING = {
-  talon: [3, 0.37, 'claw'],
-  rampart: [4, 0.23, 'ram'],
-  halo: [5, 0.2, 'fin'],
-  undertow: [4, 0.26, 'scythe'],
-  ripsaw: [5, 0.31, 'flame'],
-  lotus: [5, 0.28, 'feather'],
-  twinhorn: [4, 0.36, 'stag'],
-  scythe: [4, 0.37, 'scythe'],
-  thorn: [5, 0.32, 'sword'],
-  gearwheel: [5, 0.23, 'ram'],
-  tempest: [3, 0.36, 'feather'],
-  shatterglass: [4, 0.34, 'sword'],
-  crescent: [4, 0.36, 'scythe'],
-  warhead: [3, 0.34, 'axe'],
-  bulwark: [5, 0.21, 'axe'],
-  anvilhead: [4, 0.25, 'axe'],
-  razorwind: [5, 0.33, 'scythe'],
-  swallow: [3, 0.34, 'scythe'],
-  ironclad: [5, 0.21, 'fin'],
-  mammoth: [3, 0.3, 'stag'],
-  stiletto: [5, 0.32, 'claw'],
-  comet: [4, 0.36, 'flame'],
-  siege: [5, 0.28, 'ram'],
-  vector: [3, 0.37, 'sword'],
-  scrapjaw: [4, 0.32, 'claw'],
-  brokencrown: [4, 0.33, 'stag'],
-  briar: [5, 0.33, 'claw'],
-  shiv: [3, 0.36, 'flame'],
-  chainfang: [5, 0.31, 'drake'],
-  voltedge: [5, 0.34, 'flame'],
-  stag: [4, 0.38, 'stag'],
-  grinder: [4, 0.28, 'claw'],
-  raptor: [3, 0.38, 'claw'],
-  faultline: [3, 0.36, 'stag'],
-  executioner: [3, 0.36, 'axe'],
-  hailstorm: [5, 0.34, 'sword'],
-  hexbolt: [3, 0.26, 'ram'],
-  millwheel: [4, 0.26, 'fin'],
-  ziggurat: [4, 0.26, 'ram'],
-  starfall: [5, 0.34, 'sword'],
-  ironbloom: [3, 0.31, 'feather'],
-  nightwing: [4, 0.36, 'drake'],
-  monolith: [4, 0.26, 'axe'],
-  moonsaw: [5, 0.33, 'claw'],
-  leviathan: [4, 0.33, 'drake'],
-  kaleido: [4, 0.34, 'feather'],
-  pagoda: [3, 0.32, 'ram'],
-  bloodmoon: [3, 0.38, 'drake'],
-  skyrend: [3, 0.38, 'drake'],
-};
+// ---- the creature worked into each blade's plates (plates.js, MOTIF): the fighters', and from shrimp on, some who are still to come ----
+const CARVED = {};
+for (const [m, L] of [
+  ['claw', 'talon grinder gauntlet'],
+  ['falcon', 'raptor tempest rebound'],
+  ['hornet', 'shiv voltedge hailstorm'],
+  ['moth', 'bloodmoon crescent moonsaw eventide nightgate'],
+  ['dragon', 'skyrend pagoda comet'],
+  ['feather', 'vector swallow nightwing razorwind'],
+  ['flame', 'scythe ripsaw'],
+  ['boar', 'warhead executioner'],
+  ['jackal', 'monolith undertaker'],
+  ['bull', 'twinhorn stag piledriver'],
+  ['sting', 'chainfang stiletto'],
+  ['snake', 'leviathan undertow janus twinfall'],
+  ['petal', 'ironbloom lotus thorn'],
+  ['crown', 'starfall brokencrown coronet'],
+  ['badger', 'scrapjaw faultline quarry'],
+  ['glyph', 'shatterglass ziggurat pentacle'],
+  ['thorn', 'briar'],
+  ['fox', 'kaleido halo vulpine'],
+  ['knight', 'bulwark ironclad rampart broadside portcullis'],
+  ['beetle', 'hexbolt mammoth millstone mantle'],
+  ['gill', 'anvilhead gearwheel riptide sawtooth'],
+  ['shrimp', 'siege millwheel'],
+])
+  for (const k of L.split(' ')) CARVED[k] = m;
 
 // ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
 // body: a cross-section from body.js. How high it stands is its build, below.
@@ -523,12 +551,38 @@ export const LOOKS = {
   crescent: L('mid', 'claw'),
   thorn: L('mid', 'gem'),
   shatterglass: L('mid', 'gem'),
+  broadside: L('heavy', 'dread'),
+  vulpine: L('sleek', 'volt'),
+  riptide: L('sleek', 'whip'),
+  quarry: L('heavy', 'crag'),
+  gauntlet: L('mid', 'claw'),
+  pentacle: L('mid', 'crystal'),
+  sawtooth: L('mid', 'spine'),
+  coronet: L('mid', 'bell'),
+  portcullis: L('heavy', 'bastion'),
+  janus: L('mid', 'shingle'),
+  eventide: L('sleek', 'saucer'),
+  undertaker: L('heavy', 'hull'),
+  mantle: L('mid', 'turbine'),
+  rebound: L('sleek', 'jet'),
+  millstone: L('heavy', 'vent'),
+  nightgate: L('mid', 'gem'),
+  piledriver: L('heavy', 'anvil'),
+  twinfall: L('mid', 'tier'),
 };
 
 // How each one stands, seen from the side. h: millimetres of metal on top of half the real thickness. m: how much of that hangs below the jagged edge. step: how much of the slope is
 // terraces, 0-1. tall: how thick the plastic is. tilt: how far the tips rise (+) or droop (-), cm. thick: how heavy the jagged blades are.
 const BUILDS = {
-  disc: { h: 3.4, m: 0.64, step: 0.3, tall: 0.7, tilt: 0, thick: 1, all: 'halo swallow vector stiletto razorwind moonsaw shiv scythe' }, // a thin plate
+  disc: {
+    h: 3.4,
+    m: 0.64,
+    step: 0.3,
+    tall: 0.7,
+    tilt: 0,
+    thick: 1,
+    all: 'halo swallow vector stiletto razorwind moonsaw shiv scythe riptide',
+  }, // a thin plate
   dish: {
     h: 5,
     m: 0.68,
@@ -536,11 +590,35 @@ const BUILDS = {
     tall: 0.8,
     tilt: 0.3,
     thick: 0.95,
-    all: 'tempest comet voltedge hailstorm nightwing starfall ripsaw kaleido',
+    all: 'tempest comet voltedge hailstorm nightwing starfall ripsaw kaleido rebound eventide vulpine',
   }, // tips swept up, like a crown
-  skirt: { h: 7, m: 0.42, step: 0.35, tall: 1.6, tilt: -0.26, thick: 1.15, all: 'undertow lotus ironclad crescent bloodmoon leviathan' }, // tips drooping round a high dome
-  dome: { h: 8.5, m: 0.4, step: 0.3, tall: 2, tilt: 0.04, thick: 1.2, all: 'thorn ironbloom briar millwheel brokencrown' }, // round shoulders above the edge
-  keel: { h: 9, m: 0.76, step: 0.45, tall: 1.1, tilt: 0.1, thick: 1.25, all: 'talon warhead raptor chainfang stag twinhorn executioner' }, // deep below the edge, shallow above
+  skirt: {
+    h: 7,
+    m: 0.42,
+    step: 0.35,
+    tall: 1.6,
+    tilt: -0.26,
+    thick: 1.15,
+    all: 'undertow lotus ironclad crescent bloodmoon leviathan undertaker mantle',
+  }, // tips drooping round a high dome
+  dome: {
+    h: 8.5,
+    m: 0.4,
+    step: 0.3,
+    tall: 2,
+    tilt: 0.04,
+    thick: 1.2,
+    all: 'thorn ironbloom briar millwheel brokencrown coronet nightgate janus',
+  }, // round shoulders above the edge
+  keel: {
+    h: 9,
+    m: 0.76,
+    step: 0.45,
+    tall: 1.1,
+    tilt: 0.1,
+    thick: 1.25,
+    all: 'talon warhead raptor chainfang stag twinhorn executioner broadside gauntlet',
+  }, // deep below the edge, shallow above
   terrace: {
     h: 10,
     m: 0.46,
@@ -548,9 +626,17 @@ const BUILDS = {
     tall: 1.6,
     tilt: 0,
     thick: 1.35,
-    all: 'rampart gearwheel ziggurat pagoda hexbolt scrapjaw shatterglass faultline',
+    all: 'rampart gearwheel ziggurat pagoda hexbolt scrapjaw shatterglass faultline pentacle twinfall sawtooth',
   }, // steps, up and down
-  tower: { h: 12.5, m: 0.5, step: 0.5, tall: 2.2, tilt: 0.14, thick: 1.6, all: 'siege monolith bulwark grinder anvilhead mammoth skyrend' }, // the tall ones
+  tower: {
+    h: 12.5,
+    m: 0.5,
+    step: 0.5,
+    tall: 2.2,
+    tilt: 0.14,
+    thick: 1.6,
+    all: 'siege monolith bulwark grinder anvilhead mammoth skyrend quarry portcullis millstone piledriver',
+  }, // the tall ones
 };
 for (const { all, tall, h, ...build } of Object.values(BUILDS))
   all.split(' ').forEach((k, i) => Object.assign(LOOKS[k], { h: +(h * (1 + ((i % 3) - 1) * 0.1)).toFixed(1), tall, build })); // and no two in a row quite the same height
@@ -571,9 +657,17 @@ const OPEN = {
   moonsaw: 1,
 };
 for (const k of Object.keys(LOOKS)) {
+  if (BLADES[k].line === 'custom') LOOKS[k].h = +(LOOKS[k].h + 1.4).toFixed(1); // one layer more
   LOOKS[k].reach = OPEN[k] ? 0.93 : 0.985;
-  const [n, deep, kind] = WING[k];
-  LOOKS[k].wings = { n, deep, kind };
+  LOOKS[k].wings = {
+    n: BLADES[k].s.lobes,
+    weight: BLADES[k].weight,
+    line: BLADES[k].line,
+    made: madeOf(k),
+    half: BLADES[k].s.half ? 1 : 0,
+    gear: OWN_RATCHET[k] ? BUILT[k]?.id : null, // the moving part, drawn on it
+    motif: CARVED[k],
+  };
 }
 // The design of that plastic goes with the character, whatever blade it is on (cover.js)
 export const COVERS = {
@@ -593,67 +687,8 @@ export const COVERS = {
   zephyrax: 'drake',
 };
 
-// ---- metals: physics comes from the engine; `t` is the extra trait in a clash ----
-export const TRAITS = {
-  none: '',
-  dense: 'Heavies do 25% more damage. You move 4% slower.',
-  light: 'You move 5% faster.',
-  pull: 'Your heavies pull the rival in instead of launching them.',
-  burn: 'Every third light hit burns off 4% spin over 2 seconds.',
-  glass: 'You do 16% more damage and have 12 less Toughness.',
-  slick: 'Dashes go 30% further.',
-  hard: 'Your guard recovers twice as fast.',
-  heal: 'Repairs all dents after every battle, and gives you 2% spin after every freeze.',
-  bounce: 'Every hit launches 50% harder.',
-  eat: 'Your attacks do double damage to guards.',
-  glow: 'Rivals lose about 1% spin a second while close to you.',
-  rich: 'Win 40% more scrap.',
-};
-const M = (k, rarity, t) => [k, { k, rarity, t, name: METALS[k].name }];
-export const MATS = Object.fromEntries([
-  M('zinc', 1, 'none'),
-  M('aluminium', 1, 'light'),
-  M('steel', 1, 'none'),
-  M('brass', 1, 'none'),
-  M('oak', 1, 'light'),
-  M('castiron', 1, 'hard'),
-  M('copper', 1, 'hard'),
-  M('lead', 1, 'dense'),
-  M('titanium', 2, 'burn'),
-  M('magnesium', 2, 'light'),
-  M('silver', 2, 'rich'),
-  M('bell', 2, 'hard'),
-  M('magnet', 2, 'pull'),
-  M('gallium', 2, 'eat'),
-  M('superball', 2, 'bounce'),
-  M('carbonf', 2, 'light'),
-  M('ice', 2, 'slick'),
-  M('marble', 2, 'glass'),
-  M('ferro', 2, 'burn'),
-  M('concrete', 2, 'glass'),
-  M('tungsten', 3, 'dense'),
-  M('gold', 3, 'rich'),
-  M('nitinol', 3, 'heal'),
-  M('glassy', 3, 'hard'),
-  M('diamond', 3, 'glass'),
-  M('osmium', 3, 'dense'),
-  M('uranium', 3, 'glow'),
-  M('carbide', 3, 'dense'),
-  // coloured ones
-  M('redbrass', 1, 'none'),
-  M('blued', 1, 'none'),
-  M('verdigris', 1, 'eat'),
-  M('damascus', 1, 'hard'),
-  M('cobalt', 2, 'hard'),
-  M('rosegold', 2, 'rich'),
-  M('shakudo', 2, 'pull'),
-  M('niobium', 2, 'light'),
-  M('jade', 2, 'glass'),
-  M('obsidian', 2, 'glass'),
-  M('chromium', 3, 'slick'),
-  M('tantalum', 3, 'dense'),
-  M('ruby', 3, 'glass'),
-]);
+// ---- what blades are made of: one metal for every top, so a blade is only ever its shape. The engine knows many more ----
+export const METAL = 'zinc';
 const T = (rarity, note) => ({ rarity, note });
 export const TIPR = Object.fromEntries(Object.entries(TIPS).map(([k, v]) => [k, T(v.rarity || 1)]));
 export const CORER = RATCHETS;
@@ -667,7 +702,7 @@ export const CHARMS = {
   rimweight: { name: 'Rim weights', rarity: 2, note: '8% more spin energy, so your top spins longer.' },
   bell: { name: 'Overtime bell', rarity: 2, note: 'Every freeze lasts 1 second longer.' },
   fuse: { name: 'Short fuse', rarity: 2, note: 'Start every round with your special half charged.' },
-  leech: { name: 'Leech ring', rarity: 2, note: 'Your hits give you back twice as much spin.' },
+  leech: { name: 'Leech ring', rarity: 2, note: 'Your hits steal spin, like a left-spinning top’s. On one of those, twice as much.' },
   quartz: { name: 'Blood quartz', rarity: 2, note: 'Get 5% spin back after any freeze where your hits take more spin than theirs.' },
   mirror: { name: 'Pocket mirror', rarity: 2, note: 'Twice as long to parry: 0.27 s instead of 0.13 s.' },
 };
@@ -691,7 +726,6 @@ export const STARTERS = [
     name: 'Redline',
     gimmick: 'coil',
     blade: 'talon',
-    metal: 'redbrass',
     core: 'tri',
     tip: 'flat',
     colors: ['#e8402a', '#1b1d22', '#ffc247'],
@@ -704,7 +738,6 @@ export const STARTERS = [
     name: 'Tailwind',
     gimmick: 'flip',
     blade: 'ripsaw',
-    metal: 'aluminium',
     core: 'quad',
     tip: 'taper',
     colors: ['#12a5b8', '#10242b', '#f6f1e1'],
@@ -717,7 +750,6 @@ export const STARTERS = [
     name: 'Iron Row',
     gimmick: 'barrier',
     blade: 'rampart',
-    metal: 'blued',
     core: 'quad',
     tip: 'ball',
     colors: ['#2f6fd0', '#e9edf2', '#ffd12e'],
@@ -730,7 +762,6 @@ export const STARTERS = [
     name: 'Backwash',
     gimmick: 'jaw',
     blade: 'undertow',
-    metal: 'zinc',
     core: 'penta',
     tip: 'orb',
     colors: ['#5b2fae', '#17131f', '#57e0c8'],
@@ -743,7 +774,6 @@ export const STARTERS = [
     name: 'Night Shift',
     gimmick: 'twist',
     blade: 'starfall',
-    metal: 'zinc',
     core: 'penta',
     tip: 'ball',
     colors: ['#2a2230', '#b4123c', '#ff8d3a'],
@@ -755,8 +785,7 @@ export const STARTERS = [
     avatar: 'duskmoth',
     name: 'Lamplight',
     gimmick: 'canopy',
-    blade: 'halo',
-    metal: 'zinc',
+    blade: 'moonsaw',
     core: 'penta',
     tip: 'needle',
     colors: ['#e9b8c9', '#3b2340', '#fff3d2'],
@@ -769,7 +798,6 @@ export const STARTERS = [
     name: 'Jade Crown',
     gimmick: 'coil',
     blade: 'thorn',
-    metal: 'zinc',
     core: 'penta',
     tip: 'flat',
     colors: ['#d81f2a', '#1f6b4a', '#ffcf2e'],
@@ -781,8 +809,7 @@ export const STARTERS = [
     avatar: 'riverjaw',
     name: 'Deepwater',
     gimmick: 'canopy',
-    blade: 'millwheel',
-    metal: 'zinc',
+    blade: 'mantle',
     core: 'quad',
     tip: 'orb',
     colors: ['#1877c9', '#0d3550', '#6ff2ff'],
@@ -795,7 +822,6 @@ export const STARTERS = [
     name: 'Wildfire',
     gimmick: 'twist',
     blade: 'razorwind',
-    metal: 'zinc',
     core: 'tri',
     tip: 'flat',
     colors: ['#ff5a1f', '#231418', '#ffd23a'],
@@ -808,7 +834,6 @@ export const STARTERS = [
     name: 'Petal Edge',
     gimmick: 'flip',
     blade: 'lotus',
-    metal: 'zinc',
     core: 'penta',
     tip: 'taper',
     colors: ['#ff77b0', '#fff0f6', '#8be04a'],
@@ -821,7 +846,6 @@ export const STARTERS = [
     name: 'Horn Breaker',
     gimmick: 'mail',
     blade: 'ziggurat',
-    metal: 'zinc',
     core: 'quad',
     tip: 'ball',
     colors: ['#3b4bd8', '#171a2c', '#ffb02e'],
@@ -840,7 +864,7 @@ export const OWN = {
   kabuto: 'mammoth',
   tidecoil: 'leviathan',
   riverjaw: 'gearwheel',
-  duskmoth: 'moonsaw',
+  duskmoth: 'halo',
   longwei: 'comet',
   orchid: 'thorn',
 };
@@ -881,9 +905,9 @@ export const LEGEND = {
   colors: ['#0a7450', '#0b2430', '#ffc93c'],
   trim: ['flames', 3, 3.2, 'glossy'],
   acts: [
-    { metal: 'steel', core: 'penta', tip: 'ball', gm: ['mail'], techs: [] },
-    { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] },
-    { metal: 'nitinol', core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] },
+    { core: 'penta', tip: 'ball', gm: ['mail'], techs: [] },
+    { core: 'penta', tip: 'orb', gm: ['mail', 'coil'], techs: ['overdrive'] },
+    { core: 'nona', tip: 'bearing', gm: ['mail', 'coil', 'canopy'], techs: ['overdrive', 'channel'] },
   ],
 };
 // One of these waits at the end of each act, drawn at random, never the same one twice in a run. `acts` is what it brings to the first, second and third.
@@ -899,9 +923,9 @@ export const BOSSES = [
     colors: ['#3c4a3a', '#e8dfc8', '#ff5a1f'],
     trim: ['crown', 2, 4.5],
     acts: [
-      { metal: 'castiron', core: 'quad', tip: 'flat', gm: ['mail'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'flat', gm: ['mail', 'twist'], techs: ['overdrive'] },
-      { metal: 'tungsten', core: 'nona', tip: 'dash', gm: ['mail', 'twist', 'split'], techs: ['overdrive', 'sledge'] },
+      { core: 'quad', tip: 'flat', gm: ['mail'], techs: [] },
+      { core: 'penta', tip: 'flat', gm: ['mail', 'twist'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'dash', gm: ['mail', 'twist', 'split'], techs: ['overdrive', 'sledge'] },
     ],
   },
   {
@@ -915,9 +939,9 @@ export const BOSSES = [
     colors: ['#f2b92f', '#191a1f', '#ffffff'],
     trim: ['wings', 3, 4.6],
     acts: [
-      { metal: 'steel', core: 'quad', tip: 'flat', gm: ['coil'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] },
-      { metal: 'nitinol', core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] },
+      { core: 'quad', tip: 'flat', gm: ['coil'], techs: [] },
+      { core: 'penta', tip: 'dash', gm: ['coil', 'split'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'dash', gm: ['coil', 'split', 'twist'], techs: ['overdrive', 'flurry'] },
     ],
   },
   {
@@ -930,9 +954,9 @@ export const BOSSES = [
     colors: ['#141019', '#d8b24a', '#c81e5a'],
     trim: ['crown', 4, 5.5],
     acts: [
-      { metal: 'brass', core: 'quad', tip: 'ball', gm: ['mail'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] },
-      { metal: 'tungsten', core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] },
+      { core: 'quad', tip: 'ball', gm: ['mail'], techs: [] },
+      { core: 'penta', tip: 'orb', gm: ['barrier', 'mail'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'orb', gm: ['barrier', 'mail', 'split'], techs: ['overdrive'] },
     ],
   },
   {
@@ -945,9 +969,9 @@ export const BOSSES = [
     colors: ['#22242c', '#3a3e4b', '#ff1f2e'],
     trim: ['wings', 3, 4.8, 'glossy'],
     acts: [
-      { metal: 'steel', core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] },
-      { metal: 'titanium', core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] },
-      { metal: 'chromium', core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] },
+      { core: 'quad', tip: 'ball', gm: ['jaw'], techs: [] },
+      { core: 'penta', tip: 'orb', gm: ['jaw', 'barrier'], techs: ['overdrive'] },
+      { core: 'nona', tip: 'orb', gm: ['jaw', 'barrier', 'coil'], techs: ['overdrive', 'channel'] },
     ],
   },
   { id: 'zephyrax', ...LEGEND },
@@ -964,7 +988,6 @@ export const MINIS = {
     name: 'True North',
     avatar: 'palisade',
     blade: 'bulwark',
-    metal: 'magnet',
     core: 'quad',
     tip: 'ball',
     gm: [],
@@ -981,7 +1004,6 @@ export const MINIS = {
     name: 'Last Pane',
     avatar: 'orchid',
     blade: 'razorwind',
-    metal: 'aluminium',
     core: 'penta',
     tip: 'flat',
     gm: [],
@@ -1008,7 +1030,6 @@ export const MINIS = {
     name: 'Do Not Wake',
     avatar: 'riverjaw',
     blade: 'siege',
-    metal: 'castiron',
     core: 'penta',
     tip: 'ball',
     gm: [],
@@ -1047,6 +1068,12 @@ export const EVENTS = [
       { t: 'Take the fight she has', note: 'A tougher rival, right now. Double scrap and a better reward.', go: 'elite' },
       { t: 'Keep walking', go: 'none' },
     ],
+  },
+  {
+    id: 'paint',
+    title: 'A garage with the lights on',
+    text: 'Chrome on every hook, eleven coats on the car, and a man with an airbrush who has already seen what is wrong with your top. It changes nothing but how it looks.',
+    opts: [],
   },
   {
     id: 'heap',
@@ -1098,7 +1125,7 @@ export const EVENTS = [
     text: 'Mira works in metal and nothing else. She says anything can be better if something else goes in the fire.',
     opts: [
       { t: 'Burn two spares', note: 'Choose one of three prize parts.', go: 'fuse', need: 'two' },
-      { t: 'Recast your blade', note: 'The top in your hand, in a rarer metal, clean.', cost: 40, go: 'temper', need: 'temper' },
+      { t: 'Recast your blade', note: 'Every dent on the top in your hand is gone.', cost: 20, go: 'temper', need: 'temper' },
       {
         t: 'Harden the edge',
         note: 'The top in your hand does 6% more damage for the whole run. Twice at most.',

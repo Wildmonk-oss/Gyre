@@ -2,7 +2,7 @@
 import { TEAM, freshOf } from '../run.js';
 import { Pads, start as firstSpot, back as goBack, step as moveFocus, scroll as padScroll, spots, tabs } from '../pad.js';
 import { OUT, TUNNEL } from '../tunnel.js';
-import { $, acts, call, game, unlock } from './core.js';
+import { $, acts, call, game, store, unlock } from './core.js';
 import { swing } from './prep.js';
 import { duo } from './battle.js';
 import { repOver } from './replay.js';
@@ -10,9 +10,11 @@ import { keysHud } from './fighthud.js';
 import { H2, able2, lift, lift2, press, press2 } from './input.js';
 import { versusPick } from './versus.js';
 import { setup } from './options.js';
+import { teach } from './teach.js';
 
 export const pads = new Pads();
 pads.count = 0;
+pads.maps = store.get('pads') || {};
 let padAt = 0;
 const padTurn = {};
 pads.watch(document.body);
@@ -119,7 +121,12 @@ function padBar(now) {
 }
 
 export function padStep(now) {
-  const L = pads.read();
+  if (teach.on) return teach.step();
+  let L = pads.read();
+  const twins = L.length > 1 ? pads.copies(L, now) : null;
+  if (twins?.size) L = L.filter((p) => !twins.has(p.i));
+  if (!$('.versus:not(.net)') && !(duo() && game.mode !== 'menu')) L = pads.one(L, now);
+  else if (twins?.size) pads.kinds = L.map((p) => p.kind);
   if (pads.count !== L.length) {
     pads.count = L.length;
     if (game.foe?.versus && game.bt) keysHud();

@@ -1,5 +1,5 @@
 // The live fight: when time may stop, stopping it, the fight over the frozen tops, and letting it all go again.
-import { Brawl, STASIS, exitFrom } from '../brawl.js';
+import { Brawl, STASIS, exitFrom, stealOf } from '../brawl.js';
 import { FINISH, finishOf } from '../stadiums.js';
 import { Brain, Fight, NONE } from '../fight.js';
 import { clamp } from '../run.js';
@@ -16,6 +16,18 @@ import { hear, held, partner } from './lesson.js';
 
 // Real seconds against the tops' own: a little slower than life, so a blow can be read, quicker for a moment after a big one so the knock flies.
 export const LIVE_PACE = 0.95;
+
+// A top mostly goes about 0.4 m a second round a ring as wide as a dinner plate, but thrown by a hit or the rail it does 2 or 3, and is across before you have seen it.
+// Past SEE the clock slows by just as much, so on the screen it is never quicker than that. No slower than LEAST, however hard it was thrown. Playback only: the tops do what they would have done.
+export const SEE = 0.65;
+export const LEAST = 0.22;
+// how fast the quicker of the two is going, let go of gently so the clock does not flutter
+export function sight(dt) {
+  let v = 0;
+  for (const b of game.bt.pl.bodies.slice(0, 2)) if (b.active && b.s[2] > -0.02) v = Math.max(v, Math.hypot(b.s[3], b.s[4]));
+  game.bt.quick = Math.max(v, (game.bt.quick || 0) * Math.exp(-dt * 5));
+}
+export const slowTo = (v) => clamp(SEE / (v || SEE), LEAST, 1);
 
 export const LEAVE = 3000;
 
@@ -43,8 +55,8 @@ export function liveSet() {
     game.bt.cfg.specs.map((s) => s.rule),
   );
   game.bt.brawl.steal = [
-    (game.bt.F[0].avatar === 'tidecoil' ? 1.4 : 1) * (game.run.has('leech') ? 2 : 1),
-    game.bt.F[1].avatar === 'tidecoil' ? 1.4 : 1,
+    stealOf(game.bt.cfg.specs[0].spin, game.bt.F[0].avatar, game.run.has('leech')),
+    stealOf(game.bt.cfg.specs[1].spin, game.bt.F[1].avatar),
   ];
   game.bt.sta = null;
   game.bt.since = 0;
@@ -87,16 +99,22 @@ export const liveRate = (lead) => {
       game.bt.brink.tried === 2 || (game.bt.brink.i && !game.foe.versus) ? 0.5 : document.body.classList.contains('touch') ? 0.22 : 0.26,
       clamp(lead * 20, 0.02, 2),
     );
-  let k = LIVE_PACE * game.bt.x;
+  let k = LIVE_PACE * game.bt.x * slowTo(game.bt.quick);
   if (pl.over && pl.t > pl.over.t - 0.02) k = game.bt.endT < 1 ? 0.16 : 0.6;
   else if (game.bt.snap > 0) k = 0.02;
-  else if (game.bt.slow > 0) k = 0.35;
+  else if (game.bt.slow > 0) k = Math.min(k, 0.35);
   return Math.min(k, clamp(lead * 20, 0.02, 2));
 };
 
 const up = (i) => {
   const b = game.bt.pl.bodies[i];
   return (b.active || game.bt.apart?.[i]) && b.s[2] > -0.02;
+};
+// down in a pocket: nobody can stop time from there
+const sunk = (i) => {
+  const s = game.bt.pl.bodies[i].s,
+    ar = game.bt.ar;
+  return !!ar.tub && Math.hypot(s[0], s[1]) > ar.polar(Math.atan2(s[1], s[0]), ar.R) - 0.01;
 };
 export const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
@@ -194,9 +212,6 @@ export function thaw() {
   let top = 0;
   w.settle();
   if (game.run.has('quartz') && w.lost[1] > w.lost[0]) w.win(0, 0.05);
-  game.bt.F.forEach((q, i) => {
-    if (q.trait === 'heal') w.win(i, 0.02);
-  });
   for (let i = 0; i < 2; i++) {
     const v = w.launch(i, S.ko === i),
       a = w.way(i);
@@ -375,6 +390,8 @@ export function liveFight(dt) {
       clash &&
       up(0) &&
       up(1) &&
+      !sunk(0) &&
+      !sunk(1) &&
       (game.bt.since > STASIS.auto || (clash > STASIS.huge && game.bt.since > STASIS.soon) || (!game.bt.froze && pl.t > 0.65))
     )
       return freeze();

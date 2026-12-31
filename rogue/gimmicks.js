@@ -3,7 +3,7 @@
 import { pitOpen, lipAt, LIPS } from './stadiums.js';
 import { omega, frame, slope, RATE, panelAt } from '../physics.js';
 import { N } from '../parts.js';
-import { coolOf, synergy } from './abilities.js';
+import { PRICE, broke, coolOf, synergy } from './abilities.js';
 import { TIPS } from '../parts.js';
 import { kin, railOf, BIT_TYPE } from './xparts.js';
 import { INSTINCT } from './instinct.js';
@@ -15,6 +15,20 @@ const X = 0,
   clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // scale the spin about the top's own axis
+// Attack beats Stamina: an attack top's own slam, on any top and on one made to last, which it knocks about and grinds down far more
+// A top at an angle. most: how far one may lean before it is helped up (radians, 12.8 degrees). settle: seconds for a leaning launch to come down to that.
+// free: lean that costs nothing (3 degrees). burn: share of its spin a second, times the sine of the rest
+export const LEAN = { most: 0.224, settle: 5, free: 0.052, burn: 0.09 };
+// The first hit of the round, for the two launches made for it. until: how soon it has to come. lean: how squarely it has to be going at them
+// Snipe is thrown at whoever sits in the middle. Flash comes in tilted, so its edge gets under them: a harder throw, for the launch that burns the most spin
+export const OPENER = {
+  snipe: { until: 2.5, push: 0.4, up: 0, cut: 0.07, lean: 0.45 },
+  flash: { until: 4, push: 0.75, up: 0.12, cut: 0.13, lean: 0 },
+};
+export const SLAM = {
+  other: { peak: 180, push: 0.28, cut: 0.015, cd: 3, lean: 0.35 },
+  stamina: { peak: 110, push: 0.45, cut: 0.11, cd: 0.7, lean: 0 },
+};
 export function scaleSpin(b, k) {
   const s = b.s,
     La = s[L] * s[A] + s[L + 1] * s[A + 1] + s[L + 2] * s[A + 2],
@@ -79,6 +93,8 @@ const PAY = {
   anchor: { d: 0.07, v: 0.9, after: 0 },
   ghost: { d: 0.1, v: 0.8, after: 2.5 },
 };
+// newtons on an ordinary ratchet that knock one of its three pins loose
+const KNOCK = 150;
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim;
@@ -152,11 +168,11 @@ export class Gimmicks {
     return this.live ? this.sim.t < LIPS.first : this.max > 0 && this.clashes === 0 && this.sim.t < 9 + SPIN.first;
   }
   // what a top does by itself (instinct.js): is it this kind, and has it had time to gather itself? Asking uses it up
-  own_(i, type) {
+  own_(i, type, cd = INSTINCT[type].cd) {
     const q = this.own[i],
       s = this.sim;
     if (!q || q.type !== type || s.t < q.at || this.g[i].split) return false;
-    q.at = s.t + INSTINCT[type].cd;
+    q.at = s.t + cd;
     this.say(s.bodies[i], 'own', { id: type });
     return true;
   }
@@ -285,6 +301,12 @@ export class Gimmicks {
       o = s.bodies[i ? 0 : 1],
       a = this.ab[i]?.find((q) => q.id === id);
     if (!a || s.t < a.at || s.over || s.t < 0.5 || s.t < this.ready[i] || !b.alive || !b.active || this.g[i].split) return false;
+    if (broke(id, Math.abs(b.spin) / b.spin0)) return false;
+    if (PRICE[id]) {
+      const k = Math.abs(b.spin) / b.spin0;
+      scaleSpin(b, (k - PRICE[id]) / k);
+      this.g[i].was = 0; // the live fight gives half of what a top loses back to it, but not this
+    }
     a.at = s.t + coolOf(id, this.cfg.specs[i].tip);
     this.ready[i] = s.t + 0.7;
     const tip = kin(this.cfg.specs[i].tip),
@@ -438,14 +460,21 @@ export class Gimmicks {
     return true;
   }
   // the three pins that hold a top together: n more slip, or one clicks home. A blow can loosen the last one but never take it: that is what the Burst Strike is for
-  pin(b, n) {
+  pin(b, n, why) {
     const s = this.sim,
       was = b.clicks;
     b.clicks = clamp(b.clicks + n, 0, Math.max(2, b.clicks));
     b.lockPhi = b.clicks / 3;
     b.slip = 0;
-    if (b.clicks > was) s.events.push({ type: 'click', t: s.t, a: b.id, n: b.clicks });
+    if (b.clicks > was) s.events.push({ type: 'click', t: s.t, a: b.id, n: b.clicks, why });
     else if (b.clicks < was) this.say(b, 'relock', { n: b.clicks });
+  }
+  // a solid knock on the ratchet itself, under the blade, works the lock loose: how hard it has to be goes by how well that ratchet holds. With two pins gone, the third takes the top apart
+  knocked(b, peak, s) {
+    if (!s.burstsOn || s.t < 1.5 || s.t - (b.ratT ?? -9) < 0.6 || peak < KNOCK * (b.def.lock / 0.06)) return;
+    b.ratT = s.t;
+    if (b.clicks < 2) this.pin(b, 1, 'ratchet');
+    else s.burst(b);
   }
   effects(s, dt) {
     // the Magnet Man's top never stops pulling
@@ -488,7 +517,14 @@ export class Gimmicks {
         ny = dy / l,
         rush = o.s[V] * nx + o.s[V + 1] * ny,
         shut = rush - (b.s[V] * nx + b.s[V + 1] * ny);
-      if (l > 0.14 || l < b.Rm + o.Rm + 0.004 || rush < 0.3 || shut < 0.35 || !this.own_(i, 'stamina')) continue;
+      if (
+        l > 0.14 ||
+        l < b.Rm + o.Rm + 0.004 ||
+        rush < 0.3 ||
+        shut < 0.35 ||
+        (!this.own[1 - i]?.type !== 'attack' && this.own_(i, 'stamina'))
+      )
+        continue;
       const side = b.s[X] * -ny + b.s[X + 1] * nx > 0 ? -1 : 1,
         v = Math.min(0.75, 0.35 + 0.4 * shut);
       b.s[V] += -ny * side * v;
@@ -559,7 +595,8 @@ export class Gimmicks {
   rival(s) {
     if (this.cfg.versus || this.brink || s.t < this.think) return;
     this.think = s.t + 0.5;
-    const L = this.ab[1].filter((a) => s.t >= a.at);
+    // it keeps some spin back rather than firing itself to a stop
+    const L = this.ab[1].filter((a) => s.t >= a.at && Math.abs(s.bodies[1].spin) / s.bodies[1].spin0 > PRICE[a.id] * 2.5);
     if (!L.length) return;
     const [a, b] = s.bodies,
       d = Math.hypot(a.s[X] - b.s[X], a.s[X + 1] - b.s[X + 1]),
@@ -654,7 +691,7 @@ export class Gimmicks {
         const b = s.bodies[i],
           q = this.g[i],
           now = Math.abs(b.spin);
-        if (q.was > now && now > 1 && b.active && b.alive && !q.split && !s.over)
+        if (q.was > now && now > 1 && b.active && b.alive && !q.split && !s.over && !(b.pit > 0))
           scaleSpin(
             b,
             1 + (((this.cfg.keep ?? 0.5) + (q.has.has('stage') && this.cfg.specs[i].mods?.lift > 0 ? 0.14 : 0)) * (q.was - now)) / now,
@@ -676,7 +713,19 @@ export class Gimmicks {
       }
       if (!b.active || !b.alive) continue;
       // while there is real spin left the avatar keeps its top on its feet and inside the ring for the opening exchange; after that, physics wins
-      if (k > 0.24 && b.s[A + 2] < 0.975) upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
+      // down in a pocket nothing helps it: how it stands and whether it gets out is the blade, the ratchet and the bit
+      // how it was let go is how it stays: a leaning launch is given time to right itself, and only past that is it helped
+      q.lean0 ??= Math.acos(clamp(b.s[A + 2], -1, 1));
+      const most = LEAN.most + Math.max(0, q.lean0 + 0.05 - LEAN.most) * Math.exp(-s.t / LEAN.settle);
+      // and a top at an angle rides the side of its bit and wobbles round, which all comes out of its spin
+      // level with the floor it is on is as good as upright: that is what a bank is for
+      s.arena.floor(b.s[X], b.s[X + 1], (this.fl ||= [0, 0, 0, 0]));
+      const g = this.fl,
+        flat = (b.s[A + 2] - g[1] * b.s[A] - g[2] * b.s[A + 1]) / Math.sqrt(1 + g[1] * g[1] + g[2] * g[2]);
+      const over = Math.acos(clamp(Math.max(flat, b.s[A + 2]), -1, 1)) - LEAN.free;
+      if (over > 0 && k > 0.02 && !(b.pit > 0)) scaleSpin(b, 1 - LEAN.burn * Math.sin(over) * dt);
+      if (k > 0.24 && b.s[A + 2] < Math.cos(most) && !(b.pit > 0))
+        upright(b, Math.min(0.5, dt * (s.t < 6 ? 14 : 8) * Math.min(1, k * 1.6)));
       if (this.live ? s.t < 1.6 : s.t < 3 || this.early()) {
         const x = b.s[X],
           y = b.s[X + 1],
@@ -685,20 +734,6 @@ export class Gimmicks {
           o = (x * b.s[V] + y * b.s[V + 1]) / (r + 1e-6);
         if (r > R && o > 0) for (let i = 0; i < 2; i++) b.s[V + i] -= (1.5 * o * b.s[X + i]) / r;
         if (r > R * 0.75 && b.s[V + 2] > 0.35) b.s[V + 2] = 0.35; /* nor over the wall */
-      }
-      // the pockets are always open, but only a top that was hit goes into one. A top that merely wanders up to the edge is turned back
-      if (this.live && s.lip && s.arena.gap && !(this.sent?.[i] > s.t) && b.s[X + 2] < 0.05) {
-        const x = b.s[X],
-          y = b.s[X + 1],
-          r = Math.hypot(x, y) + 1e-6,
-          out = (x * b.s[V] + y * b.s[V + 1]) / r,
-          hot = s.events.length && s.t - (q.knock ?? -9) < 0.35;
-        if (
-          out > 0 &&
-          r > s.arena.polar(Math.atan2(y, x), s.arena.R) - b.def.Rm * 1.5 &&
-          (out < 0.95 + (i ? 0 : 0.5) * (this.cfg.grace || 0) || (out < 1.3 && !hot))
-        )
-          for (let j = 0; j < 2; j++) b.s[V + j] -= (Math.min(1.4, 1 + 0.12 / out) * out * b.s[X + j]) / r;
       }
       // the rail: a fast top that catches the teeth is carried round by its own spin, the way a gear runs along a rack. Where the rail kicks in it is thrown across the ring,
       // wherever that happens to point. It picks nobody out: meeting the other one is up to the launch, the abilities and luck
@@ -881,6 +916,8 @@ export class Gimmicks {
         p = this.pre[i],
         o = s.bodies[i ? 0 : 1];
       if (!q || !b.active || !b.alive || q.split) continue;
+      if (e.part?.[e.a === b.id ? 0 : 1] === 'core') this.knocked(b, e.peak, s);
+      if (!b.alive) continue;
       if (e.peak > 180) {
         q.hits++;
         q.knock = s.t;
@@ -919,10 +956,21 @@ export class Gimmicks {
         const dx = o.s[X] - b.s[X],
           dy = o.s[X + 1] - b.s[X + 1],
           l = Math.hypot(dx, dy) + 1e-6;
-        if (e.peak > 180 && o.active && (p[1] * dx + p[2] * dy) / l > 0.35 && this.own_(i, 'attack')) {
-          o.s[V] += (dx / l) * 0.28;
-          o.s[V + 1] += (dy / l) * 0.28;
-          scaleSpin(o, 0.985);
+        const how = this.cfg.pulls?.[i]?.stance,
+          O = OPENER[how];
+        if (O && this.opened == null && s.t < O.until && o.active && (p[1] * dx + p[2] * dy) / l > O.lean) {
+          this.opened = i;
+          o.s[V] += (dx / l) * O.push;
+          o.s[V + 1] += (dy / l) * O.push;
+          o.s[V + 2] += O.up;
+          scaleSpin(o, 1 - O.cut);
+          this.say(b, 'slam', { id: how });
+        }
+        const K = this.own[1 - i].type === 'stamina' ? SLAM.stamina : SLAM.other;
+        if (e.peak > K.peak && o.active && (p[1] * dx + p[2] * dy) / l > K.lean && this.own_(i, 'attack', K.cd)) {
+          o.s[V] += (dx / l) * K.push;
+          o.s[V + 1] += (dy / l) * K.push;
+          scaleSpin(o, 1 - K.cut);
         }
         if (e.peak > 260 && this.own_(i, 'defense')) {
           for (let k = 0; k < 2; k++) b.s[V + k] += (p[1 + k] - b.s[V + k]) * 0.45;

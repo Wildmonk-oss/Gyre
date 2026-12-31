@@ -266,6 +266,7 @@ export class Sim {
       px += ux * R * f - nx * rf; py += uy * R * f - ny * rf; pz += uz * R * f - nz * rf;
       if (R0 > 0.003) { ar.floor(px, py, fl); if (low) this.ripple(px, py, fl); const q = 1 / Math.sqrt(1 + fl[1] * fl[1] + fl[2] * fl[2]); nx = -fl[1] * q; ny = -fl[2] * q; nz = q; }
       let dep = (fl[0] - pz) * nz; if (dep <= 0 || dep > 0.012) continue;      // deeper than this means beside the stadium, not on it
+      if (i >= nT && dep > 0.001 && b.pit > 0) continue;      // beside the step of a pocket: lipAt has that
       if (dep > 0.003) dep = 0.003;
       const rx = px - s[X], ry = py - s[X + 1], rz = pz - s[X + 2];
       let vx = s[V] + s[W + 1] * rz - s[W + 2] * ry, vy = s[V + 1] + s[W + 2] * rx - s[W] * rz, vz = s[V + 2] + s[W] * ry - s[W + 1] * rx;
@@ -338,7 +339,7 @@ export class Sim {
     if (Fn > 0.2) { b.onRail = 1; b.railT += this.dt; b.railP = Math.abs(ft * vt); b.rx = qx; b.ry = qy; b.rz = pz; }
   }
   // deepest-point search of one contour against a plane n.p = off (n points out of the arena)
-  wallPlane(b, nx, ny, off, top, key) {                // n . p = off is the local tangent plane of the wall
+  wallPlane(b, nx, ny, off, top, key, e = 0) {                // n . p = off is the local tangent plane of the wall
     const s = b.s, d = b.def, ct = b.c, h = (d.zlo + d.zhi) / 2 - d.zc;
     const ox = s[X] + s[A] * h - s[E1] * d.cx - s[E2] * d.cy, oy = s[X + 1] + s[A + 1] * h - s[E1 + 1] * d.cx - s[E2 + 1] * d.cy, oz = s[X + 2] + s[A + 2] * h - s[E1 + 2] * d.cx - s[E2 + 2] * d.cy;
     const o = nx * ox + ny * oy - off, u = nx * s[E1] + ny * s[E1 + 1], v = nx * s[E2] + ny * s[E2 + 1];
@@ -350,9 +351,9 @@ export class Sim {
     if (!sw) return false; sx /= sw; sy /= sw;
     const px = ox + s[E1] * sx + s[E2] * sy, py = oy + s[E1 + 1] * sx + s[E2 + 1] * sy, pz = oz + s[E1 + 2] * sx + s[E2 + 2] * sy;
     if (pz > top + 0.0015) return false;
-    this.solid(b, px, py, pz, -nx, -ny, 0, best, 0.16, 0.42, key); return true;
+    this.solid(b, px, py, pz, -nx, -ny, 0, this.arena.tub ? Math.min(best, 0.003) : best, 0.16, e || (this.arena.tub ? 0.45 : 0.42), key); return true;
   }
-  solid(b, px, py, pz, nx, ny, nz, dep, mu, e, key) {        // contact with something immovable
+  solid(b, px, py, pz, nx, ny, nz, dep, mu, e, key, low) {        // contact with something immovable
     if (b.ring) e *= 0.45;      // a splinter lands on a corner, and the corner crumbles: most of the bounce goes into that
     if (!this.entering(key, dep)) return;
     const s = b.s, d = b.def, rx = px - s[X], ry = py - s[X + 1], rz = pz - s[X + 2], k = this.model.kw;               // clamped 2 mm polycarbonate sheet bends: 16 pi D / a^2 is about 1e5 N/m
@@ -361,22 +362,23 @@ export class Sim {
     let Fn = k * dep - 2 * z * Math.sqrt(k * d.m) * vn; if (Fn <= 0) Fn = 0; if (Fn > 4000) Fn = 4000;
     vx -= vn * nx; vy -= vn * ny; vz -= vn * nz; const vt = Math.sqrt(vx * vx + vy * vy + vz * vz) + 1e-9;
     const mt = 1 / (b.im + (rx * rx + ry * ry) * b.iIa), m2 = hot(Math.sqrt(mu * d.mu * (d.rubber ? 1.6 : 1)), vt) * this.muK, Ft = Math.min(m2 * Fn, 0.4 * mt * vt / this.dt) / vt;
-    b.loss[3] -= this.dt * this.push(b, px, py, pz, Fn * nx - Ft * vx, Fn * ny - Ft * vy, Fn * nz - Ft * vz); b.bladeT += c[15]; if (b.jt) jointPush(b, 0, px, py, pz, Fn * nx - Ft * vx, Fn * ny - Ft * vy, Fn * nz - Ft * vz);
+    b.loss[3] -= this.dt * this.push(b, px, py, pz, Fn * nx - Ft * vx, Fn * ny - Ft * vy, Fn * nz - Ft * vz); if (low) b.coreT += c[15]; else b.bladeT += c[15]; if (b.jt) jointPush(b, low ? 1 : 0, px, py, pz, Fn * nx - Ft * vx, Fn * ny - Ft * vy, Fn * nz - Ft * vz);
     this.touch(key, b, null, px, py, pz, nx, ny, nz, Fn, Ft * vt * vt, vx, vy, vz, vn); this.wallF += Fn; this.av[b.owner] += Fn; this.av[this.tops] += Fn;
   }
+  // shut: the launch opening has a hatch over it and the dome is bolted down, so nothing leaves that way (Gyromancer).
   // The lid: undersides of the dome from inside, its top from outside, and the lip of the opening. rho is the outline coordinate, so it fits any arena shape.
   lidContact(b, L) {
-    const s = b.s, d = b.def, ar = this.arena, ls = this.ls; if (ls.off) { b.over = false; return; } const lift = ls.z + ls.a * s[X] + ls.b * s[X + 1]; ar.rho(s[X], s[X + 1], rh); const rc = rh[0], above = s[X + 2] - lift > L.z(Math.min(rc, ar.R)); b.over = above && rc > L.ro;
-    if (s[X + 2] + 0.05 < L.zt || rc > ar.R + 0.02) return; const side = above ? -1 : 1;
-    if (rc > L.ro - d.Rm) for (let q = 0; q < (d.trimTop ? 4 : 3); q++) {       // upper edge, lower edge, tip, plastic trim: whichever reaches the sheet
+    const s = b.s, d = b.def, ar = this.arena, ls = this.ls, ro = this.shut ? 0 : L.ro; if (ls.off) { b.over = false; return; } const lift = ls.z + ls.a * s[X] + ls.b * s[X + 1]; ar.rho(s[X], s[X + 1], rh); const rc = rh[0], above = s[X + 2] - lift > L.z(Math.min(rc, ar.R)); b.over = above && rc > ro;
+    if (s[X + 2] + 0.05 < L.zt || rc > ar.R + (ar.tub ? d.Rm : 0.02) || (ar.tub && !above && rc > ar.R + 0.003)) return; const side = above ? -1 : 1;
+    if (rc > ro - d.Rm) for (let q = 0; q < (d.trimTop ? 4 : 3); q++) {       // upper edge, lower edge, tip, plastic trim: whichever reaches the sheet
       const h = q === 3 ? d.trimTop - d.zc : q === 0 ? d.zhi - d.zc : q === 1 ? d.zlo - d.zc : -d.zc, k = 2 * L.H * rc / (ar.R * ar.R), g0 = 1 / rh[3], ln = 1 / Math.sqrt(1 + k * k * rh[3] * rh[3]);
       const nx = side * k * rh[1] * ln, ny = side * k * rh[2] * ln, nz = side * ln, ca = nx * s[A] + ny * s[A + 1] + nz * s[A + 2]; let ux = nx - ca * s[A], uy = ny - ca * s[A + 1], uz = nz - ca * s[A + 2]; const sn = Math.sqrt(ux * ux + uy * uy + uz * uz); if (sn < 1e-6) continue; ux /= sn; uy /= sn; uz /= sn;
       let R = q === 3 ? d.trimR || 0.012 : 0.001; if (q < 2) { let i = atan2f(ux * s[E2] + uy * s[E2 + 1] + uz * s[E2 + 2], ux * s[E1] + uy * s[E1 + 1] + uz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; R = b.c.R[i | 0] || d.Rm; }
-      const px = s[X] + s[A] * h + ux * R, py = s[X + 1] + s[A + 1] * h + uy * R, pz = s[X + 2] + s[A + 2] * h + uz * R; ar.rho(px, py, rq); if (rq[0] < L.ro || rq[0] > ar.R + 0.004) continue;
-      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, 0.5, (b.kD ??= [0, 1, 2, 3].map(j => 'd' + b.id + j))[q]);
+      const px = s[X] + s[A] * h + ux * R, py = s[X + 1] + s[A + 1] * h + uy * R, pz = s[X + 2] + s[A + 2] * h + uz * R; ar.rho(px, py, rq); if (rq[0] < ro || rq[0] > ar.R + 0.004) continue;
+      const kk = 2 * L.H * rq[0] / (ar.R * ar.R), l2 = 1 / Math.sqrt(1 + kk * kk * rq[3] * rq[3]), dep = side * (pz - lift - L.z(rq[0])) * l2; if (dep > 0 && dep < 0.012) this.solid(b, px, py, pz, -side * kk * rq[1] * l2, -side * kk * rq[2] * l2, -side * l2, Math.min(dep, 0.003), 0.16, ar.tub ? 0.45 : 0.5, (b.kD ??= [0, 1, 2, 3].map(j => 'd' + b.id + j))[q]);
       ar.rho(s[X], s[X + 1], rh);
     }
-    if (rc > 1e-4 && rc + d.Rm * 1.1 > L.ro && rc < L.ro + d.Rm) { // lip of the opening: nearest point of the ring, tested against the blade's side
+    if (!this.shut && rc > 1e-4 && rc + d.Rm * 1.1 > L.ro && rc < L.ro + d.Rm) { // lip of the opening: nearest point of the ring, tested against the blade's side
       const f = L.ro / rc, qx = s[X] * f - s[X], qy = s[X + 1] * f - s[X + 1], qz = L.zo + lift - s[X + 2], h = qx * s[A] + qy * s[A + 1] + qz * s[A + 2]; if (h < d.zlo - d.zc - 0.001 || h > d.zhi - d.zc + 0.001) return;
       const rx = qx - h * s[A], ry = qy - h * s[A + 1], rz = qz - h * s[A + 2], r = Math.sqrt(rx * rx + ry * ry + rz * rz) + 1e-9; let i = atan2f(rx * s[E2] + ry * s[E2 + 1] + rz * s[E2 + 2], rx * s[E1] + ry * s[E1 + 1] + rz * s[E1 + 2]) / TAU * N; if (i < 0) i += N; const dep = (b.c.R[i | 0] || d.Rm) - r, lo = h - d.zlo + d.zc + 0.001, hi = d.zhi - d.zc + 0.001 - h, ax = Math.min(lo, hi); if (dep <= 0 || r < 0.008) return;
       const kq = b.kQ ??= 'q' + b.id, kn = b.kN ??= kq + 'n'; let m = this.lipm ||= {}; if (!(this.n - (m[kn] ?? -9) <= 1)) m[kq] = dep <= ax ? 0 : lo < hi ? 1 : -1; m[kn] = this.n;      // first touch decides: side of the blade, underside or top face
@@ -400,8 +402,43 @@ export class Sim {
     if (dep <= 0) return; const vn = s[V] * nx + s[V + 1] * ny, f = Math.max(0, 2e4 * Math.min(dep, 0.004) - 12 * vn);
     b.loss[3] -= this.dt * this.push(b, s[X] - nx * b.def.Rm, s[X + 1] - ny * b.def.Rm, s[X + 2], f * nx, f * ny, 0);
   }
+  // The step up from a pocket to the ring, against the outline of the blade and of the ratchet at the heights they stand at. A blade that rides high meets the rounded top of it and climbs; a low one runs into its side and is held. Nothing else gets a top out.
+  lipAt(b, C, zlo, nx, ny, rc, key, low) {
+    const s = b.s, ar = this.arena, t = ar.tub, h = zlo - b.def.zc, r0 = ar.R + 0.002, e1x = s[E1], e2x = s[E2];
+    const ox = s[X] + s[A] * h, oy = s[X + 1] + s[A + 1] * h, oz = s[X + 2] + s[A + 2] * h, o = rc + nx * (ox - s[X]) + ny * (oy - s[X + 1]), u = nx * e1x + ny * s[E1 + 1], v = nx * e2x + ny * s[E2 + 1];
+    if (o - C.max > r0 + t.r) return; const a0 = dm.atan2(-v, -u) / TAU * N | 0; let best = 0, bi = -1, bh = 0, bv = 0;
+    for (let k = -120; k <= 120; k += 2) {
+      const i = (a0 + k + 2 * N) % N, x = C.R[i] * C.cs[i], y = C.R[i] * C.si[i], p = o + x * u + y * v; if (p >= r0 + t.r) continue;
+      const z = oz + s[E1 + 2] * x + s[E2 + 2] * y, q = (ar.hR - z) / t.D; if (q <= 0) continue;
+      const w = p <= r0 ? 0 : (p - r0) / t.r, dv = t.D * (q - w * w * (3 - 2 * w)); if (dv <= 0) continue;                 // how far below the slope this point is
+      let lo = 0, hi = 1; if (q < 1) for (let j = 0; j < 14; j++) { const m = (lo + hi) / 2; m * m * (3 - 2 * m) < q ? lo = m : hi = m; } else lo = 1;
+      const dh = r0 + t.r * lo - p, dep = dh * dv / Math.sqrt(dh * dh + dv * dv); if (dep > best) { best = dep; bi = i; bh = dh; bv = dv; }      // and how far in from its face: the shorter way out counts for more
+    }
+    if (bi < 0) return; const l = 1 / Math.sqrt(bh * bh + bv * bv), x = C.R[bi] * C.cs[bi], y = C.R[bi] * C.si[bi];
+    this.solid(b, ox + s[E1] * x + s[E2] * y, oy + s[E1 + 1] * x + s[E2 + 1] * y, oz + s[E1 + 2] * x + s[E2 + 2] * y, nx * bv * l, ny * bv * l, bh * l, Math.min(best, 0.003), 0.16, 0.45, key, low);
+  }
+  // Past the ring's edge, where there are shallow pockets: in one of them, on the deck beside the ring, or down the outside. All of it is the same sheet as the wall and the dome: it pushes the same way, slides the same and rings the same.
+  beyond(b) {
+    const s = b.s, ar = this.arena, t = ar.tub, w = ar.wall, d = b.def; ar.rho(s[X], s[X + 1], rh); const rc = rh[0], g = 1 / (rh[3] + 1e-12); if (rc < w.R + 0.003) return false;
+    const nx = rh[1] * g, ny = rh[2] * g, at = (rho, z, out, key) => { const o = nx * s[X] + ny * s[X + 1] + (rho - rc) * g; return out ? this.wallPlane(b, -nx, -ny, -o, z, key) : this.wallPlane(b, nx, ny, o, z, key); };
+    const a = dm.atan2(s[X + 1], s[X]); let k = -1; for (let i = 0; i < ar.gap.length; i++) { let q = a - ar.gap[i][0]; q -= Math.floor(q / TAU) * TAU; if (q < ar.gap[i][1]) { k = i; break; } }
+    const id = b.kY ??= 'y' + b.id;
+    if (k >= 0 && rc < t.back + 0.004 && s[X + 2] > ar.hR - t.D - 0.004) {
+      b.over = false; const z = ar.hR + t.h; this.wallPlane(b, nx, ny, nx * s[X] + ny * s[X + 1] + (t.back - rc) * g, z, id + 'b');
+      if (this.shut) { const up = Math.max(d.zhi, d.trimTop || 0) - d.zc, lean = d.Rm * Math.sqrt(Math.max(0, 1 - s[A + 2] * s[A + 2])), top = s[X + 2] + Math.abs(s[A + 2]) * up + lean, dep = top - z; if (dep > 0) this.solid(b, s[X] - s[A] * lean, s[X + 1] - s[A + 1] * lean, top, 0, 0, -1, Math.min(dep, 0.003), 0.16, 0.45, id + 't'); }      // the cover reaches over the pockets too
+      if (rc < w.R + 0.002 + t.r + d.Rm) { this.lipAt(b, b.c, d.zlo, nx, ny, rc, id + 'l', 0); const q = d.slabs && d.slabs[0]; if (q && q.part === 'core') this.lipAt(b, q.c, q.zlo, nx, ny, rc, id + 'r', 1); }
+      if (rc > w.R + d.Rm * 0.35) for (let e = 0; e < 2; e++) { const v = ar.gap[k][0] + e * ar.gap[k][1], m = e ? 1 : -1, px = -dm.sin(v) * m, py = dm.cos(v) * m; if (px * s[X] + py * s[X + 1] > -d.Rm * 1.1) this.wallPlane(b, px, py, 0, z, id + e); }
+      for (let e = 0; e < 2; e++) { const P = ar.posts[k * 2 + e], dx = P[0] - s[X], dy = P[1] - s[X + 1], dd = Math.sqrt(dx * dx + dy * dy); if (dd > d.Rm + 0.004) continue; let i = atan2f(dx * s[E2] + dy * s[E2 + 1], dx * s[E1] + dy * s[E1 + 1]) / TAU * N; if (i < 0) i += N; const R = b.c.R[i | 0], dep = R + 0.004 - dd; if (dep > 0) this.solid(b, s[X] + dx / dd * R, s[X + 1] + dy / dd * R, s[X + 2] + ((d.zlo + d.zhi) / 2 - d.zc), -dx / dd, -dy / dd, 0, Math.min(dep, 0.003), 0.16, 0.45, 'p' + b.id + k + e); }
+      return true;
+    }
+    if (s[X + 2] - d.zc + d.zlo < w.top && rc < w.R + d.Rm * 1.2) at(w.R + 0.0032, w.top, true, id + 'o');      // the outside of the wall
+    if (ar.lid && !this.ls.off && s[X + 2] > w.top && rc < w.R + d.Rm) { const L = ar.lid, f0 = s[F + 2], x0 = s[X], y0 = s[X + 1]; this.lidContact(b, L); const f = f0 - s[F + 2], l = this.ls; if (f) { l.F += f; l.A += f * x0; l.B += f * y0; l.on = 1; } }
+    b.over = false;
+    if (ar.sq && s[X + 2] < ar.hR) { const q = ar.sq(a), r = Math.sqrt(s[X] * s[X] + s[X + 1] * s[X + 1]), x = s[X] / r, y = s[X + 1] / r; if (r > q) this.wallPlane(b, -x, -y, -q, ar.hR + 0.003, id + 's'); }      // and the side of the tray
+    return true;
+  }
   walls(b) {
-    const s = b.s, ar = this.arena, w = ar.wall, d = b.def; if (s[X + 2] < -0.012) { this.skirt(b); return; }
+    const s = b.s, ar = this.arena, w = ar.wall, d = b.def; if (ar.tub && this.beyond(b)) return; if (s[X + 2] < -0.012) { this.skirt(b); return; }
     if (ar.lid) { const f0 = s[F + 2], x0 = s[X], y0 = s[X + 1]; this.lidContact(b, ar.lid); const f = f0 - s[F + 2], l = this.ls; if (f) { l.F += f; l.A += f * x0; l.B += f * y0; l.on = 1; } if (b.over) return; }
     if (!w) { if (!ar.kerb) return; ar.rho(s[X], s[X + 1], rh); if (rh[0] < ar.R - 0.03 || rh[0] > ar.R + 0.004) return; const g = 1 / rh[3], nx = rh[1] * g, ny = rh[2] * g; this.kerb(b, nx, ny, nx * s[X] + ny * s[X + 1] + (ar.R - rh[0]) * g, ar.kerb); return; }
     ar.rho(s[X], s[X + 1], rh); const rc = rh[0]; if (rc + d.Rm * rh[3] * 1.15 < w.R || rc > w.R * 1.2) return;
@@ -655,7 +692,7 @@ export class Sim {
     const L = this.arena.lid, l = this.ls; if (!L || l.off) return false; let n = false;
     for (const b of this.bodies) if (b.active) {
       const s = b.s, d = b.def, za = s[A + 2], up = s[X + 2] + Math.max(Math.max(d.zhi, d.trimTop || 0) - d.zc, 0) + Math.max(0, d.zc) * (za < 0 ? 1 : 0) + d.Rm * Math.sqrt(Math.max(0, 1 - za * za)) + 0.002; if (up < L.zt) continue;
-      this.arena.rho(s[X], s[X + 1], rh); const e = rh[0] + d.Rm * rh[3] * 1.1; if (e < L.ro && s[X + 2] < L.zo) continue;
+      this.arena.rho(s[X], s[X + 1], rh); const e = rh[0] + d.Rm * rh[3] * 1.1; if (!this.shut && e < L.ro && s[X + 2] < L.zo) continue;
       if (up > L.z(Math.min(this.arena.R, e)) + Math.min(0, l.z - (Math.abs(l.a) + Math.abs(l.b)) * this.arena.R)) n = b.fine = true;
     }
     return n;
@@ -684,7 +721,7 @@ export class Sim {
       const d = Math.sqrt(d2), Ra = a.def.Rm, u = 0.15 * a.spin * Ra * Ra * Ra / d2, f = 0.5 * this.rho * 2 * b.def.Rm * (b.def.zhi - b.def.zlo) * u * Math.abs(u), tq = -0.5 * f * b.def.Rm;
       q[F] -= f * dy / d; q[F + 1] += f * dx / d; q[T] += tq * q[A]; q[T + 1] += tq * q[A + 1]; q[T + 2] += tq * q[A + 2]; b.loss[1] -= (tq * b.spin + f * (dx * q[V + 1] - dy * q[V]) / d) * dt;
     }
-    if (part !== 1 && this.ls && this.ls.on && !this.ls.off) this.stepLid();
+    if (part !== 1 && this.ls && this.ls.on && !this.ls.off) { if (this.shut) this.ls.on = this.ls.F = this.ls.A = this.ls.B = 0; else this.stepLid(); }
     if (part !== 1 && this.wq) this.stepWall();
     if (part === 1) for (const b of B) { b.fx0 = b.s[F]; b.fy0 = b.s[F + 1]; if (b.active && !b.fine && b.s[X + 2] > -0.012) { b.s[F] -= b.def.m * this.sax; b.s[F + 1] -= b.def.m * this.say; } }
     else if (this.model.Ms > 0) {
@@ -789,8 +826,9 @@ export class Sim {
     for (let i = 0; i < this.tops; i++) {
       const b = this.bodies[i], s = b.s; b.tilt = dm.acos(Math.max(-1, Math.min(1, s[A + 2])));
       if (b.alive) {
-        this.arena.rho(s[X], s[X + 1], rh);
+        this.arena.rho(s[X], s[X + 1], rh); if (this.shut && this.arena.lid && s[X + 2] > 0) this.ceiling(b, rh[0]);
         if (b.over && s[X + 2] > this.arena.lid.z(Math.min(rh[0], this.arena.R)) + 0.006) this.kill(b, 'Fly out');
+        else if (this.arena.tub) this.pocketed(b, rh[0], dt);
         else if (rh[0] > this.arena.outR || s[X + 2] < -0.012) this.kill(b, 'Ring out');
         else { const down = s[A + 2] < 0.62 || Math.abs(b.spin) < 14; b.downT = down ? b.downT + dt : Math.max(0, b.downT - dt); if (b.downT > (s[A + 2] < 0.3 ? 0.15 : 0.45)) this.kill(b, 'Spin out'); }
       }
@@ -799,6 +837,22 @@ export class Sim {
     for (const b of this.bodies) if (b.active && b.s[X + 2] < -0.4) b.active = false;
     if (!this.over && this.tops > 1 && alive <= 1) this.over = { winner: last ? last.id : -1, t: this.t, how: this.lastHow(), p: (q => q && [q.s[X], q.s[X + 1], q.s[X + 2]])(this.bodies.slice(0, this.tops).find(q => q !== last)) };
     if (!this.over && this.tops === 1 && alive === 0) this.over = { winner: -1, t: this.t, how: this.bodies[0].fin };
+  }
+  // Behind the sheet itself, for a top thrown at it so hard that it would be through before the sheet has pushed back: it is never higher than the sheet lets it be, and it comes off it going down (Gyromancer).
+  ceiling(b, rc) {
+    const s = b.s, ar = this.arena, d = b.def, z = (rc < ar.R ? ar.lid.z(rc) : ar.lid.zt) - (d.zhi - d.zc) * Math.abs(s[A + 2]) + 0.002; if (s[X + 2] <= z) return;
+    s[X + 2] = z; if (s[V + 2] > 0) s[V + 2] *= -0.45; b.over = false;
+  }
+  // Shallow pockets: a top that drops into one is not out until it stops spinning there, or falls over. Until then it can climb back, by what the fence gives it and by its own tip. Over the fence or over the wall there is no way back
+  pocketed(b, rc, dt) {
+    const ar = this.arena, s = b.s, a = dm.atan2(s[X + 1], s[X]), inside = rc < ar.tub.back + 0.004 && s[X + 2] > ar.hR - ar.tub.D - 0.004 && ar.gap.some(q => { let d = a - q[0]; d -= Math.floor(d / TAU) * TAU; return d < q[1]; });
+    if (rc <= ar.R) { if (b.pit > 0) { if (rc < ar.R - b.def.Rm * 0.5) { b.pit = 0; this.events.push({ type: 'pit', back: 1, t: this.t, a: b.id, p: [s[X], s[X + 1], s[X + 2]] }); } } if (s[X + 2] < -0.012) return this.kill(b, 'Ring out'); }
+    else if (rc > ar.outR) {
+      if (!inside) return this.kill(b, 'Ring out');
+      if (!b.pit) { b.pit = 1e-6; b.downT = 0; this.events.push({ type: 'pit', back: 0, t: this.t, a: b.id, p: [s[X], s[X + 1], s[X + 2]] }); }
+    }
+    if (b.pit > 0) b.pit += dt;
+    const pit = b.pit > 0, down = s[A + 2] < (pit ? 0.3 : 0.62) || Math.abs(b.spin) < 14; b.downT = down ? b.downT + dt : Math.max(0, b.downT - dt); if (b.downT > (pit ? (Math.abs(b.spin) < 14 ? 0.3 : 1.2) : s[A + 2] < 0.3 ? 0.15 : 0.45)) this.kill(b, pit ? 'Ring out' : 'Spin out');
   }
   lastHow() { let h = '', t = -1; for (let i = 0; i < this.tops; i++) { const b = this.bodies[i]; if (b.fin && b.finT >= t) { t = b.finT; h = b.fin; } } return h; }
   energy() { let e = 0; for (const b of this.bodies) if (b.active) { const s = b.s; e += 0.5 * b.def.m * (dm.ip(s[V], 2) + dm.ip(s[V + 1], 2) + dm.ip(s[V + 2], 2)) + 0.5 * (s[L] * s[W] + s[L + 1] * s[W + 1] + s[L + 2] * s[W + 2]) + b.def.m * this.g * s[X + 2]; } return e; }
@@ -868,6 +922,9 @@ export function makeArena(cfg) {
   F.k.forEach(([r, s], i) => { const x = r * 1e-3, y = s * dep, n = F.k[i + 1]; K.push([x, h, y, n ? (n[1] * dep - y) / ((n[0] - r) * 1e-3) : 0]); if (n) h += (y + n[1] * dep) / 2 * (n[0] - r) * 1e-3; });
   const n = K.length, prof = (r, o) => { let i = 1; while (i < n && r > K[i][0]) i++; const k = K[i - 1], u = r - k[0]; o[0] = k[1] + u * (k[2] + 0.5 * k[3] * u); o[1] = k[2] + k[3] * u; };
   const R = F.R * 1e-3, rho = outline(cfg.shape), t = new Float64Array(4), e = [0, 0], open = !(cfg.wall > 0), tray = cfg.frame ? cfg.tray * 1e-3 : 0.077; prof(R, e); const hR = e[0];
+  // tub: pockets like the real X stadiums have, shallow trays a top can climb back out of. D how deep, r how long the ramp down from the mouth is, h how far the fence round them stands above the ring's edge (Gyromancer)
+  const tub = !open && cfg.pockets && cfg.tub ? { D: 0.015, r: 0.008, h: 0.042, back: R + tray - 0.004, ...cfg.tub } : null;
+  const sq = tub && cfg.frame ? a => { const c = dm.cos(a), s = dm.sin(a), f = cfg.frame * 1e-3, b = cfg.back * 1e-3; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const r = (lo + hi) / 2, x = r * c / f, y = (r * s + b) / f; dm.ip(x, 10) + dm.ip(y, 10) < 1 ? lo = r : hi = r; } return lo; } : null;
   const gap = !open && cfg.pockets ? POCKETS[cfg.pockets].map(([a, w]) => { const q = w * (cfg.mouth ?? 1); return [(a - q / 2) * deg, q * deg]; }) : null;
   // the plain part of a round floor, in one go: the same sums as below without the calls in between
   const flat = new Float64Array(n * 4); K.forEach((q, i) => flat.set(q, i * 4)); const rounds = !SHAPES[cfg.shape].n && cfg.shape !== 'oval', rim = open ? (cfg.kerb ? R : Math.min(R, R - 0.008)) : R;
@@ -880,6 +937,13 @@ export function makeArena(cfg) {
       if (gap) {                                          // behind the wall line there is only the pocket floor
         let hole = r > R + 0.003;
         if (!hole) { const a = dm.atan2(y, x); for (const q of gap) { let d = a - q[0]; d -= Math.floor(d / TAU) * TAU; if (d < q[1]) { hole = true; break; } } }
+        if (tub) {
+          let k = false; const a = dm.atan2(y, x); for (const q of gap) { let d = a - q[0]; d -= Math.floor(d / TAU) * TAU; if (d < q[1]) { k = true; break; } }
+          const u = r - R; o[1] = o[2] = 0;
+          if (k && u < tray) { const v = Math.max(0, Math.min(1, (u - 0.002) / tub.r)), d = u > 0.002 && v < 1 ? -tub.D * 6 * v * (1 - v) / tub.r : 0; o[0] = hR - tub.D * v * v * (3 - 2 * v); o[1] = d * gx; o[2] = d * gy; return; }
+          if (!k && sq && x * x + y * y < dm.ip(sq(a), 2)) { o[0] = hR + 0.003; return; }      // the deck the ring is set into
+          o[0] = x * x + y * y > 3.1 ? -1 : BENCH; return;
+        }
         if (hole) { o[0] = r > R + tray ? (x * x + y * y > 3.1 ? -1 : BENCH) : -0.045; o[1] = o[2] = 0; return; }
       }
     }
@@ -905,7 +969,7 @@ export function makeArena(cfg) {
   // where the rail stops for the main exit, two low dividers run out from its ends to the exit posts, so the outer shelf isn't a racetrack
   if (rail && gap) rail.gap.forEach((g, i) => { for (const [a, k] of [[g[0], 0], [g[0] + g[1], 1]]) { const r = polar(a, railR), P = posts[2 * i + k]; if (P) rail.guides.push([dm.cos(a) * r, dm.sin(a) * r, P[0], P[1], 2 * i + k]); } });
   return {
-    lid, cfg, R, tray, prof, rho, floor, gap, posts, polar, open, kerb: open && cfg.kerb ? hR + cfg.kerb * 1e-3 : 0, steep2: 0.0064, hR, outR: open ? R + 0.004 : R + 0.014, floorW: cfg.shape === 'round' ? (cfg.rpm || 0) * TAU / 60 : 0,
+    lid, cfg, R, tray, tub, sq, prof, rho, floor, gap, posts, polar, open, kerb: open && cfg.kerb ? hR + cfg.kerb * 1e-3 : 0, steep2: 0.0064, hR, outR: open ? R + 0.004 : R + 0.014, floorW: cfg.shape === 'round' ? (cfg.rpm || 0) * TAU / 60 : 0,
     wall: open ? null : { R, top: hR + cfg.wall * 1e-3, lip: hR + 0.008 }, rail,
   };
 }

@@ -9,6 +9,8 @@ export const STASIS = { len: 330, auto: 8, size: 178, huge: 600, soon: 2.5 };
 // ---- spin is the ammunition ----
 // Every swing is paid for out of the top's own spin, as a share of a full one. Land it and all of that is won back; miss and it is gone. Dashes are free.
 // Under FUMES there is nothing left to swing with: blows still land, but at half strength, and cost nothing.
+// Who takes spin with a blow, and how much against the usual 22% of what it cost the other: a top that turns left, a little for Tidecoil, and whoever wears the leech ring. Nobody else
+export const stealOf = (spin, avatar, leech) => (spin < 0 ? 1 : 0) + (avatar === 'tidecoil' ? 0.4 : 0) + (leech ? 1 : 0);
 export const COST = { l: 0.02, h: 0.055, d: 0, u: 0.04 },
   WON = 1,
   FUMES = 0.08;
@@ -16,7 +18,7 @@ export const COST = { l: 0.02, h: 0.055, d: 0, u: 0.04 },
 // The bit decides how the top moves, and how its fighter has to fight. Each asks for its own plan and has something it is bad at.
 export const TYPES = { attack: ['Attack'], stamina: ['Stamina'], defense: ['Defence'], balance: ['Balance'] };
 // attack beats stamina, stamina beats defence, defence beats attack: blows land this much harder for whoever has the edge
-export const EDGE = 1.15,
+export const EDGE = { attack: 1.4, stamina: 2, defense: 1.25 },
   BEATS = { attack: 'stamina', stamina: 'defense', defense: 'attack' };
 const B = (type, plan, o) => ({ type, plan, ...o });
 export const BITS = {
@@ -87,7 +89,7 @@ export class Brawl {
     ];
     this.from = [1, 1];
     this.lost = [0, 0];
-    this.steal = [1, 1];
+    this.steal = [0, 0];
     this.force = [
       [0, 0],
       [0, 0],
@@ -95,7 +97,9 @@ export class Brawl {
     this.cost_ = [0, 0];
     this.blows = [0, 0];
     this.T = null;
-    this.edge = [0, 1].map((i) => (BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE : 1));
+    this.edge = [0, 1].map((i) =>
+      BEATS[this.bit[i].type] && BEATS[this.bit[i].type] === this.bit[1 - i].type ? EDGE[this.bit[i].type] : 1,
+    );
     f.p.forEach((q, i) => {
       q.fs = STYLE_OF[q.o.avatar] || 'brawler';
       q.rules = [...q.rules, RULE, RULES_OF[q.fs]];
@@ -165,6 +169,7 @@ export class Brawl {
       const q = this.f.p[i];
       if (q.G?.has('stage') && q.o.stage === 'high') c *= 0.8;
     }
+    c *= this.f.p[i].o.make?.swing || 1;
     if (k === 'h') c *= b.heavy || 1;
     if (b.mix && (k === 'l' || k === 'h')) c *= this.last[i] === k ? 1.25 : 0.75;
     return c + (k === 'l' || k === 'h' ? b.burn || 0 : 0);
@@ -258,7 +263,7 @@ export class Brawl {
     const k = kind(n);
     if (this.miss) this.miss[i] = 0;
     if (k && this.paid[i]) {
-      this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON);
+      this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON * (1 - (this.f.p[i].o.make?.tax || 0)));
       this.paid[i] = 0;
     }
     this.rip[i] = false;
@@ -302,7 +307,7 @@ export class Brawl {
     this.free = [false, false];
     this.rail = [0, 0];
   }
-  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost, a quarter of which goes to the one who threw it
+  // a blow goes into the metal of the one it hit, along the line it came from. v: its shove; d: share of a full spin it cost. Only a thief gets some of that (stealOf)
   store(i, v, d) {
     const j = 1 - i,
       b = this.bit[j],

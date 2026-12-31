@@ -1,10 +1,10 @@
 // What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
 import { statsOf } from '../random.js';
-import { AVATARS, METALS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
-import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
+import { BUILT, MADE, madeOf, LINES, SHAPES, WEIGHTS, GIMMICKS, AVATARS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
+import { OWN_RATCHET, SIMPLE, bladeNums } from './xparts.js';
 import { assemble, OWN_GAIN } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
-import { TOLL } from './fight.js';
+import { FLOW, TOLL } from './fight.js';
 import { MOVE_LIST } from './moves.js';
 import { KITS } from './kits.js';
 
@@ -22,11 +22,33 @@ export const STATS = {
   pow: ['Power', 'Multiplies the damage of all your attacks. 100% is normal.'],
   spd: ['Speed', 'How fast your fighter moves and dashes. 100% is normal.'],
   max: ['Toughness', 'How little spin you lose when hit. At 100 a hit takes what its card says. Higher means less.'],
+  grd: ['Guard', 'How well you block: how long it holds and how fast it grows back. Comes from Defence.'],
+  dash: ['Dash rate', 'How soon you can dash again. 200% is twice as often. Comes from Stamina.'],
+  swing: ['Swing cost', 'What a swing costs you in spin. Attack makes it dearer, Stamina makes it cheaper.'],
+};
+// what the top's Attack, Defence and Stamina do to whoever rides it, in words
+export const makeText = (m) => {
+  const L = [],
+    off = (k) => Math.abs(k - 1) >= 0.04,
+    mix =
+      m.flow >= 0.1
+        ? ` Balanced (${Math.round(m.flow * 100)}%): block and your next swing hits ${Math.round(m.flow * FLOW.swing * 100)}% harder; land a hit and your next dash comes back sooner; dash and your guard is ${Math.round(m.flow * FLOW.guard * 100)}% stronger. Each lasts about a second.`
+        : '';
+  if (off(m.pow)) L.push(`you hit ${pct(m.pow)} ${m.pow > 1 ? 'harder' : 'softer'}`);
+  if (off(m.swing))
+    L.push(
+      `your swings cost ${pct(m.swing)} ${m.swing > 1 ? 'more' : 'less'} spin${m.tax >= 0.04 ? `, and ${Math.round(m.tax * 100)}% of that is gone even when you land them` : ''}`,
+    );
+  if (off(m.again)) L.push(`you can dash ${pct(1 / m.again)} ${m.again < 1 ? 'more' : 'less'} often`);
+  if (off(m.tough)) L.push(`you take ${pct(1 / m.tough)} ${m.tough > 1 ? 'less' : 'more'} from hits`);
+  if (off(m.guard)) L.push(`your guard is ${pct(m.guard)} ${m.guard > 1 ? 'stronger' : 'weaker'}`);
+  const s = L.join('; ');
+  return s ? s[0].toUpperCase() + s.slice(1) + '.' + mix : mix.trim() || 'It does not change how you fight.';
 };
 const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'],
   seen = new Map();
 const five = (b) => {
-  const key = [b.blade, b.metal, b.core, b.tip, b.assist, b.gm, b.flip, b.charms].join('|');
+  const key = [b.blade, b.core, b.tip, b.assist, b.gm, b.flip, b.charms].join('|');
   if (!seen.has(key)) {
     if (seen.size > 400) seen.clear();
     const q = statsOf(assemble(b));
@@ -39,7 +61,7 @@ const five = (b) => {
 };
 // how fitting this part would move your own bars
 export function change(k, id, build) {
-  if (!build || !['blade', 'metal', 'core', 'tip', 'assist'].includes(k)) return '';
+  if (!build || !['blade', 'core', 'tip', 'assist'].includes(k)) return '';
   if (build[k] === id) return '<i class="d">On your top now</i>';
   const a = five(build),
     b = five({ ...build, [k]: id }),
@@ -53,19 +75,7 @@ export const madeFor = (id) => Object.keys(OWN).find((a) => OWN[a] === id) || nu
 export const bladeText = (id) => {
   const s = BLADES[id].s,
     o = madeFor(id);
-  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}${s.lobes} edges, ${s.depth >= 2.4 ? 'deep' : s.depth >= 1.4 ? 'medium' : 'shallow'} cut.${s.left ? ' Spins left.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`;
-};
-export const metalText = (id) => {
-  const m = METALS[id];
-  return m.brittle
-    ? 'Can shatter on a hard hit, which loses the round.'
-    : m.soft
-      ? ''
-      : m.sy < 150
-        ? 'Soft: dents easily.'
-        : m.sy >= 800
-          ? 'Hard to dent.'
-          : '';
+  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}<strong class="ln" style="--l:${LINES[BLADES[id].line].band}">${LINES[BLADES[id].line].name} line</strong> ${LINES[BLADES[id].line].note} ${OWN_RATCHET[id] ? `<strong>One piece.</strong> Its ratchet is part of it (${CORES[OWN_RATCHET[id]].teeth} teeth), so you only choose a bit${CORES[OWN_RATCHET[id]].hold === 'best' ? ', and it is very hard to knock apart' : ''}. ` : ''}${SIMPLE.blade === id ? `<strong>Sits high.</strong> Only the 55, 65 and 85 ratchets reach it, and they come apart easily. It comes with a ${CORES[SIMPLE.stock].name}. ` : ''}${SHAPES[BLADES[id].shape].note} ${WEIGHTS[BLADES[id].weight].note} ${MADE[madeOf(id)]}${s.left ? ' Spins left, so your hits steal spin.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${BUILT[id] ? ` <strong>Built in: ${GIMMICKS[BUILT[id].id].name}${BUILT[id].side ? `, set to ${BUILT[id].side === 'smash' ? 'Smash' : 'Upper'}` : ''}.</strong> ${BUILT[id].side ? (BUILT[id].side === 'smash' ? 'Drives rivals down on contact.' : 'Lifts rivals on contact.') : GIMMICKS[BUILT[id].id].sim}` : ''}`;
 };
 const HOLDS = {
   best: 'Hardest of all to knock apart.',
@@ -85,7 +95,9 @@ export const numsOf = (k, id) =>
   k === 'tip'
     ? TIPS[id].nums
     : k === 'core'
-      ? CORES[id].nums
+      ? CORES[id].own
+        ? null
+        : CORES[id].nums
       : k === 'assist'
         ? ASSISTS[id].nums
         : k === 'blade'
@@ -131,7 +143,9 @@ export function ruleText(b) {
       `Hold off attacking for about 2 seconds and your next attack does up to ${Math.round(b.wait * 300)}% more damage. Getting hit resets it.`,
     );
   if (b.mix)
-    L.push(`Switching between light and heavy: ${pct(b.mix)} more damage and a miss costs 25% less. Repeating the same one costs 25% more.`);
+    L.push(
+      `Switching between light and heavy: ${pct(b.mix)} more damage and a miss costs 25% less. Repeating the same one costs 25% more.`,
+    );
   if (b.rail) L.push('After a rail dash, your attacks in the next freeze cost no spin and the first to land does 70% more damage.');
   if (b.early) L.push(`Above 60% spin you do ${Math.round(b.early * 100)}% more damage.`);
   if (b.late) L.push(`Below half spin you do ${Math.round(b.late * 100)}% more damage.`);

@@ -2,7 +2,7 @@
 //   node tools/ranks.mjs FIGHTS.jsonl TOPS.jsonl PLAY.jsonl > rogue/ranks.js        (comma-join several files of one sort)
 // Three questions, asked apart and then put together. What is a part worth to the bare metal (tops), what is it worth with time stopped (fights), and what of that is left in a
 // real round (play)? The first two are played by the thousand and are the first guess; the real rounds decide how much each counts and move any part that does not behave as guessed.
-import fs from 'node:fs'; import { STARTERS, BLADES, MATS, TIPS, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS } from '../rogue/data.js'; import { ABILITIES } from '../rogue/abilities.js'; import { MOVE_LIST } from '../rogue/moves.js';
+import fs from 'node:fs'; import { STARTERS, BLADES, TIPS, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS } from '../rogue/data.js'; import { ABILITIES } from '../rogue/abilities.js'; import { MOVE_LIST } from '../rogue/moves.js';
 const read = f => f.split(',').flatMap(n => fs.existsSync(n) ? fs.readFileSync(n, 'utf8').trim().split('\n') : []).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean), [fF, fT, fP] = process.argv.slice(2), METAL = new Set(['blade', 'metal', 'core', 'tip', 'assist', 'gimmick', 'item', 'charm']);
 // how much of the round each side took, -1 to 1. Where it was not written down, a win is a win
 const took = q => q.length > 10 ? q[10] : q[0] === 0 ? 1 : -1, diff = (q, ok) => { const m = new Map(); for (const [S, s] of [[q[6], 1], [q[7], -1]]) for (const k of S) if (ok(k)) m.set(k, (m.get(k) || 0) + s); const E = { attack: 'stamina', stamina: 'defense', defense: 'attack' }, e = (E[q[8]] === q[9] ? 1 : 0) - (E[q[9]] === q[8] ? 1 : 0); if (e) m.set('~edge', e); return m; };
@@ -24,7 +24,7 @@ const F_ = read(fF), T_ = read(fT), P_ = read(fP), { Q, F, T, kt, kf } = reckon(
 const HALF = [0, 1].map(h => reckon(...[F_, T_, P_].map(L => L.filter((_, i) => i % 2 === h))).Q.W);
 const avg = L => L.reduce((a, q) => a + q, 0) / (L.length || 1), LAST = [];
 // a chance to win with it on, all else being equal, against someone with an ordinary part in its place
-const KIND = { blade: BLADES, metal: MATS, core: CORER, tip: TIPS, assist: ASSISTS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST }, plain = new Set([...STARTERS.flatMap(s => ['blade:' + s.blade, 'metal:' + s.metal, 'core:' + s.core, 'tip:' + s.tip]), 'move:jab', 'move:smash']), out = {}, sheet = [];
+const KIND = { blade: BLADES, core: CORER, tip: TIPS, assist: ASSISTS, gimmick: GIMMICKS, charm: CHARMS, tech: TECHS, item: ABILITIES, move: MOVE_LIST }, plain = new Set([...STARTERS.flatMap(s => ['blade:' + s.blade, 'core:' + s.core, 'tip:' + s.tip]), 'move:jab', 'move:smash']), out = {}, sheet = [];
 const rate = w => { let z = w * 1.55; return 100 / (1 + Math.exp(-2 * z)); };
 for (const kind in KIND) {
   const groups = kind === 'move' ? ['light', 'heavy', 'skill'].map(s => Object.keys(MOVE_LIST).filter(i => MOVE_LIST[i].slot === s)) : [Object.keys(KIND[kind])]; out[kind] = {};

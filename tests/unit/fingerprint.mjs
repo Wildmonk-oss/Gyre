@@ -30,7 +30,9 @@ for (let k = 0; k < 12; k++) {
   foe.arena = RINGS[k];
   const top = (i) => {
     const [blade, metal, tip, core, assist] = TOPS[(k + i) % 7];
-    return assemble({ ...run.d.build, blade, metal, tip, core, assist, gm: i ? ['mail'] : ['coil', 'roller'] });
+    const s = assemble({ ...run.d.build, blade, tip, core, assist, gm: i ? ['mail'] : ['coil', 'roller'] });
+    s.blade.metal = metal; // the game only uses one, the engine knows them all
+    return s;
   };
   const pulls = [
     { stance: 'slide', power: 1, angle: k },

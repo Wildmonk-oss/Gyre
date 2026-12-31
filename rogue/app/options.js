@@ -5,6 +5,7 @@ import { $, acts, game, music, sfx, sound, stage, store } from './core.js';
 import { title } from './title.js';
 import { down } from './input.js';
 import { pads } from './pads.js';
+import { teach } from './teach.js';
 
 export const setup = new Settings(store, {
   apply(k, v, all) {
@@ -47,6 +48,7 @@ export const setup = new Settings(store, {
     if (!$('.dialog')) acts.how();
   },
   quit: () => title(),
+  teach: () => teach.open(),
 });
 
 acts.settings = () => setup.show(true);

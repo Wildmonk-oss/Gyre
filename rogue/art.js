@@ -708,7 +708,8 @@ export function decorate(stage, ar, key, pal = {}) {
     ar.gap.forEach(([a0, w], i) => {
       const xt = i === 0,
         col = xt ? '#ff1f2e' : '#ffb400',
-        r0 = R + 0.7,
+        z0 = ar.tub ? (ar.hR - ar.tub.D) * 100 : -4.5,
+        r0 = R + (ar.tub ? ar.tub.r * 100 + 0.25 : 0.7),
         r1 = R + ar.tray * 100 - 0.4,
         mid = a0 + w / 2,
         pad = 0.02;
@@ -716,7 +717,7 @@ export function decorate(stage, ar, key, pal = {}) {
         new THREE.RingGeometry(r0, r1, 40, 1, a0 + pad, w - pad * 2),
         (pal.fit ? flaked : (q) => q)(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })),
       );
-      m.position.z = -4.42;
+      m.position.z = z0 + 0.06;
       g.add(m);
       decals.push(m.material);
       const c = document.createElement('canvas'),
@@ -741,7 +742,7 @@ export function decorate(stage, ar, key, pal = {}) {
           (pal.fit ? flaked : (q) => q)(new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })),
         );
       const rm = (r0 + r1) / 2;
-      p.position.set(Math.cos(mid) * rm, Math.sin(mid) * rm, -4.36);
+      p.position.set(Math.cos(mid) * rm, Math.sin(mid) * rm, z0 + 0.12);
       p.rotation.z = mid + Math.PI / 2;
       p.renderOrder = 2;
       g.add(p);

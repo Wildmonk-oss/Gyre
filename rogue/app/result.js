@@ -2,7 +2,7 @@
 import { graduate } from './lesson.js';
 import { pairOf } from '../gui.js';
 import { ACT_STORY, ENDING } from '../lore.js';
-import { stageOf } from '../run.js';
+import { gmOf, stageOf } from '../run.js';
 import { ACTS } from '../data.js';
 import { npc } from '../people.js';
 import { TALK } from '../voices.js';
@@ -39,7 +39,7 @@ function roundOver() {
   m.last = o.winner;
   m.r++;
   for (const q of game.foe.team)
-    if (o.winner === 0 && !game.foe.versus && q.build?.gm?.includes('stage') && Math.random() < 0.5)
+    if (o.winner === 0 && !game.foe.versus && q.build && gmOf(q.build).includes('stage') && Math.random() < 0.5)
       q.build.stage = stageOf(q.build) === 'low' ? 'high' : 'low';
   const w = pl.state?.[0];
   if (w && !game.foe.versus) game.run.d.worn = w;
@@ -232,7 +232,7 @@ export function actEnd() {
   const n = ACTS[game.run.d.act + 1];
   ui.innerHTML =
     bar() +
-    `<div class="panel short"><h2>On to ${n.name}</h2><p class="lead">You are through to the next round. Your top has room for one more gimmick now, and you find a spare life on the way out.</p><p class="sub">${['', 'Toothed rails that sling geared tips, and rivals who have found some moving parts of their own.', 'Craters, turning floors, prize metals. Nobody here is new to this.'][game.run.d.act + 1]}</p><div class="row end"><button class="go" data-a="next">Go</button></div></div>`;
+    `<div class="panel short"><h2>On to ${n.name}</h2><p class="lead">You are through to the next round. Your top has room for one more gimmick now, and you find a spare life on the way out.</p><p class="sub">${['', 'Toothed rails that sling geared tips, and rivals who have found some moving parts of their own.', 'Craters, turning floors, prize blades. Nobody here is new to this.'][game.run.d.act + 1]}</p><div class="row end"><button class="go" data-a="next">Go</button></div></div>`;
 }
 
 acts.next = () => {
@@ -261,5 +261,5 @@ function over(win) {
   if (win) b.wins++;
   store.set('best', b);
   sfx.play(win ? 'win' : 'lose');
-  ui.innerHTML = `${win ? '' : spot('patron') + npc('patron', d.wins + d.act)}<div class="panel${win ? '' : ' met'}"><h2>${win ? 'The Crown is yours' : 'Out of tops'}</h2><p class="lead">${win ? `${esc(game.run.boss.rival)}${/s$/.test(game.run.boss.rival) ? '’' : '’s'} top rattles to a stop. Yours is still going, louder than ever.` : `You made it to ${ACTS[Math.min(2, d.act)].name}, act ${Math.min(3, d.act + 1)}.`}</p><div class="nums"><div><b>${d.wins}</b>battles won</div><div><b>${d.clashes}</b>blows landed</div><div><b>${d.best.toFixed(0)}</b>newtons, hardest hit</div></div>${bars(game.run.spec, d.build)}<div class="tags">${[['blade', d.build.blade], ['metal', d.build.metal], ['core', d.build.core], ['tip', d.build.tip], ...d.build.gm.map((g) => ['gimmick', g]), ...d.build.techs.map((g) => ['tech', g]), ...d.build.charms.map((g) => ['charm', g])].map(([k, id]) => `<span><b>${info({ k, id }).name}</b></span>`).join('')}</div><div class="row end"><button class="go" data-a="fresh">New run</button><button data-a="title">Title</button></div></div>`;
+  ui.innerHTML = `${win ? '' : spot('patron') + npc('patron', d.wins + d.act)}<div class="panel${win ? '' : ' met'}"><h2>${win ? 'The Crown is yours' : 'Out of tops'}</h2><p class="lead">${win ? `${esc(game.run.boss.rival)}${/s$/.test(game.run.boss.rival) ? '’' : '’s'} top rattles to a stop. Yours is still going, louder than ever.` : `You made it to ${ACTS[Math.min(2, d.act)].name}, act ${Math.min(3, d.act + 1)}.`}</p><div class="nums"><div><b>${d.wins}</b>battles won</div><div><b>${d.clashes}</b>blows landed</div><div><b>${d.best.toFixed(0)}</b>newtons, hardest hit</div></div>${bars(game.run.spec, d.build)}<div class="tags">${[['blade', d.build.blade], ['core', d.build.core], ['tip', d.build.tip], ...d.build.gm.map((g) => ['gimmick', g]), ...d.build.techs.map((g) => ['tech', g]), ...d.build.charms.map((g) => ['charm', g])].map(([k, id]) => `<span><b>${info({ k, id }).name}</b></span>`).join('')}</div><div class="row end"><button class="go" data-a="fresh">New run</button><button data-a="title">Title</button></div></div>`;
 }

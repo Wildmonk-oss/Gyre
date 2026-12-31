@@ -1,7 +1,8 @@
 // The drawing board: the top taken apart on a sheet of paper. The opening picks and the workshop both use it.
 import { Board, PARTS } from '../blueprint.js';
 import { Run, clamp } from '../run.js';
-import { ASSISTS, AVATARS, GIMMICKS, STARTERS } from '../data.js';
+import { coreOf, OWN_RATCHET } from '../xparts.js';
+import { ASSISTS, AVATARS, BLADES, BUILT, LINES, isCustom, GIMMICKS, STARTERS } from '../data.js';
 import { icon, info, setArt } from '../icons.js';
 import { mates } from '../team.js';
 import { $, acts, esc, game, sfx, stage, ui, wide } from './core.js';
@@ -15,7 +16,6 @@ setArt((k, id, stand) => board.tag(k, id, baseOf(), stand));
 export const SLOT = {
   avatar: 'Avatar core',
   blade: 'Blade',
-  metal: 'Metal',
   assist: 'Assist',
   gimmick: 'Gimmick',
   core: 'Ratchet',
@@ -28,8 +28,10 @@ export const nameOf = (b, k) =>
     : k === 'gimmick'
       ? b.gm.map((id) => GIMMICKS[id].name).join(' + ') || 'Empty'
       : k === 'assist'
-        ? ASSISTS[b.assist]?.name || 'Empty'
-        : info({ k, id: b[k] }).name.replace(/ bit$/, '');
+        ? ASSISTS[b.assist]?.name || (isCustom(b.blade) ? 'None' : 'Custom blades only')
+        : k === 'core' && OWN_RATCHET[b.blade]
+          ? 'Built in'
+          : info({ k, id: k === 'core' ? coreOf(b) : b[k] }).name.replace(/ bit$/, '');
 
 // the workshop's page: your three across the top of the drawing, the top itself under them with its parts beside it, and one panel of notes.
 // z: how much bigger to draw it on a big screen, so the buttons keep pace with the window
@@ -38,7 +40,7 @@ const bigger = () =>
 
 const slotRow = (b, k, spare) => {
   const none = k === 'gimmick' ? !b.gm.length : !b[k];
-  return `<button class="callout${none ? ' empty' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b>${k === 'blade' ? `<i>${esc(nameOf(b, 'metal'))}</i>` : ''}</span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
+  return `<button class="callout${none ? ' empty' : ''}${k === 'core' && OWN_RATCHET[b.blade] ? ' locked' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : k === 'core' ? coreOf(b) : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b>${k === 'blade' ? `<i><u class="ln" style="--l:${LINES[BLADES[b.blade].line].band}">${LINES[BLADES[b.blade].line].name}</u>${BUILT[b.blade] ? ` ${GIMMICKS[BUILT[b.blade].id].name} built in` : ''}</i>` : ''}</span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
 };
 
 export const paper = (b, title, head, side, spare = {}) => {

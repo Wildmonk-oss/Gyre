@@ -39,6 +39,7 @@ const repCue = (t) => {
   pl.seek(t);
   game.bt.rep.boom = 0;
   dome.whole();
+  dome.close(true);
   stage.shake = 0;
   game.bt.prev = {};
 };

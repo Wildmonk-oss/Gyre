@@ -8,7 +8,7 @@ It is an exploded view of one top, with its parts seen from above along the bott
 
 | In the guide | What it shows | In this repo |
 |---|---|---|
-| **Layer** | The widest part. A round emblem in the middle, rings around it, and big swept blades at the edge with coloured inlays. | the plastic cover in `cover.js`, the edge blades in `wings.js` |
+| **Layer** | The widest part. A round emblem in the middle, rings around it, and broad plates wrapped round the edge with a creature worked into them. | the plastic cover in `cover.js`, the plates in `plates.js` |
 | **Disk + frame** | A separate ring under the layer with an open centre, thick stepped sides and its own swept edge shapes. | the metal blade body in `body.js` |
 | **Driver** | Narrow and much smaller than the rest. A round cap, a collar with tabs, then steps down to a small tip. | the base under the blade in `body.js`, core and tip sizes in `parts.js` |
 
@@ -35,6 +35,7 @@ The looks files must not change the physics: the simulator collides the outline 
 
 ```
 npm install && npx playwright install chromium      once
+npm run stamp                                       after your last change: tells browsers there is a new game
 npm test                                            about three minutes
 npm run test:all                                    about twenty: whole matches, two players, online, random presses
 ```

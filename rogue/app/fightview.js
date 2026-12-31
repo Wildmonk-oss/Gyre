@@ -75,6 +75,7 @@ export function landed() {
   game.bt.scale = LIVE_PACE;
   film('drop', false);
   stage.shake = 0.8;
+  dome.close();
   sfx.play('quake');
   sfx.tone(120, 32, 0.6, 0.7, 'triangle');
   for (let i = 0; i < 2; i++) {

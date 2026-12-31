@@ -112,6 +112,7 @@ function bitSay(i) {
 export function keysHud() {
   const e = $('#keys');
   if (!e || !game.bt) return;
+  game.bt.up = undefined; // new buttons: light them afresh
   const two = duo(),
     d1 = two ? (pads.count > 1 ? 'pad' : 'kb') : '',
     K = (k, t, c, dev = d1, p = 0) =>
@@ -121,7 +122,7 @@ export function keysHud() {
       K('Space', 'Dash', 'd') +
       K('J', 'Light', 'l') +
       K('K', 'Heavy', 'h') +
-      K('L', 'Shield') +
+      K('L', 'Shield', 'g') +
       K('O', 'Grab') +
       (game.bt.f.p[0].M.sk ? K('U', 'Skill', 'u') : '') +
       K('I', 'Special')
@@ -152,7 +153,19 @@ export function hudLive() {
       }
     }
   {
-    const w = game.bt.sta && game.bt.f.p[0].dcd > 0;
+    const q = game.bt.f.p[0],
+      up = game.bt.sta ? q.boost : null;
+    if (game.bt.up !== up) {
+      game.bt.up = up;
+      for (const [k, on] of [
+        ['l', 'swing'],
+        ['h', 'swing'],
+        ['d', 'dash'],
+        ['g', 'guard'],
+      ])
+        for (const e of document.querySelectorAll(`#keys .${k},#pad [data-k=${k}]`)) e.classList.toggle('up', up === on);
+    }
+    const w = game.bt.sta && q.dcd > 0;
     for (const e of document.querySelectorAll('#keys .d,#pad [data-k=d]'))
       if (e.w_ !== w) {
         e.w_ = w;

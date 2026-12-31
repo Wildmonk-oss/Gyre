@@ -56,7 +56,7 @@ That checks the physics, plays sixty whole runs without a screen, opens every sc
 4. A match is three on three and hidden: you find out who they sent in the tunnel. First to 3 points, 5 against a boss. Outlast them for 1, burst them for 2, over the edge for 2, out through the Xtreme zone for 3.
 5. Launch flat, banked, sliding, sniping or flashing, and drag round the ring to choose where you let go: the floor shows the path your top would take alone. After that nothing steers it but physics and your two abilities. The toothed rail carries you round and throws you across the ring where it bends in.
 6. When they clash, time stops and the spirits brawl. Every blow is stored in the rival's frozen top and pushes its arrow the way you hit, so get behind them and knock them toward an exit. No swing can be called off: miss or get blocked and you can be punished. Spin is your health and your ammo, and losing a slot of it stuns you.
-7. Win blades, metals, assist blades, ratchets, bits, gimmicks, charms, techniques, moves, abilities and launchers on the way. The Collection on the title screen shows them all.
+7. Win blades, assist blades, ratchets, bits, gimmicks, charms, techniques, moves, abilities and launchers on the way. The Collection on the title screen shows them all.
 
 | While they spin | |
 | --- | --- |
@@ -101,7 +101,7 @@ Two can play on one screen with two controllers, a controller and the keyboard, 
 | `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
 | `docs/reference/beyblade-layout.png` | the layout guide every top is modelled from ([rules](AGENTS.md)) |
 | `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which. |
-| `wings.js` | the 3 to 5 jagged blades round the edge of a top, with their inlays, ribs and fins. Looks only. `WING` in `rogue/data.js` says which blade gets which |
+| `plates.js` | the plates of a blade as you see them: wrapped round the edge, nose over the next one, with a creature worked into each (`MOTIF`) and marks for its line and where its weight is. Looks only. `SHAPES`, `WEIGHTS`, `LINES`, `BLADES` and `CARVED` in `rogue/data.js` say which blade is what |
 | `cover.js` | the gem-cut plastic cover on top of a blade: one design per character (`COVERS` in `rogue/data.js`), fitted to any blade's outline |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, abilities, the rail, and what a brawl does to the tops |
@@ -139,7 +139,7 @@ node tools/rogue.mjs 2 0      # battles per starter, act 0 to 2
 
 ## What is not realistic
 
-Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, cannot be knocked out in the opening moments, only leave through a pocket when they are hit, and slow faster in overtime. Nothing pulls them toward each other. All of that lives in `rogue/gimmicks.js`.
+Gyre is a simulator; this is a game on top of it. Tops are helped upright while they still have spin, cannot be knocked out in the opening moments, can climb back out of a pocket if they still have the speed, and slow faster in overtime. Nothing pulls them toward each other. All of that lives in `rogue/gimmicks.js`.
 
 ## License
 

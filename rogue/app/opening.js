@@ -1,5 +1,5 @@
 // Starting a run: who answers, the capsule machine, the opening picks. And picking a run up again where it was left.
-import { PARTS, partOf } from '../blueprint.js';
+import { PARTS } from '../blueprint.js';
 import { ACT_STORY } from '../lore.js';
 import { BASIC, DRAFT, FIRST_TOP, KEEP, Run, TEAM, assemble, fighter, mendSave } from '../run.js';
 import { AVATARS, STARTERS } from '../data.js';
@@ -288,8 +288,8 @@ export function draft() {
   const c = q.offer[ksel],
     v = info(c),
     t = game.run.tryOn(c),
-    on = PARTS.includes(partOf(c.k));
-  game.bslot = on ? partOf(c.k) : 'blade';
+    on = PARTS.includes(c.k);
+  game.bslot = on ? c.k : 'blade';
   board.set(on ? t.build : b);
   ui.innerHTML = paper(
     on ? t.build : b,

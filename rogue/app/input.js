@@ -1,10 +1,10 @@
 // Keys, for one and for two.
 import { NONE } from '../fight.js';
-import { coolOf } from '../abilities.js';
+import { broke, coolOf } from '../abilities.js';
 import { OUT, TUNNEL } from '../tunnel.js';
 import { $, acts, game, sfx } from './core.js';
 import { duo } from './battle.js';
-import { abTick } from './spinhud.js';
+import { abTick, spinOf } from './spinhud.js';
 import { setup } from './options.js';
 
 // One hand, one set of keys. While the tops spin, the attack keys are the abilities.
@@ -156,7 +156,8 @@ export const input2 = (first = true) => {
 
 export const able2 = (k) => {
   const id = game.foe.build.items?.[k];
-  if (!id || !game.bt?.pl || game.bt.sta || game.bt.veil > 0 || game.bt.pl.t < (game.bt.at2?.[k] ?? 0.5)) return sfx.play('no');
+  if (!id || !game.bt?.pl || game.bt.sta || game.bt.veil > 0 || game.bt.pl.t < (game.bt.at2?.[k] ?? 0.5) || broke(id, spinOf(1)))
+    return sfx.play('no');
   (game.bt.at2 ||= [0.5, 0.5])[k] = game.bt.pl.t + coolOf(id, game.foe.build.tip);
   game.worker.postMessage({ fn: 'use', id: game.bt.id, i: 1, ab: id, t: game.bt.pl.t, lead: 0.12 * Math.max(1, game.bt.scale) + 0.04 });
   abTick();

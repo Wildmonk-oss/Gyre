@@ -1,12 +1,11 @@
 // How rare a part is follows from how much it wins (ranks.js, made by tools/ranks.mjs from tens of thousands of played rounds). Import this for its effect: it sets the rarity on every table.
 import { RANKS, rank } from './ranks.js';
-import { BLADES, MATS, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS, OWN, LEGEND } from './data.js';
+import { BLADES, TIPR, CORER, ASSISTS, GIMMICKS, CHARMS, TECHS, OWN, LEGEND } from './data.js';
 import { TIPS } from '../parts.js';
 import { ABILITIES } from './abilities.js';
 import { MOVE_LIST } from './moves.js';
 const T = {
   blade: BLADES,
-  metal: MATS,
   tip: TIPR,
   assist: ASSISTS,
   gimmick: GIMMICKS,

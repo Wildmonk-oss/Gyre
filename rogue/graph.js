@@ -1,7 +1,7 @@
 // What a top is worth, drawn: a five-pointed shape for the whole of it, and under that a bar for each number, cut up by the part it comes from.
 import { TIPS, CORES } from '../parts.js';
 import { BLADES, ASSISTS } from './data.js';
-import { bladeNums } from './xparts.js';
+import { bladeNums, coreOf } from './xparts.js';
 const NAME = ['Attack', 'Defence', 'Stamina', 'Dash', 'Lock'],
   TOP = [150, 130, 130, 50, 80],
   TAU = Math.PI * 2;
@@ -14,7 +14,7 @@ export const FROM = [
 // the five numbers each part brings
 export const brings = (b) => ({
   blade: [...bladeNums(BLADES[b.blade].s), 0, 0],
-  core: [...(CORES[b.core]?.nums || [0, 0, 0]), 0, 0],
+  core: [...(CORES[coreOf(b)]?.nums || [0, 0, 0]), 0, 0],
   tip: [...(TIPS[b.tip]?.nums || [0, 0, 0, 0, 0])],
   assist: b.assist ? [...ASSISTS[b.assist].nums, 0, 0] : [0, 0, 0, 0, 0],
 });
@@ -51,7 +51,15 @@ export const graph = (b, to) => `<div class="graph">${star(b, to)}${stack(b, to)
 export const tiny = (k, id, b) => {
   const f = FROM.find((q) => q[0] === k);
   if (!f) return '';
-  const N = brings({ blade: 'talon', core: 'tri', tip: 'flat', assist: null, ...b, [k]: id })[k],
+  const N = brings({
+      blade: 'talon',
+      core: 'tri',
+      tip: 'flat',
+      assist: null,
+      ...b,
+      ...(k === 'core' ? { blade: 'talon' } : null),
+      [k]: id,
+    })[k],
     M = { blade: 80, core: 20, tip: 60, assist: 40 }[k];
   return `<span class="tiny">${[0, 1, 2].map((i) => `<i><small>${NAME[i]}</small><u><s style="width:${Math.min(100, (N[i] / M) * 100)}%"></s></u><b>${N[i]}</b></i>`).join('')}</span>`;
 };

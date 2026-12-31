@@ -6,7 +6,7 @@
 //
 // The introduction goes through PeerJS's free public server (peerjs.com), which only ever sees the two codes. After that the browsers talk to each other directly.
 import { HD, BF, SF } from '../baker.js';
-export const NETV = 3; // both sides must have the same number here. Raise it whenever what is sent changes
+export const NETV = 8; // both sides must have the same number here. Raise it whenever what is sent changes
 // ---- friend codes: eight letters and numbers, none that can be mistaken for another ----
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
   ID = (c) => 'gyromancer-' + c;
@@ -420,7 +420,11 @@ export class Link {
     };
     if (!this.them || c !== this.conn) {
       if (m.k === 'hi' && !mine) {
-        if (m.v !== NETV) return this.put(c, { k: 'old' });
+        if (m.v !== NETV) {
+          this.put(c, { k: 'old', v: NETV });
+          if (m.v > NETV) this.on.stale?.(readCode(m.code));
+          return;
+        }
         if (this.them || this.asked || this.shut) return this.put(c, { k: 'busy' });
         const w = who();
         if (!w.code) return;
@@ -441,7 +445,7 @@ export class Link {
         if (m.k === 'ok') return this.join(who());
         if (['no', 'busy', 'old'].includes(m.k)) {
           this.drop();
-          this.on.fail(m.k);
+          this.on.fail(m.k, m.v);
         }
       }
       if (m.k === 'bye' && this.asked?.c === c) {

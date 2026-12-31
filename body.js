@@ -49,7 +49,7 @@ export const BODIES = {
 const lerpK = (P, q) => { for (let i = 1; i < P.length; i++) if (q <= P[i][0]) { const [x, y] = P[i - 1], [X, Y] = P[i]; return X - x < 1e-6 ? Y : y + (Y - y) * (q - x) / (X - x); } return 1; };
 const NR = 720, at = (R, a) => R[((Math.round(a / TAU * NR) % NR) + NR) % NR] * 100;
 
-// c: { R outline (m), build how high it stands (BUILDS in rogue/data.js), base the narrower one it is drawn with when it carries wings (wings.js), ri, z0, z1, lo, hi (bevel insets), n lobes, dir, ring(profile, seg, material), metal }. Returns the rim mesh, and the height of its top face so the cover can
+// c: { R outline (m), build how high it stands (BUILDS in rogue/data.js), base the narrower one it is drawn with when it carries wings (plates.js), ri, z0, z1, lo, hi (bevel insets), n lobes, dir, ring(profile, seg, material), metal }. Returns the rim mesh, and the height of its top face so the cover can
 // follow it down to the edge.
 export function drawBody(name, c) {
   const B = BODIES[name] || BODIES.bell, { R, ri, z0, z1, n, dir } = c, base = c.base || R, ix = a => ((Math.round(a / TAU * NR) % NR) + NR) % NR, back = a => (R[ix(a)] - base[ix(a)]) * 100, cut = base !== R, H = z1 - z0, zk = k => z0 + H * k, bev = k => (c.lo * (1 - k) + c.hi * k) * .8, low = Math.min(...base) * 100, foot = cut ? 1.08 : Math.max(ri, low - 1.0);

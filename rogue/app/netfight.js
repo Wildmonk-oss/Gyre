@@ -7,14 +7,14 @@ import { STANCES } from '../bake.js';
 import { launchPower } from '../launch.js';
 import { launchGame } from '../launchui.js';
 import { THEMES } from '../stadiums.js';
-import { coolOf } from '../abilities.js';
+import { broke, coolOf } from '../abilities.js';
 import { clearTag, fan } from '../tag.js';
 import { PLACES } from '../places.js';
 import { Mirror, fat, other, readCode, slim, turnSay } from '../net.js';
 import { $, acts, call, esc, game, hud, sfx, show, sound, stage, ui, wide } from './core.js';
 import { aim, film, stance } from './prep.js';
 import { battle, phys, seatFov, shotEnd } from './battle.js';
-import { used } from './spinhud.js';
+import { used, spinOf } from './spinhud.js';
 import { clearGoo, dome, energy } from './events.js';
 import { flipOf, freeze, gapOf, liveEnd, liveRate, thaw, wrap } from './stasis.js';
 import { clearSlabs, liveSay } from './blows.js';
@@ -228,7 +228,7 @@ export function netHear(m) {
   }
   if (m.k === 'use') {
     const k = game.foe.build.items.indexOf(m.id);
-    if (k < 0 || game.bt.sta || game.bt.endT || game.bt.veil > 0 || game.bt.pl.t < game.bt.at2[k])
+    if (k < 0 || game.bt.sta || game.bt.endT || game.bt.veil > 0 || game.bt.pl.t < game.bt.at2[k] || broke(m.id, spinOf(1)))
       return game.net.link.send({ k: 'used', r: game.bt.r, id: m.id, i: 0, ok: false, cut: null });
     game.bt.at2[k] = game.bt.pl.t + coolOf(m.id, game.foe.build.tip);
     game.worker.postMessage({ fn: 'use', id: game.bt.id, i: 1, ab: m.id, t: game.bt.pl.t, lead: 0.12 * Math.max(1, game.bt.scale) + 0.04 });
@@ -429,6 +429,11 @@ addEventListener('blur', () => {
 
 // somebody sent you a link with their code in it
 export const knock = () => {
+  if (location.hash === '#online') {
+    history.replaceState(null, '', location.href.split('#')[0]);
+    acts.online();
+    return true;
+  } // back from fetching a newer game
   const m = /^#friend=([0-9A-Za-z-]{8,9})$/.exec(location.hash);
   if (!m) return false;
   history.replaceState(null, '', location.href.split('#')[0]);

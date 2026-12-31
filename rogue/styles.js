@@ -32,8 +32,8 @@ export const STYLE = {
   },
   grappler: {
     name: 'Grappler',
-    plan: 'Walk through guards.',
-    how: 'Your heavy cannot be blocked and throws 20% harder. Your lights do 15% less damage.',
+    plan: 'Wear down their guard.',
+    how: 'Your heavy takes twice as much off a shield and throws 20% harder. Your lights do 15% less damage.',
     beat: 'Do not sit in your guard. Keep moving and jab it out of the wind-up.',
   },
 };
@@ -108,7 +108,7 @@ export const RULES_OF = {
     },
   },
   grappler: {
-    through: (q, n) => n === 'h',
+    bite: 2, // a heavy on a shield (fight.js)
     dmg: (f, q, o, n) => (n[0] === 'l' ? 0.85 : 1),
     begin(f, q, n) {
       if (n === 'h') f.brawl.mul[q.i][1] *= 1.2;

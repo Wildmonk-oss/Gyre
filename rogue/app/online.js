@@ -4,7 +4,7 @@ import { AVATARS, STARTERS } from '../data.js';
 import { icon } from '../icons.js';
 import { readyFace } from '../tag.js';
 import { Link, cleanName, goodCode, newCode, readCode, showCode } from '../net.js';
-import { $, acts, endReel, esc, game, hud, sfx, store, ui } from './core.js';
+import { $, acts, endReel, esc, game, hud, sfx, store, ui, versionTag } from './core.js';
 import { aim } from './prep.js';
 import { bout, tally } from './versus.js';
 import { mapDraw, mapName, mapRow, mapSaved } from './maps.js';
@@ -35,10 +35,27 @@ const LINE_SAY = {
   noanswer: 'No answer.',
   no: 'They said not now.',
   busy: 'They are already playing.',
-  old: 'You are on different versions. Both of you refresh the page.',
+  old: 'They have an older copy of the game. Ask them to close it and open the link again.',
   left: 'They left.',
   lost: 'The connection was lost.',
 };
+
+// Is there a newer game out than the one this page is running? Then get it, and come straight back here, calling whoever we were calling
+let looked = false;
+async function renew(code = '') {
+  if (looked || !self.BUILD) return false;
+  looked = true;
+  try {
+    const { build } = await (await fetch('build.json?' + Date.now(), { cache: 'no-store' })).json();
+    if (!build || build === self.BUILD) return (looked = false);
+  } catch {
+    return (looked = false);
+  }
+  lobbySay('Getting the newest version');
+  history.replaceState(null, '', location.href.split('#')[0] + (code ? '#friend=' + code : '#online'));
+  location.reload();
+  return true;
+}
 
 acts.online = (to = '', note = '') => {
   const was = game.net;
@@ -91,7 +108,9 @@ acts.online = (to = '', note = '') => {
       open: on(netOpen),
       data: on(netHear),
       gone: on((why, w) => netGone(why, w)),
-      fail: on((k) => {
+      stale: on((code) => renew(goodCode(code) ? code : '')),
+      fail: on(async (k) => {
+        if (k === 'old' && (await renew(n.last))) return;
         $('#nring')?.remove();
         n.calling = false;
         lobbySay(LINE_SAY[k] || LINE_SAY.lost, true, ['lib', 'server', 'twice'].includes(k));
@@ -101,6 +120,7 @@ acts.online = (to = '', note = '') => {
   );
   lobby();
   lobbySay(note || 'Getting online');
+  renew(n.to);
   setTimeout(
     () => {
       if (game.net === n) n.link.open();
@@ -112,7 +132,7 @@ acts.online = (to = '', note = '') => {
 // told once, plainly: what connecting to somebody shows them
 function lobby() {
   const L = pals();
-  ui.innerHTML = `<div class="versus net"><h2>Play a friend</h2><p class="lead" id="nsay" role="status"></p><div class="codes"><section><b>Your friend code</b><output>${showCode(myCode())}</output><div class="row"><button data-a="ncopy">Copy code</button>${framed ? '' : '<button data-a="ncopy:link">Copy link</button>'}</div><label>Your name<input id="nname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Friend" value="${esc(cleanName(store.get('name')))}"></label></section><section><b>Their friend code</b><input id="ncode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-label="Their friend code"><button class="go" data-a="ncall">Play</button>${L.length ? `<div class="pals"><small>Played before</small>${L.map((q) => `<button data-a="ncall:${q.code}">${esc(cleanName(q.name))}${q.w || q.l ? ` <b>${q.w | 0} : ${q.l | 0}</b>` : ''}</button>`).join('')}</div>` : '<small>Both of you need this screen open.</small>'}</section></div><p class="fine">You connect straight to each other, so only swap codes with people you trust: a direct connection lets each side see the other’s internet address.</p><div class="row end"><button class="quiet" data-a="title">Menu</button></div></div>`;
+  ui.innerHTML = `<div class="versus net"><h2>Play a friend</h2><p class="lead" id="nsay" role="status"></p><div class="codes"><section><b>Your friend code</b><output>${showCode(myCode())}</output><div class="row"><button data-a="ncopy">Copy code</button>${framed ? '' : '<button data-a="ncopy:link">Copy link</button>'}</div><label>Your name<input id="nname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Friend" value="${esc(cleanName(store.get('name')))}"></label></section><section><b>Their friend code</b><input id="ncode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-label="Their friend code"><button class="go" data-a="ncall">Play</button>${L.length ? `<div class="pals"><small>Played before</small>${L.map((q) => `<button data-a="ncall:${q.code}">${esc(cleanName(q.name))}${q.w || q.l ? ` <b>${q.w | 0} : ${q.l | 0}</b>` : ''}</button>`).join('')}</div>` : '<small>Both of you need this screen open.</small>'}</section></div><p class="fine">You connect straight to each other, so only swap codes with people you trust: a direct connection lets each side see the other’s internet address.</p><div class="row end"><button class="quiet" data-a="title">Menu</button></div></div>${versionTag()}`;
   $('#nname').onchange = (e) => {
     const v = cleanName(e.target.value);
     e.target.value = v;
@@ -172,6 +192,7 @@ acts.ncall = (c) => {
     return;
   }
   game.net.calling = true;
+  game.net.last = code;
   const p = pals().find((q) => q.code === code);
   lobbySay(`Calling ${p ? cleanName(p.name) : showCode(code)}`);
   game.net.link.call(code);
