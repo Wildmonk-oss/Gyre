@@ -28,6 +28,7 @@ function drop(share) {
   b.s[2] = ar.hR - ar.tub.D + b.def.zc + 0.001;
   b.s[3] = b.s[4] = b.s[5] = 0;
   if (share < 1) scaleSpin(b, share);
+  q.hook.g[0].was = 0;
   const ev = [];
   let out = 0;
   for (let i = 0; i < 40 && b.alive && !q.done; i++) {
