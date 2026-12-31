@@ -24,6 +24,7 @@ export class Dome {
       fl: T(0),
       vis: T(1),
       ro: T(0.6),
+      gate: T(0.6),
       body: T(1),
       wt: T(wornTile()),
     };
@@ -38,18 +39,18 @@ export class Dome {
       blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader:
         'attribute vec3 dir; varying vec3 d,w,n; void main(){ d=dir; w=(modelMatrix*vec4(position,1.)).xyz; n=normalize(normal); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
-      fragmentShader: `precision highp float; varying vec3 d,w,n; uniform sampler2D wt; uniform float t,fl,vis,ro,body; uniform vec3 tint,rim,sun; uniform vec4 rp[${RIP}],cr[${CRK}],hole; uniform float rk[${RIP}]; ${NO}
+      fragmentShader: `precision highp float; varying vec3 d,w,n; uniform sampler2D wt; uniform float t,fl,vis,ro,gate,body; uniform vec3 tint,rim,sun; uniform vec4 rp[${RIP}],cr[${CRK}],hole; uniform float rk[${RIP}]; ${NO}
       // a star of cracks round a point: spokes that wander, joined by broken rings
       float crack(vec2 q,float R,float s){ float r=length(q); if(r>R) return 0.; float a=atan(q.y,q.x)/6.28318+.5, N=9.+floor(h1(s)*4.), c=floor(a*N), j=h1(c+s*7.), x=fract(a*N)-.5+(j-.5)*.5+sin(r*38.+j*20.)*.05; float len=R*(.45+.55*h1(c+s*3.)), px=.0035+.0025*(1.-r/R); float sp=smoothstep(px,px*.35,abs(x)*r*6.28318/N)*step(r,len); float k=floor(r/R*5.+h1(c+s)*.7), rr=(k+.5-h1(c+s)*.7+.35*(h1(k*9.+c)-.5))*R/5.; float cg=smoothstep(px,px*.35,abs(r-rr))*step(.45,h1(k*3.+c*5.+s))*step(r,len); return max(sp,cg)*smoothstep(R,R*.7,r)+smoothstep(.02,0.,r)*.6; }
       vec2 tangent(vec3 c,vec3 p){ return p.xy-c.xy; }
-      void main(){ vec3 p=vec3(d.xy,0.), v=normalize(cameraPosition-w), N=normalize(n)*(dot(n,v)<0.?-1.:1.); vec2 hq=tangent(hole.xyz,p); if(hole.w>0.){ float a=atan(hq.y,hq.x), e=hole.w*(.72+.5*h1(floor((a+3.2)*3.4)+3.)); if(length(hq)<e) discard; }
+      void main(){ if(length(d.xy)<gate) discard; vec3 p=vec3(d.xy,0.), v=normalize(cameraPosition-w), N=normalize(n)*(dot(n,v)<0.?-1.:1.); vec2 hq=tangent(hole.xyz,p); if(hole.w>0.){ float a=atan(hq.y,hq.x), e=hole.w*(.72+.5*h1(floor((a+3.2)*3.4)+3.)); if(length(hq)<e) discard; }
         float wave=0.; for(int i=0;i<${RIP};i++){ float a=rp[i].w; if(a>1.2) continue; float D=distance(p.xy,rp[i].xy), g=(D-a*2.2)*8.; wave+=rk[i]*exp(-g*g)*exp(-a*2.8); }
         // drawn the way a cartoon draws glass: almost nothing in the middle, thick and pale where it curves down to the wall, and a few hard-edged panes of light.
         // The light keeps its place on the screen, whichever way the ring is seen from
         float q=length(p.xy), k0=clamp((q-ro)/(1.-ro),0.,1.), an=atan(p.y,p.x)-atan(cameraPosition.y,cameraPosition.x); an=atan(sin(an),cos(an)); float pw=fwidth(q)*1.3, aw=fwidth(sin(an)*.5)+.004;
         #define BAND(a0,a1,r0,r1) (smoothstep(r0-pw,r0+pw,q)*(1.-smoothstep(r1-pw,r1+pw,q))*smoothstep(a0-aw*3.,a0+aw*3.,an+(q-r0)*.5)*(1.-smoothstep(a1-aw*3.,a1+aw*3.,an+(q-r0)*.5)))
         float w1=mix(ro,1.,.40), w2=mix(ro,1.,.80), w3=mix(ro,1.,.24), w4=mix(ro,1.,.32); float pane=BAND(-2.55,-1.62,w1,w2)+BAND(-1.52,-1.40,w1,w2)+BAND(-2.45,-1.75,w3,w4)*.8+BAND(1.15,1.62,w1,mix(ro,1.,.62))*.8+BAND(1.70,1.80,w1,mix(ro,1.,.62))*.8;
-        vec3 wm=texture2D(wt,p.xy*2.1).rgb; float wear=wm.r*.6+wm.g*.35, sho=smoothstep(.55,1.,k0), lip=1.-smoothstep(.0,.05,k0);
+        vec3 wm=texture2D(wt,p.xy*2.1).rgb; float wear=wm.r*.6+wm.g*.35, sho=smoothstep(.55,1.,k0), lip=smoothstep(ro-.03,ro-.005,q)*(1.-smoothstep(ro+.005,ro+.03,q))+(1.-smoothstep(0.,.03,q-gate))*step(.01,gate);
         vec3 G=mix(tint,rim,.30); float al=body*(.085+.30*sho*sho+.16*lip)+pane*.23*body+wear*.05*body; vec3 c=G*(body*(.075+.27*sho*sho+.15*lip))+vec3(1.)*pane*.25*body+vec3(.9,.97,1.)*wear*.05*body+rim*wave*.55;
         float k=0.; for(int i=0;i<${CRK};i++) if(cr[i].w>0.) k=max(k,crack(tangent(cr[i].xyz,p),cr[i].w,float(i)*3.7+1.)); if(hole.w>0.) k=max(k,crack(hq,hole.w*2.1,31.)); c+=vec3(.95,1.,1.)*k*(.8+fl); al+=k*.35; gl_FragColor=vec4(c,al)*vis; }`,
     });
@@ -99,7 +100,8 @@ export class Dome {
     this.age.fill(9);
     this.u.fl.value = 0;
     if (!L) return;
-    this.u.ro.value = L.ro / ar.R;
+    this.u.ro.value = this.u.gate.value = L.ro / ar.R;
+    this.shut = false;
     const a0 = 96,
       r0 = 18,
       P = [],
@@ -107,7 +109,7 @@ export class Dome {
       I = [];
     this.z = (r) => L.z(Math.min(ar.R, r)) * 100;
     for (let j = 0; j <= r0; j++) {
-      const q = L.ro + ((ar.R - L.ro) * j) / r0;
+      const q = ar.R * Math.max(0.001, j / r0);
       for (let i = 0; i <= a0; i++) {
         const a = (i / a0) * TAU,
           R = ar.polar(a, q) * 100;
@@ -162,6 +164,11 @@ export class Dome {
     this.u.fl.value = 1;
     this.show();
   }
+  // the hatch over the launch opening: it closes behind them, like an eye
+  close(now) {
+    this.shut = true;
+    if (now) this.u.gate.value = 0;
+  }
   whole() {
     this.u.hole.value.w = 0;
     this.sl = 0;
@@ -193,6 +200,7 @@ export class Dome {
   step(dt) {
     this.u.t.value += dt;
     this.u.fl.value *= Math.exp(-dt * 5);
+    if (this.shut) this.u.gate.value = Math.max(0, this.u.gate.value - dt * 2.2);
     this.age.forEach((a, i) => {
       this.age[i] = a + dt;
       this.u.rp.value[i].w = this.age[i];

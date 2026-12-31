@@ -42,8 +42,36 @@ const fast = drop(1),
   slow = drop(0.03);
 ok(
   'a fast one is seen to fall in, and the pocket does not end it while it spins',
-  fast.in && (fast.alive || fast.fin === 'Fly out' || fast.out < 40),
+  fast.in && (fast.alive || fast.back || fast.out < 40),
   fast,
 );
 ok('one with no spin left is out, by the pocket', !slow.alive && slow.fin === 'Ring out', slow);
+
+// nothing leaves by the ceiling: thrown up and out at it as hard as anything throws, over and over, in every kind of ring that has one
+const over = [];
+for (const id of ['xline', 'xring', 'xinf', 'xgates']) {
+  foe.arena = id;
+  const q = new RogueBaker({
+    ...run.battle(foe, { stance: 'bank', power: 1 }),
+    live: true,
+    versus: true,
+    abilities: [[], []],
+    twist: null,
+  });
+  const s = q.sim,
+    ar = s.arena;
+  for (let i = 0; i < 90 && !q.done; i++) {
+    if (i > 15 && i % 6 === 0)
+      for (const k of [0, 1]) {
+        const b = s.bodies[k].s,
+          a = i * 1.7 + k * 3;
+        b[3] = Math.cos(a) * 2.4;
+        b[4] = Math.sin(a) * 2.4;
+        b[5] = 2.6;
+      }
+    q.chunk(0.05);
+    for (const b of s.bodies.slice(0, 2)) if (b.fin === 'Fly out' || b.s[2] > ar.lid.zo + 0.02) over.push([id, s.t, b.fin, b.s[2]]);
+  }
+}
+ok('nothing gets out past the dome', !over.length, over);
 finish();

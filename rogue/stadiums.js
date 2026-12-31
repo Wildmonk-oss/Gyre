@@ -4,17 +4,19 @@ import { ARENA_PRESETS, makeArena } from '../physics.js';
 // railOpen: the rail stops short of the corner pockets as well as the main mouth, so a top that is knocked at one can get there
 // kicks: where the rail bends in toward the middle (physics.js). A top riding the line runs into the hollow and is thrown across the ring. [angle, half the nose, a flank, depth]
 const KICK = [[62, 7, 24, 0.24]],
-  base = { ...ARENA_PRESETS.tourney, railOpen: true, kicks: KICK, smooth: [[182, 46]] },
+  // exits by the real ones: a corner pocket is about two tops wide or more, the Xtreme door about three to four, and either is deep enough to hold a whole top
+  base = { ...ARENA_PRESETS.tourney, tray: 64, back: 28, railOpen: true, kicks: KICK, smooth: [[182, 46]] },
   over = ARENA_PRESETS.overdrive;
 ARENA_PRESETS.xline = {
   ...base,
   name: 'Rail Square',
   note: 'The rail kicks in at one corner and throws you across. The bare stretch on the left is for resting on.',
 };
-ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: 0.6 };
+ARENA_PRESETS.xtight = { ...base, name: 'Short Rail', note: 'Same square, narrower exits. Long fights.', mouth: 0.78 };
 ARENA_PRESETS.xring = {
   ...over,
   floor: 'bowlwide',
+  mouth: 0.9,
   kicks: [[90, 8, 26, 0.24]],
   smooth: [
     [200, 44],
@@ -31,7 +33,7 @@ ARENA_PRESETS.xinf = {
   name: 'Infinity Loop',
   note: 'Two exits, two rails. A dash comes back round twice as soon.',
   pockets: 2,
-  mouth: 0.7,
+  mouth: 0.92,
   railGaps: [
     [-90, 46],
     [90, 46],
@@ -50,14 +52,14 @@ ARENA_PRESETS.xdrop = {
   ...base,
   name: 'Drop Tower',
   note: 'The kick in the rail throws you into the air. Where you come down is anybody’s guess.',
-  mouth: 0.75,
+  mouth: 0.85,
   hop: 0.55,
 };
 ARENA_PRESETS.xdouble = {
   ...base,
   name: 'Double Line',
   note: 'Every few seconds the centre drops: both tops are drawn in to a second rail.',
-  mouth: 0.75,
+  mouth: 0.85,
   pit: { R: 0.058, every: 9, open: 4, first: 4 },
 };
 ARENA_PRESETS.xgates = {
@@ -65,7 +67,7 @@ ARENA_PRESETS.xgates = {
   name: 'Three Gates',
   note: 'Three knockout corners and a wide mouth. Short, violent fights.',
   pockets: 7,
-  mouth: 0.9,
+  mouth: 1.05,
   kicks: [[98, 7, 24, 0.24]],
   smooth: [[178, 34]],
 };
@@ -113,14 +115,14 @@ Object.assign(P, {
     ...P.xline,
     name: 'Piston Yard',
     note: 'Five pads in the floor. A lit one is about to throw whoever is on it over the middle.',
-    mouth: 0.75,
+    mouth: 0.85,
     gim: 'piston',
   },
   xpop: {
     ...P.xline,
     name: 'Trap Line',
     note: 'There is no rail until somebody runs over the button. Then it springs up for seven seconds, and everything gets faster.',
-    mouth: 0.8,
+    mouth: 0.88,
     dashGap: 1.5,
     gim: 'pop',
   },

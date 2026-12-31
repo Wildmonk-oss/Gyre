@@ -85,6 +85,7 @@ export class RogueBaker extends Baker {
       s = this.sim,
       L = cfg.launch || {},
       first = cfg.pulls?.[0]?.angle ?? r() * 6.283;
+    s.shut = true; // once they are in, the dome is closed over them
     this.defs.forEach((d, i) => {
       const q = cfg.pulls?.[i] || {},
         S = STANCES[q.stance] || STANCES.bank,
