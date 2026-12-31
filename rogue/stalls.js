@@ -2,6 +2,7 @@
 // Brandt turns scrap into parts, Juno takes bets and carries people, Hale runs the train, Mira works metal, Pip pays you back. The rules are in trade.js; this is what you see and press.
 // G: what the game lends this file (app/people.js)
 import { EVENTS } from './data.js';
+import { COATS } from './coats.js';
 import { MOVE_LIST, moveName } from './moves.js';
 import { RINGS, FINGERS } from './rings.js';
 import * as T from './trade.js';
@@ -427,6 +428,7 @@ export function stalls(G) {
       pend(null);
       return map();
     }
+    if (id === 'paint') return paint();
     const B = box(),
       who = MET[id];
     const note = (o) =>
@@ -449,6 +451,41 @@ export function stalls(G) {
         })
         .join('')}</div></div>`;
   }
+  // ---------- Chuy's garage: a coat of chrome or candy for the metal of a blade. The first is on the house ----------
+  const chip = (k) => `<i class="chip" style="--p:${COATS[k].color}"></i>`;
+  function paint(r = null) {
+    open();
+    const { run } = G,
+      b = run.d.build,
+      c = box().n ? 8 : 0;
+    ui.innerHTML =
+      spot('paint') +
+      bar('<button data-a="bench">Workshop</button>') +
+      `${npc('chuy', said(), true, r)}<div class="panel short met"><h2>Chuy’s garage</h2><p class="lead">He paints the metal of ${esc(b.name)}, the top in your hand. It only changes how it looks. ${c ? `Another coat is ${c} scrap.` : 'The first coat is on the house.'}</p><div class="made2">${icon('blade', b.blade)}<p><b>${COATS[b.paint]?.name || 'Bare metal'}</b>${COATS[b.paint]?.note || 'As it came out of the mould.'}</p></div><div class="deals two coats">${Object.entries(
+        COATS,
+      )
+        .map(([k, q]) =>
+          row(`coat:${k}`, q.name, q.note, c ? cost(c) : '', b.paint === k || (c && !has(c)), chip(k), `aria-pressed="${b.paint === k}"`),
+        )
+        .join(
+          '',
+        )}${b.paint ? row('coat:', 'Strip it', 'Back to bare metal, for nothing.') : ''}</div><div class="end"><button class="go" data-a="leave">${box().n ? 'Good as new' : 'Walk on'}</button></div></div>`;
+  }
+  acts.coat = (k) => {
+    const { run } = G,
+      d = run.d,
+      c = box().n ? 8 : 0;
+    if (d.pend?.k !== 'event' || (k && (!COATS[k] || d.scrap < c || d.build.paint === k))) return;
+    if (k) {
+      d.scrap -= c;
+      box().n++;
+      d.build.paint = k;
+      sfx.noise(5200, 0.7, 0.9, 0.35, 'highpass');
+      sfx.tone(1200, 2400, 0.25, 0.14, 'triangle');
+    } else delete d.build.paint;
+    save();
+    paint(k ? 'painted' : null);
+  };
   const rides = () => G.run.draw(['avatar'], () => 0.5) != null;
   const need = (n) => {
     const { run } = G,

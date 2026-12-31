@@ -758,7 +758,7 @@ export function drawPlates(c) {
   const { P, g, R, dir, zc, hh, tilt = 0 } = c,
     { core, top, pitch, on, at, seam, put, n } = P,
     out = new THREE.Group(),
-    S = { metal: new Soup(), main: new Soup(), dark: new Soup(), acc: new Soup() },
+    S = { metal: new Soup(), main: new Soup(), dark: new Soup(), acc: new Soup(), body: new Soup() },
     M = S.metal;
   const far = (r) => Math.max(0, Math.min(1, (r - core) / (top - core))),
     // each plate climbs from its hidden start to its nose, so the nose lies on top of the next one
@@ -792,9 +792,12 @@ export function drawPlates(c) {
           q(r - 0.14, ze - hh * 0.5),
           q(r - b - 0.2, ze - hh * 0.8),
         ];
+      // the first strip is the body of the plate and may be plastic; the bevel, the rim and what is under it are always metal
       if (was)
-        for (let k = 1; k < L.length; k++)
-          dir > 0 ? M.quad(was[k - 1], was[k], L[k], L[k - 1]) : M.quad(L[k - 1], L[k], was[k], was[k - 1]);
+        for (let k = 1; k < L.length; k++) {
+          const to = k === 1 && (g.made === 'shell' || (g.made === 'pair' && i % 2)) ? S.body : M;
+          dir > 0 ? to.quad(was[k - 1], was[k], L[k], L[k - 1]) : to.quad(L[k - 1], L[k], was[k], was[k - 1]);
+        }
       was = L;
     }
     const z = (x, y) => {
@@ -903,7 +906,7 @@ export function drawPlates(c) {
     }
   }
   const metal = M.mesh(c.metal);
-  for (const m of [metal, S.acc.mesh(c.acc, 1), S.dark.mesh(c.dark, 1), S.main.mesh(c.main, 1)]) if (m) out.add(m);
+  for (const m of [metal, S.body.mesh(c.dark, 1), S.acc.mesh(c.acc, 1), S.dark.mesh(c.dark, 1), S.main.mesh(c.main, 1)]) if (m) out.add(m);
   // dents: the outline as it was hit, felt more the nearer a point is to the edge
   const q = metal.geometry.attributes.position,
     P0 = q.array.slice(),

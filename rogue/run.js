@@ -25,6 +25,7 @@ import {
   ASSISTS,
   OWN,
 } from './data.js';
+import { COATS } from './coats.js';
 import { kit, bladeNums, BIT_TYPE, assistOf } from './xparts.js';
 export { BIT_TYPE };
 import { build, clone } from '../parts.js';
@@ -102,7 +103,7 @@ export function assemble(o) {
     rule: X.rule,
     total: X.total,
     assist: ASSISTS[assistOf(o)] ? { ...ASSISTS[assistOf(o)], id: o.assist } : null,
-    look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', up: upgrades(o) },
+    look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', coat: COATS[o.paint] || null, up: upgrades(o) },
   };
   // nudge the thickness until it can stand up
   // and the same metal in every blade, give or take what its line and its weight add (load)
@@ -363,6 +364,7 @@ export function mendSave(d) {
         b.assist = null;
       }
       b.gm = only('gimmick', b.gm);
+      if (b.paint && !COATS[b.paint]) delete b.paint;
       b.charms = only('charm', b.charms);
       b.techs = only('tech', b.techs);
       b.items = only('item', b.items);

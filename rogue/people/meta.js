@@ -1,5 +1,6 @@
 // where the shut eyes and the moved mouth sit on each painting: x, y, wide, tall
 export const META = {
+  chuy_a: { blink: [410, 183, 120, 38], mouth: [424, 264, 93, 49] },
   odile_a: { blink: [340, 240, 231, 96], mouth: [363, 348, 149, 105] },
   odile_b: { blink: [340, 240, 231, 96], mouth: [353, 338, 179, 129] },
   odile_c: { blink: [327, 240, 243, 100], mouth: [358, 348, 155, 105] },

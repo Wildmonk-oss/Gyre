@@ -299,7 +299,7 @@ export const WEIGHTS = {
   },
   low: { name: 'low', note: 'Its weight hangs low: hard to tip over.', spread: 0.95, sink: -1.4 },
   high: { name: 'high', note: 'Its weight sits high: it leans into its hits, and topples sooner.', spread: 1, sink: 1.2 },
-  side: { name: 'to one side', note: 'Its weight is a touch to one side: it wanders, and no two hits are alike.', spread: 0.97, off: 0.35 },
+  side: { name: 'to one side', note: 'Its weight is a touch to one side: it wanders, and no two hits are alike.', spread: 0.97, off: 0.2 },
 };
 // the three lines. Basic is one plain piece. Unique has more of its metal outside, and most have a gimmick built in. Custom is lighter and takes an assist blade under it; the others cannot
 export const LINES = {
@@ -383,6 +383,18 @@ export const BLADES = {
   millwheel: B('Millwheel', 1, 'ring', 'custom', 'rim', { lobes: 12, bevel: 3 }),
   gearwheel: B('Gearwheel', 2, 'ring', 'custom', 'low', { lobes: 7, depth: 0.6 }),
   moonsaw: B('Moonsaw', 2, 'ring', 'custom', 'hub', { left: 1, lobes: 8, depth: 0.7, bevel: 4 }),
+};
+// what each is made of, to look at. The rim is metal on all of them. solid: metal through and through. shell: a plastic body set in a metal rim. pair: every other plate is plastic
+export const madeOf = (id) =>
+  BLADES[id].line === 'basic'
+    ? 'solid'
+    : BLADES[id].line === 'custom' && BLADES[id].s.lobes % 2 === 0 && BLADES[id].s.lobes > 1
+      ? 'pair'
+      : 'shell';
+export const MADE = {
+  solid: 'All metal.',
+  shell: 'A plastic body in a metal rim.',
+  pair: 'Metal and plastic plates in turn, with a metal rim.',
 };
 export const isCustom = (id) => BLADES[id]?.line === 'custom';
 for (const id in BLADES) if (isCustom(id)) CUSTOM.add(id);
@@ -523,7 +535,7 @@ const OPEN = {
 };
 for (const k of Object.keys(LOOKS)) {
   LOOKS[k].reach = OPEN[k] ? 0.93 : 0.985;
-  LOOKS[k].wings = { n: BLADES[k].s.lobes, weight: BLADES[k].weight, line: BLADES[k].line, motif: CARVED[k] };
+  LOOKS[k].wings = { n: BLADES[k].s.lobes, weight: BLADES[k].weight, line: BLADES[k].line, made: madeOf(k), motif: CARVED[k] };
 }
 // The design of that plastic goes with the character, whatever blade it is on (cover.js)
 export const COVERS = {
@@ -924,6 +936,12 @@ export const EVENTS = [
       { t: 'Take the fight she has', note: 'A tougher rival, right now. Double scrap and a better reward.', go: 'elite' },
       { t: 'Keep walking', go: 'none' },
     ],
+  },
+  {
+    id: 'paint',
+    title: 'A garage with the lights on',
+    text: 'Chrome on every hook, eleven coats on the car, and a man with an airbrush who has already seen what is wrong with your top. It changes nothing but how it looks.',
+    opts: [],
   },
   {
     id: 'heap',

@@ -57,4 +57,10 @@ ok(
   !run.d.build.assist && run.d.bag.some((q) => q.k === 'assist') && run.d.bag.some((q) => q.id === yes),
   run.d.bag,
 );
+// paint: any top can wear a coat, it changes nothing but the look, and one that no longer exists is dropped
+const plain = assemble({ ...base }),
+  shiny = assemble({ ...base, paint: 'chrome' });
+ok('a coat of paint only changes the look', shiny.look.coat && !plain.look.coat && build(shiny).m === build(plain).m && build(shiny).Ia === build(plain).Ia);
+run.d.build.paint = 'mud';
+ok('and one there is no tin of is stripped', !mendSave(JSON.parse(JSON.stringify(run.d))).build.paint);
 finish();

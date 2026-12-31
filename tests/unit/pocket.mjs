@@ -25,7 +25,7 @@ function drop(share) {
     r = (ar.polar(a, ar.R) + ar.polar(a, ar.tub.back)) / 2;
   b.s[0] = Math.cos(a) * r;
   b.s[1] = Math.sin(a) * r;
-  b.s[2] = ar.hR - ar.tub.D + b.def.zc + 0.001;
+  b.s[2] = ar.hR + 0.004 + b.def.zc - b.def.zlo; // let go just above the edge, so it finds its own way down
   b.s[3] = b.s[4] = b.s[5] = 0;
   if (share < 1) scaleSpin(b, share);
   q.hook.g[0].was = 0;

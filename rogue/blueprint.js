@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeTopMesh, disposeTree } from '../render.js';
 import { Kit, lathe, ball, plate, horn } from './avatar.js';
+import { COATS } from './coats.js';
 import { assemble } from './run.js';
 import { METALS, METAL, GIMMICKS } from './data.js';
 const V3 = THREE.Vector3,
@@ -561,7 +562,7 @@ export class Board {
     const spec = assemble(build),
       top = makeTopMesh(spec),
       K = new Kit(build.colors, STEEL, 0),
-      two = K.make(STEEL, { metal: 1, two: 1 }),
+      two = K.make(COATS[build.paint]?.color || STEEL, { metal: 2, two: 1 }),
       mat = top.userData.mat,
       pal = build.colors.map(C),
       out = {},
@@ -696,6 +697,7 @@ export class Board {
       build.avatar,
       build.flip,
       build.stage,
+      build.paint,
     ]);
     if (key === this.key) return;
     const was = this.build;
@@ -1043,7 +1045,7 @@ export class Board {
   }
   // a picture for a card: at once if it has been drawn before, otherwise a stand-in that is swapped when its turn comes
   tag(k, id, base, stand) {
-    const key = [k, id, base.colors.join(), base.avatar].join('|'),
+    const key = [k, id, base.colors.join(), base.avatar, base.paint].join('|'),
       u = this.got.get(key);
     if (u) return `<img class="p3" alt="" src="${u}">`;
     if (!this.queue.some((q) => q.key === key))
@@ -1054,6 +1056,7 @@ export class Board {
         base: {
           avatar: base.avatar,
           blade: base.blade,
+          paint: base.paint,
           core: base.core,
           tip: base.tip,
           assist: k === 'all' ? base.assist : undefined,
