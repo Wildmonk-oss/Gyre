@@ -1,7 +1,7 @@
 // The drawing board: the top taken apart on a sheet of paper. The opening picks and the workshop both use it.
 import { Board, PARTS } from '../blueprint.js';
 import { Run, clamp } from '../run.js';
-import { ASSISTS, AVATARS, BUILT, isCustom, GIMMICKS, STARTERS } from '../data.js';
+import { ASSISTS, AVATARS, BLADES, BUILT, LINES, isCustom, GIMMICKS, STARTERS } from '../data.js';
 import { icon, info, setArt } from '../icons.js';
 import { mates } from '../team.js';
 import { $, acts, esc, game, sfx, stage, ui, wide } from './core.js';
@@ -37,7 +37,7 @@ const bigger = () =>
 
 const slotRow = (b, k, spare) => {
   const none = k === 'gimmick' ? !b.gm.length : !b[k];
-  return `<button class="callout${none ? ' empty' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b>${k === 'blade' && BUILT[b.blade] ? `<i>${GIMMICKS[BUILT[b.blade].id].name} built in</i>` : ''}</span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
+  return `<button class="callout${none ? ' empty' : ''}" data-k="${k}" data-a="slotk:${k}" aria-pressed="${k === game.bslot}">${none ? '<i class="none"></i>' : icon(k, k === 'gimmick' ? b.gm[0] : b[k])}<span><small>${SLOT[k]}</small><b>${esc(nameOf(b, k))}</b>${k === 'blade' ? `<i><u class="ln" style="--l:${LINES[BLADES[b.blade].line].band}">${LINES[BLADES[b.blade].line].name}</u>${BUILT[b.blade] ? ` ${GIMMICKS[BUILT[b.blade].id].name} built in` : ''}</i>` : ''}</span>${spare[k] ? `<em>+${spare[k]}<i> spare</i></em>` : ''}</button>`;
 };
 
 export const paper = (b, title, head, side, spare = {}) => {

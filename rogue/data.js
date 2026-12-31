@@ -301,11 +301,34 @@ export const WEIGHTS = {
   high: { name: 'high', note: 'Its weight sits high: it leans into its hits, and topples sooner.', spread: 1, sink: 1.2 },
   side: { name: 'to one side', note: 'Its weight is a touch to one side: it wanders, and no two hits are alike.', spread: 0.97, off: 0.2 },
 };
-// the three lines. Basic is one plain piece. Unique has more of its metal outside, and most have a gimmick built in. Custom is lighter and takes an assist blade under it; the others cannot
+// the three lines, built the way the real ones are. band: the color each goes by.
+// Basic: one piece with metal hooks, so its weight sits nearer the middle. Unique: plastic hooks, so the metal goes to the rim, and there is room for a gimmick.
+// Custom: a chip, a main blade and an assist blade under it, so it stands taller and carries its weight a little high; the others cannot take an assist blade
 export const LINES = {
-  basic: { name: 'Basic', note: 'One solid piece, balanced.', spread: 1, load: 1 },
-  unique: { name: 'Unique', note: 'More metal toward the edge.', spread: 1.03, load: 0.99 },
-  custom: { name: 'Custom', note: 'Lighter, and the only kind that takes an assist blade.', spread: 0.99, load: 0.95 },
+  basic: {
+    name: 'Basic',
+    band: '#4b9bff',
+    note: 'One solid piece with metal hooks. Its weight is near the middle, so it runs steady.',
+    spread: 0.98,
+    load: 1.01,
+    sink: 0,
+  },
+  unique: {
+    name: 'Unique',
+    band: '#ff9a2e',
+    note: 'Plastic hooks, so more of its metal is at the rim: harder hits and a longer spin.',
+    spread: 1.06,
+    load: 1,
+    sink: 0,
+  },
+  custom: {
+    name: 'Custom',
+    band: '#f04fd0',
+    note: 'It comes apart, so it takes an assist blade under it. Taller, and a little top-heavy.',
+    spread: 1,
+    load: 0.95,
+    sink: 0.7,
+  },
 };
 const B = (name, rarity, shape, line, weight, s = {}) => {
   const { name: _, note: __, ...S } = SHAPES[shape],
@@ -319,7 +342,12 @@ const B = (name, rarity, shape, line, weight, s = {}) => {
     shape,
     line,
     weight,
-    s: { ...q, spread: +(W.spread * L.spread).toFixed(3), sink: W.sink || 0, load: +((W.load || 1) * L.load).toFixed(3) },
+    s: {
+      ...q,
+      spread: +(W.spread * L.spread).toFixed(3),
+      sink: +((W.sink || 0) + L.sink).toFixed(2),
+      load: +((W.load || 1) * L.load).toFixed(3),
+    },
   };
 };
 export const BLADES = {
@@ -534,6 +562,7 @@ const OPEN = {
   moonsaw: 1,
 };
 for (const k of Object.keys(LOOKS)) {
+  if (BLADES[k].line === 'custom') LOOKS[k].h = +(LOOKS[k].h + 1.4).toFixed(1); // one layer more
   LOOKS[k].reach = OPEN[k] ? 0.93 : 0.985;
   LOOKS[k].wings = { n: BLADES[k].s.lobes, weight: BLADES[k].weight, line: BLADES[k].line, made: madeOf(k), motif: CARVED[k] };
 }

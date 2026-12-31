@@ -61,3 +61,5 @@ body.nokeys #keys{display:none!important}
 @media(max-width:480px){.setbox{padding:14px;gap:11px;font-size:15px}.setbox label,.setbox .line{grid-template-columns:104px 1fr}.setbox label{grid-template-columns:104px 1fr 30px}.setbox .seg button{font-size:14px}}
 @media(max-aspect-ratio:1/1){#title .mast{margin-top:46px}}
 @media(max-aspect-ratio:1/1){.sheet header p{max-width:calc(100% - 100px)}}
+
+.ln{display:inline-block;background:var(--l);color:#0b0b14!important;font-style:normal;font-weight:700;text-decoration:none;line-height:1.15;padding:1px 7px 2px;margin-right:4px}

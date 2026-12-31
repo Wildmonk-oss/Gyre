@@ -905,6 +905,22 @@ export function drawPlates(c) {
       S[m.m].stud(Q, z, h, dir > 0);
     }
   }
+  // the three hooks the launcher holds it by, round the middle: metal on a Basic blade, plastic on a Unique one, and on a Custom one the bolts of its chip
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU + 0.35,
+      v = ((((dir * a) / pitch) % n) + n) % n,
+      z = (x, y) => face(Math.hypot(x, y), Math.max(v % 1, 0.55)),
+      ro = core + 0.2,
+      w = g.line === 'custom' ? 0.09 : 0.2,
+      Q = [
+        [ro, a - w],
+        [ro + 0.24, a - w * 0.8],
+        [ro + 0.24, a + w * 0.45],
+        [ro, a + w],
+      ].map(([r, t]) => [r * Math.cos(t), r * Math.sin(t)]);
+    S.dark.stud(grown(Q, 0.05), z, 0.07);
+    (g.line === 'basic' ? M : g.line === 'unique' ? S.acc : S.main).stud(Q, z, 0.2);
+  }
   const metal = M.mesh(c.metal);
   for (const m of [metal, S.body.mesh(c.dark, 1), S.acc.mesh(c.acc, 1), S.dark.mesh(c.dark, 1), S.main.mesh(c.main, 1)]) if (m) out.add(m);
   // dents: the outline as it was hit, felt more the nearer a point is to the edge
