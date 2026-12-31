@@ -26,6 +26,48 @@ export const lipPose = () =>
     if (q.decal) q.decal.opacity = 0.22 + 0.75 * (1 - up);
   });
 
+// The tightest seat a wide screen allows: the ring and its side pockets reach from edge to edge, so there is nothing but arena beside it. A wider
+// screen sits lower, because the ring has to stay between the bars above and the bottom of the picture
+const seats = {};
+export function seat(ar, asp, low) {
+  const key = [ar.cfg.name, asp.toFixed(3), low].join();
+  if (seats[key]) return seats[key];
+  const side = [],
+    at = (a, r, z) => [Math.cos(a) * r * 100, Math.sin(a) * r * 100, z];
+  for (let i = 0; i < 72; i++)
+    side.push(at((i / 72) * Math.PI * 2, ar.polar((i / 72) * Math.PI * 2, ar.R) + 0.004, (ar.wall?.top || 0) * 100));
+  if (ar.tub)
+    for (const [a, w] of ar.gap) for (let i = 0; i <= 6; i++) side.push(at(a + (w * i) / 6, ar.polar(a + (w * i) / 6, ar.tub.back), 0));
+  const T = 0.2867,
+    ring = side.slice(0, 72),
+    top = low ? 0.62 : 0.74,
+    foot = low ? -0.72 : -0.62;
+  let best = null;
+  // from the highest seat down: how much of the width each can fill. A lower one is only taken for being clearly fuller
+  for (let el = 0.66; el >= 0.36; el -= 0.02) {
+    const c = Math.cos(el),
+      s = Math.sin(el),
+      deep = (p, d, ty) => d + (p[1] - ty) * c - (p[2] - 4) * s,
+      y = (p, d, ty) => ((p[1] - ty) * s + (p[2] - 4) * c) / (deep(p, d, ty) * T);
+    for (let d = 28; d < 130; d += 0.5) {
+      // where to look, so that the front of the ring sits on its line
+      let lo = -30,
+        hi = 25;
+      const low = (ty) => Math.min(...ring.map((p) => (deep(p, d, ty) > 12 ? y(p, d, ty) : -9)));
+      for (let k = 0; k < 18; k++) {
+        const m = (lo + hi) / 2;
+        if (low(m) > foot) lo = m;
+        else hi = m;
+      }
+      const wide = Math.max(...side.map((p) => (deep(p, d, lo) > 12 ? Math.abs(p[0]) / (deep(p, d, lo) * T * asp) : 9)));
+      if (wide > 0.99 || ring.some((p) => y(p, d, lo) > top)) continue;
+      if (!best || wide > best.wide + 0.03) best = { el, dist: d, tx: 0, ty: lo, tz: 4, wide };
+      break;
+    }
+  }
+  return (seats[key] = best || { el: 0.6, dist: 66, tx: 0, ty: -0.5, tz: 4.6 });
+}
+
 // one fixed seat, with the whole ring in frame and its wide exit toward you. Only a hard blow shakes it
 export function liveCam(dt) {
   const ar = game.bt.ar,
@@ -40,10 +82,8 @@ export function liveCam(dt) {
   cam.tx = 0;
   cam.ty = tall ? 1 : -0.5;
   cam.tz = tall ? -2 : 4.6;
-  cam.dist = Math.max(
-    ((2 * R * Math.sin(cam.el) + 9 * Math.cos(cam.el)) / 0.573) * (low ? 1.12 : 1.2),
-    (2 * R * (tall ? 1.0 : 1.1)) / (0.573 * asp),
-  );
+  if (tall) cam.dist = Math.max(((2 * R * Math.sin(cam.el) + 9 * Math.cos(cam.el)) / 0.573) * 1.2, (2 * R) / (0.573 * asp));
+  else Object.assign(cam, seat(ar, asp, low));
   if (tall && innerHeight < 780 && !document.body.classList.contains('touch'))
     cam.ty += ((38 / innerHeight) * cam.dist * 0.573) / Math.sin(cam.el);
   /* a short upright window: clear of the score */ stage.shake = Math.min(1, Math.max(stage.shake, game.view.shake));
