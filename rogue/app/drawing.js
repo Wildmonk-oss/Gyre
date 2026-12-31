@@ -1,7 +1,7 @@
 // The drawing board: the top taken apart on a sheet of paper. The opening picks and the workshop both use it.
 import { Board, PARTS } from '../blueprint.js';
 import { Run, clamp } from '../run.js';
-import { ASSISTS, AVATARS, BUILT, GIMMICKS, STARTERS } from '../data.js';
+import { ASSISTS, AVATARS, BUILT, isCustom, GIMMICKS, STARTERS } from '../data.js';
 import { icon, info, setArt } from '../icons.js';
 import { mates } from '../team.js';
 import { $, acts, esc, game, sfx, stage, ui, wide } from './core.js';
@@ -27,7 +27,7 @@ export const nameOf = (b, k) =>
     : k === 'gimmick'
       ? b.gm.map((id) => GIMMICKS[id].name).join(' + ') || 'Empty'
       : k === 'assist'
-        ? ASSISTS[b.assist]?.name || 'Empty'
+        ? ASSISTS[b.assist]?.name || (isCustom(b.blade) ? 'Empty' : 'Custom blades only')
         : info({ k, id: b[k] }).name.replace(/ bit$/, '');
 
 // the workshop's page: your three across the top of the drawing, the top itself under them with its parts beside it, and one panel of notes.

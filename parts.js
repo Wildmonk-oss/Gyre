@@ -253,18 +253,18 @@ export function build(spec) {
   const R = contour(b, spec.spin), t = b.thick * MM, ri = bore(b) * MM;
   const zR = (core.h + (tip.lift || 0) + (spec.mods?.lift || 0)) * MM, zB = zR + 4.2 * MM, zM = zB + t / 2;
   // 22% windows and pockets. A mixed blade is an inner ring of one metal with the outer `split` mm in another.
-  const fill = b.fill ?? 0.78, inM = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; let ring = sector(R, ri, t, (b.rho ?? (inM || metal).rho) * fill);
+  const fill = b.fill ?? 0.78, inM = b.body && b.body !== b.metal && b.split > 0 ? METALS[b.body] : null; let ring = sector(R, ri, t, (b.rho ?? (inM || metal).rho) * fill); if (b.spread) { ring.Iz *= b.spread; ring.dI *= b.spread; }      // spread: the metal moved in or out by pockets, at the same weight
   if (inM) { const rs = Math.max(ri + 0.0008, (b.R - b.depth - b.split) * MM), o = sector(R, rs, t, (metal.rho - inM.rho) * fill); ring = { m: ring.m + o.m, Iz: ring.Iz + o.Iz, cx: ring.cx + o.cx, cy: ring.cy + o.cy, dI: ring.dI + o.dI, psi: ring.psi }; }
   const inner = { m: Math.PI * ri * ri * t * 1100 * 0.95 }; inner.Iz = 0.5 * inner.m * ri * ri;
-  const bladeM = ring.m + inner.m, bladeIz = ring.Iz + inner.Iz;
+  const bladeM = ring.m + inner.m, bladeIz = ring.Iz + inner.Iz, zW = zM + (b.sink || 0) * MM;      // sink: how much lower or higher the weight sits than the middle of the blade
   const cm = core.m * 1e-3, cr = 9.2 * MM, coreIz = 0.58 * cm * cr * cr, ct = 7.5 * MM, zC = zR + ct / 2;
   const tm = tip.m * 1e-3, tr = 4.6 * MM, tipIz = 0.5 * tm * tr * tr, zT = zR * 0.55;
   const Q = trimBody(b, spec.trim, R, zB + t, spec.spin);       // moulded plastic on top, or null
   const m = Q ? bladeM + cm + tm + Q.m : bladeM + cm + tm;
-  const zc = Q ? (bladeM * zM + cm * zC + tm * zT + Q.m * Q.z) / m : (bladeM * zM + cm * zC + tm * zT) / m, lean = 1 - (b.poise || 0), cx = (Q ? ring.cx + Q.cx : ring.cx) / m * lean, cy = (Q ? ring.cy + Q.cy : ring.cy) / m * lean;      // poise: how much of an uneven outline is evened out again by pockets on the heavy side
+  const zc = Q ? (bladeM * zW + cm * zC + tm * zT + Q.m * Q.z) / m : (bladeM * zW + cm * zC + tm * zT) / m, lean = 1 - (b.poise || 0), cx = (Q ? ring.cx + Q.cx : ring.cx) / m * lean, cy = (Q ? ring.cy + Q.cy : ring.cy) / m * lean;      // poise: how much of an uneven outline is evened out again by pockets on the heavy side
   const Ia = (Q ? bladeIz + Q.Iz : bladeIz) + coreIz + tipIz - m * (cx * cx + cy * cy);
   const tr2 = (M, Iz, h, z) => Iz / 2 + M * (h * h / 12 + dm.ip(z - zc, 2));
-  const It = tr2(bladeM, bladeIz, t, zM) + tr2(cm, coreIz, ct, zC) + tr2(tm, tipIz, zR, zT) + (Q ? tr2(Q.m, Q.Iz, Q.h, Q.z) : 0);
+  const It = tr2(bladeM, bladeIz, t, zW) + tr2(cm, coreIz, ct, zC) + tr2(tm, tipIz, zR, zT) + (Q ? tr2(Q.m, Q.Iz, Q.h, Q.z) : 0);
   const c = finish(R), top = zB + t;
   const lowerM = cm + tm, lowerIz = coreIz + tipIz, lz = (cm * zC + tm * zT) / lowerM;
   const cc = finish(core.teeth == null ? polygon(core.sides, 7.4, 9.6) : ratchet(core.teeth));

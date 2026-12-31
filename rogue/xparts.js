@@ -740,9 +740,9 @@ export const TRICKS = {
 };
 const WHO = {
   spring: 'swallow tempest nightwing raptor',
-  single: 'twinhorn warhead executioner monolith',
+  single: 'warhead executioner monolith',
   barrage: 'ripsaw gearwheel chainfang grinder hailstorm moonsaw',
-  flywheel: 'halo millwheel ironclad kaleido',
+  flywheel: 'twinhorn halo millwheel ironclad kaleido',
   drink: 'undertow bloodmoon',
   wall: 'rampart bulwark',
   last: 'thorn briar stag voltedge',
@@ -752,13 +752,17 @@ for (const [k, L] of Object.entries(WHO)) for (const id of L.split(' ')) TRICK_O
 // a blade's own three numbers, read off its shape the way the real ones run: deep cuts attack, round rims last, broad and blunt ones hold
 export const bladeNums = (s) => {
   const A = Math.round(Math.min(78, 10 + 17 * s.depth + 8 * Math.max(0, s.rake || 0) + (s.rim === 'rubber' ? 8 : 0))),
-    S = Math.round(Math.max(10, 66 - 18 * s.depth + ((s.R || 24.5) - 24) * 7));
+    S = Math.round(Math.max(10, 66 - 18 * s.depth + ((s.R || 24.5) - 24) * 7 + ((s.spread || 1) - 0.95) * 90));
   return [A, Math.max(8, 105 - A - S), S];
 };
 
+// the blades that take an assist blade (data.js fills this in). On any other, one does nothing
+export const CUSTOM = new Set();
+export const assistOf = (o) => (CUSTOM.has(o.blade) ? o.assist : null);
+
 // ---- everything a build adds up to ---- handed on inside the spec, so the physics, the fight and the words all read the same thing
 export function kit(o, blade) {
-  const A = ASSISTS[o.assist],
+  const A = ASSISTS[assistOf(o)],
     T = TRICKS[TRICK_OF[o.blade]],
     t = TIPS[o.tip],
     c = CORES[o.core],

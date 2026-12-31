@@ -3,7 +3,7 @@ import { Rim, pack, unpack } from './scars.js';
 import { trimPatches, trimOn } from './trim.js';
 import { CORES, TIPS, build, N, METALS, RIMS, bore } from './parts.js';
 import { coverGeometry } from './cover.js';
-import { plan, drawWings } from './wings.js';
+import { plan, drawPlates } from './plates.js';
 import { fitted, aged, wornBowl, wornTile, POSTS, TOOTH, BOWL } from './ringskin.js';
 import { drawBody, drawBase, drawAssist, drawBit, TEETH } from './body.js';
 const S = 100, TAU = Math.PI * 2, V3 = THREE.Vector3;           // scene unit = 1 cm
@@ -207,8 +207,8 @@ export function makeTopMesh(spec) {
   cap.geometry.rotateX(Math.PI / 2); { const q = cap.geometry.attributes, u = q.uv, p = q.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 5.6 + .5, p.getY(i) / 5.6 + .5); } cap.material.side = THREE.DoubleSide; blade.add(cap);
   if (look) {                                                  // the character's own cover, over as much of this blade as its kind of top has plastic
     const h = (wings ? .15 + .04 * tall : .2 + .07 * tall) * .52;   /* the plastic is a thin plate on a thick ring of metal */ coverGeometry(look.cover, { R: base, r0: .78, reach: look.reach, h, dir: spec.spin < 0 ? -1 : 1, at: (a, r) => r < ri + .05 ? z1 : Math.min(z1, shape.top(a, r)) }).forEach((o, i) => { if (o) blade.add(new THREE.Mesh(o, jewel(spec.colors[i], .5, { side: THREE.DoubleSide }))); });
-    if (wings) {                                               // the jagged blades, part of the metal: they go where it goes and dent when it does
-      const o = { side: THREE.DoubleSide }, w = drawWings({ P: wings, g: look.wings, R: d.c.R, zc: shape.belly, hh: (.13 + (z1 - z0) * .09) * (look.build?.thick || 1), tilt: look.build?.tilt || 0, metal: b.rim === 'rubber' ? plas('#26282c', .85, { kind: 'rubber' }) : metal, main: jewel(spec.colors[0], .5, o), dark: jewel(spec.colors[1], .5, o), acc: jewel(spec.colors[2], .5, o) }), bend = shape.rim.userData.reshape;
+    if (wings) {                                               // the plates, part of the metal: they go where it goes and dent when it does
+      const o = { side: THREE.DoubleSide }, w = drawPlates({ P: wings, g: look.wings, R: d.c.R, dir, zc: shape.belly, hh: (.13 + (z1 - z0) * .09) * (look.build?.thick || 1), tilt: look.build?.tilt || 0, metal: b.rim === 'rubber' ? plas('#26282c', .85, { kind: 'rubber' }) : metal, main: jewel(spec.colors[0], .5, o), dark: jewel(spec.colors[1], .5, o), acc: jewel(spec.colors[2], .5, o) }), bend = shape.rim.userData.reshape;
       shape.rim.add(w); shape.rim.userData.reshape = R => { bend(R); w.userData.reshape(R); };
     }
     const zb = z1 + h + .05, post = new THREE.Mesh(new THREE.LatheGeometry([[.98, z1 - .05], [.8, z1 + h * .9], [.6, zb + .02]].map(q => new THREE.Vector2(...q)), 56), jewel(spec.colors[1], .5, { side: THREE.DoubleSide })); post.geometry.rotateX(Math.PI / 2); blade.add(post, badge(spec, zb, jewel, true));

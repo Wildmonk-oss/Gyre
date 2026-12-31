@@ -2,7 +2,7 @@
 import { tiny } from './graph.js';
 import { bitText, assistText, bladeText, change, coreText, NUMS, numsOf, launcherText, moveText } from './plain.js';
 import { contour, N } from '../parts.js';
-import { plan } from '../wings.js';
+import { flat, plan } from '../plates.js';
 import { AVATARS, BLADES, LOOKS, GIMMICKS, CHARMS, TECHS, TIPS, CORES, TIPR, CORER, RAR, ASSISTS } from './data.js';
 import './rarity.js';
 import { MOVE_LIST } from './moves.js';
@@ -33,20 +33,12 @@ function draw(k, id) {
   if (k === 'blade') {
     const b = { ...BLADES[id].s, thick: 6 },
       dir = b.left ? -1 : 1,
-      R = contour(b, dir),
-      P = plan(LOOKS[id].wings, R, dir),
+      P = plan(LOOKS[id].wings, contour(b, dir), dir),
       f = 29 / P.top,
-      d = (L) => `M${L.map(([x, y]) => (x * f).toFixed(1) + ' ' + (-y * f).toFixed(1)).join('L')}z`,
-      c = b.rim === 'rubber' ? '#3a3d46' : '#b8bfca',
-      core = [];
-    for (let i = 0; i < N; i += 4) {
-      const a = (i / N) * 6.2832,
-        r = P.base[i] * 100;
-      core.push([r * Math.cos(a), r * Math.sin(a)]);
-    }
-    const W = Array.from({ length: LOOKS[id].wings.n }, (_, i) => d(P.line(P.W.p).map((q) => P.put(...q, i)))).join('');
+      d = (L) => `M${L.map(([x, y]) => (x * f).toFixed(1) + ' ' + (-y * f).toFixed(1)).join('L')}`,
+      F = flat(P, dir);
     return wrap(
-      `<path d="${W}" fill="${c}" ${ink}/><path d="${d(core)}" fill="${c}" ${ink}/><circle r="13" fill="#e8402a" ${ink}/><circle r="5" fill="#ffd12e" ${ink}/>`,
+      `<path d="${d(F.rim)}z" fill="${b.rim === 'rubber' ? '#3a3d46' : '#b8bfca'}" ${ink}/><path d="${F.seams.map(d).join('')}" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round"/><circle r="15" fill="#e8402a" ${ink}/><circle r="5" fill="#ffd12e" ${ink}/>`,
     );
   }
   if (k === 'tip') {

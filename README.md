@@ -101,7 +101,7 @@ Two can play on one screen with two controllers, a controller and the keyboard, 
 | `rogue/data.js` | every avatar, part, charm, boss and event. Start here to add your own |
 | `docs/reference/beyblade-layout.png` | the layout guide every top is modelled from ([rules](AGENTS.md)) |
 | `body.js` | what tops look like: blade bodies and bases. Looks only. `LOOKS` in `rogue/data.js` says which blade gets which. |
-| `wings.js` | the 3 to 5 jagged blades round the edge of a top, with their inlays, ribs and fins. Looks only. `WING` in `rogue/data.js` says which blade gets which |
+| `plates.js` | the plates of a blade as you see them: wrapped round the edge, nose over the next one, with a creature worked into each (`MOTIF`) and marks for its line and where its weight is. Looks only. `SHAPES`, `WEIGHTS`, `LINES`, `BLADES` and `CARVED` in `rogue/data.js` say which blade is what |
 | `cover.js` | the gem-cut plastic cover on top of a blade: one design per character (`COVERS` in `rogue/data.js`), fitted to any blade's outline |
 | `rogue/run.js` | map, rewards, shop, difficulty, turning a build into a top |
 | `rogue/gimmicks.js` | gimmicks inside the physics, abilities, the rail, and what a brawl does to the tops |

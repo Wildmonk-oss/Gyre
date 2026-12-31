@@ -8,6 +8,7 @@ import {
   COVERS,
   METAL,
   BUILT,
+  isCustom,
   TIPR,
   CORER,
   CHARMS,
@@ -24,9 +25,9 @@ import {
   ASSISTS,
   OWN,
 } from './data.js';
-import { kit, bladeNums, BIT_TYPE } from './xparts.js';
+import { kit, bladeNums, BIT_TYPE, assistOf } from './xparts.js';
 export { BIT_TYPE };
-import { clone } from '../parts.js';
+import { build, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
 import { rng, ARENA_PRESETS as ARENAS_ } from '../physics.js';
 import { MOVE_LIST, DEFAULT_MOVES } from './moves.js';
@@ -100,11 +101,12 @@ export function assemble(o) {
     mods,
     rule: X.rule,
     total: X.total,
-    assist: ASSISTS[o.assist] ? { ...ASSISTS[o.assist], id: o.assist } : null,
+    assist: ASSISTS[assistOf(o)] ? { ...ASSISTS[assistOf(o)], id: o.assist } : null,
     look: { ...LOOKS[o.blade], cover: COVERS[o.avatar] || 'wing', up: upgrades(o) },
   };
   // nudge the thickness until it can stand up
-  const want = 6;
+  // and the same metal in every blade, give or take what its line and its weight add (load)
+  const want = 6 * ((0.0515 * (B.s.load || 1)) / build(spec).m) ** 1.25;
   let best = null;
   for (const k of [1, 0.92, 1.08, 0.84, 1.16, 0.76, 1.26, 0.68]) {
     blade.thick = +clamp(want * k, 3, 10).toFixed(2);
@@ -130,7 +132,7 @@ export function fighter(o, spec, extra = {}) {
     grd = A.st.grd * (0.8 + 0.45 * q.burst);
   {
     const c = CORES[o.core]?.nums || [11, 10, 7],
-      a = ASSISTS[o.assist]?.nums;
+      a = ASSISTS[assistOf(o)]?.nums;
     pow *= 1 + (c[0] - 11) * 0.006 + (a ? (a[0] - 10) * 0.005 : 0);
     hp += (c[1] - 10) * 0.9 + (a ? (a[1] - 5) * 0.5 : 0);
   }
@@ -345,6 +347,7 @@ export function mendSave(d) {
       ok = (k, id) => !!HAS[k]?.[id],
       real = (q) => q && ok(q.k, q.id),
       only = (k, L) => (Array.isArray(L) ? L : []).filter((id) => ok(k, id));
+    const spare = [];
     const fix = (b) => {
       const P = BASIC[FIRST_TOP[b.avatar]] || BASIC.attack;
       for (const [k, v] of [
@@ -354,6 +357,11 @@ export function mendSave(d) {
       ])
         if (!ok(k, b[k])) b[k] = v;
       if (b.assist && !ok('assist', b.assist)) b.assist = null;
+      // only Custom blades take an assist blade now. One on anything else goes back in the bag
+      if (b.assist && !isCustom(b.blade)) {
+        spare.push({ k: 'assist', id: b.assist });
+        b.assist = null;
+      }
       b.gm = only('gimmick', b.gm);
       b.charms = only('charm', b.charms);
       b.techs = only('tech', b.techs);
@@ -407,11 +415,16 @@ export function mendSave(d) {
       if (d.team.length !== TEAM || !d.team[d.me]) {
         delete d.team;
         delete d.me;
-      } else d.team.forEach((t) => fix(t.build));
+      } else
+        d.team.forEach((t, i) => {
+          const n = spare.length;
+          fix(t.build);
+          if (i === d.me) spare.length = n; // the one in your hand has been done
+        });
     }
     // blades used to come in many metals. Spare ones are paid out as scrap
     if (Array.isArray(d.bag)) d.scrap = (d.scrap || 0) + 10 * d.bag.filter((q) => q?.k === 'metal').length;
-    d.bag = (d.bag || []).filter(real);
+    d.bag = [...(d.bag || []).filter(real), ...spare];
     if (d.items) d.items = only('item', d.items);
     if (d.moves) d.moves = only('move', d.moves);
     if (d.launchers) {
@@ -982,6 +995,7 @@ export class Run {
           ['#b5651d', '#f8edd8', '#1d4e4a'],
         ];
         o.colors = AVATARS[o.avatar].colors || pick(r, P);
+        if (!isCustom(o.blade)) o.assist = null;
         if (green) {
           const B = BASIC[pick(r, Object.keys(BASIC))];
           Object.assign(o, { blade: B.blade, core: B.core, tip: B.tip });
@@ -1008,10 +1022,11 @@ export class Run {
     ])
       met[k] = [...met[k], o[k]].slice(-n);
     if ((boss || M0 || wyrm) && act + (boss ? 1 : 0) > 0)
-      o.assist ||= pick(
-        r,
-        Object.keys(ASSISTS).filter((k) => ASSISTS[k].rarity <= act + 2),
-      );
+      if (isCustom(o.blade))
+        o.assist ||= pick(
+          r,
+          Object.keys(ASSISTS).filter((k) => ASSISTS[k].rarity <= act + 2),
+        );
     o.serial = 1 + Math.floor(r() * 9e4);
     o.style = M0
       ? { magnet: 'wall', glass: 'rusher', mimic: 'runner', sleeper: 'brute' }[node.mini]
@@ -1258,7 +1273,15 @@ export class Run {
       assist: ASSISTS,
       core: Object.fromEntries(Object.entries(CORER).map(([k, v]) => [k, { rarity: v }])),
     };
-    const k = pick(r, kinds);
+    let k = pick(r, kinds);
+    // an assist blade is no use to somebody with no Custom blade to put it under
+    if (
+      k === 'assist' &&
+      src !== 'any' &&
+      ![b, ...(d.team || []).map((t) => t.build)].some((q) => isCustom(q.blade)) &&
+      !d.bag.some((q) => q.k === 'blade' && isCustom(q.id))
+    )
+      k = 'blade';
     let L = Object.keys(T[k]).filter(
         (i) =>
           !own(k, i) &&
@@ -1427,7 +1450,7 @@ export class Run {
       if (s === 'skill' && !b.moves.skill) b.moves.skill = q.id;
       else return 'move';
     } else if (q.k === 'gimmick' && b.gm.length < b.slots) b.gm.push(q.id);
-    else if (q.k === 'assist' && !b.assist) b.assist = q.id;
+    else if (q.k === 'assist' && !b.assist && isCustom(b.blade)) b.assist = q.id;
     else {
       d.bag.push({ k: q.k, id: q.id });
       return 'bag';
@@ -1450,8 +1473,11 @@ export class Run {
       old = t[q.k];
       t[q.k] = q.id;
     }
-    if (!assemble(t).ok || (q.k === 'gimmick' && BUILT[t.blade]?.id === q.id)) return false;
-    d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : []));
+    if (!assemble(t).ok || (q.k === 'gimmick' && BUILT[t.blade]?.id === q.id) || (q.k === 'assist' && !isCustom(t.blade))) return false;
+    // the assist blade comes off with the last Custom blade
+    const loose = t.assist && !isCustom(t.blade) ? [{ k: 'assist', id: t.assist }] : [];
+    if (loose.length) t.assist = null;
+    d.bag.splice(i, 1, ...(old ? [{ k: q.k, id: old }] : []), ...loose);
     d.build = t;
     if (q.k === 'blade') d.worn = null;
     return true;
@@ -1464,7 +1490,8 @@ export class Run {
     else t[q.k] = q.id;
     const s = assemble({ ...t, launcher: this.d.launcher });
     const twice = q.k === 'gimmick' && BUILT[t.blade]?.id === q.id;
-    return { ok: s.ok && !twice, twice, spec: s, build: t };
+    const wrong = q.k === 'assist' && !isCustom(t.blade);
+    return { ok: s.ok && !twice && !wrong, twice, wrong, spec: s, build: t };
   }
   nextAct() {
     const d = this.d;

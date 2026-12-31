@@ -1,6 +1,6 @@
 // Everything the run hands out: avatars, moving parts, blades, charms, techniques, rivals and arenas.
 import { METALS, CORES, TIPS } from '../parts.js';
-import { RATCHETS, ASSISTS } from './xparts.js';
+import { RATCHETS, ASSISTS, CUSTOM } from './xparts.js';
 
 // ---- avatars: the spirit that stands up out of a top when two of them meet hard ----
 // size: how big the body is drawn, and nothing else. Set so that everyone you can bind comes out about as big as the rest; bosses are bigger
@@ -256,236 +256,164 @@ for (const [id, side, L] of [
 ])
   for (const k of L.split(' ')) BUILT[k] = { id, side };
 
-// ---- blades: only the shape. Thickness follows from the metal so the weight stays playable ----
-const B = (name, rarity, s) => ({
-  name,
-  rarity,
-  s: { depth: 1.2, rake: 0, edge: 1.1, inner: 15, bevel: 0, span: 0.6, heavy: 0, rim: 'bare', ...s },
-});
+// ---- blades: ten basic shapes, each made a few times over with the weight moved about ----
+// Every one is broad plates wrapped round the edge, one after another, with blunt noses (parts.js, 'sweep'). off: the whole outline sits this many mm to one side. poise: how much of that is evened out again.
+export const SHAPES = {
+  nose: { name: 'One nose', note: 'One big point, and the rest is round.', lobes: 1, R: 25, depth: 2.8, span: 0.45, poise: 0.8 },
+  oval: { name: 'Oval', note: 'Two wide ends, no corners.', lobes: 2, R: 25, depth: 2.4, rake: 0, span: 0, style: 'swell' },
+  twin: { name: 'Twin sweep', note: 'Two huge plates.', lobes: 2, R: 25, depth: 2.9, span: 0.14 },
+  tri: { name: 'Tri sweep', note: 'Three plates.', lobes: 3, R: 24.8, depth: 2.4, span: 0.14 },
+  cant: {
+    name: 'Off-center sweep',
+    note: 'Three plates, set to one side, so one of them hits harder.',
+    lobes: 3,
+    R: 24.5,
+    depth: 2.1,
+    off: 0.6,
+    poise: 0.7,
+  },
+  six: { name: 'Spiral', note: 'Many plates that hit a little all the way round.', lobes: 6, R: 24.6, depth: 1.5, span: 0.16 },
+  duo: { name: 'Big and small', note: 'Tall and short plates in turn.', lobes: 6, R: 24.8, depth: 2, vary: 0.6 },
+  cam: {
+    name: 'Cam',
+    note: 'Nearly round, but off-center, so one side comes round like a push.',
+    lobes: 3,
+    R: 23.9,
+    depth: 0.4,
+    span: 0.6,
+    off: 0.8,
+    poise: 0.92,
+  },
+  shield: { name: 'Shield', note: 'Round, with a few small gaps.', lobes: 4, R: 24.3, depth: 1, span: 0.7 },
+  ring: { name: 'Ring', note: 'As round as they come.', lobes: 9, R: 24.6, depth: 0.4, span: 0.4 },
+};
+// where the metal is. spread: how far out (1 is as the outline has it). sink: how many mm lower or higher. load: how heavy
+export const WEIGHTS = {
+  even: { name: 'even', note: 'Its weight is spread evenly.', spread: 0.95 },
+  rim: { name: 'at the rim', note: 'Its weight is at the rim: spins longer, turns slower.', spread: 1.03 },
+  hub: {
+    name: 'in the middle',
+    note: 'Its weight is in the middle: heavy and hard to shove, but it runs down sooner.',
+    spread: 0.87,
+    load: 1.05,
+  },
+  low: { name: 'low', note: 'Its weight hangs low: hard to tip over.', spread: 0.95, sink: -1.4 },
+  high: { name: 'high', note: 'Its weight sits high: it leans into its hits, and topples sooner.', spread: 1, sink: 1.2 },
+  side: { name: 'to one side', note: 'Its weight is a touch to one side: it wanders, and no two hits are alike.', spread: 0.97, off: 0.35 },
+};
+// the three lines. Basic is one plain piece. Unique has more of its metal outside, and most have a gimmick built in. Custom is lighter and takes an assist blade under it; the others cannot
+export const LINES = {
+  basic: { name: 'Basic', note: 'One solid piece, balanced.', spread: 1, load: 1 },
+  unique: { name: 'Unique', note: 'More metal toward the edge.', spread: 1.03, load: 0.99 },
+  custom: { name: 'Custom', note: 'Lighter, and the only kind that takes an assist blade.', spread: 0.99, load: 0.95 },
+};
+const B = (name, rarity, shape, line, weight, s = {}) => {
+  const { name: _, note: __, ...S } = SHAPES[shape],
+    W = WEIGHTS[weight],
+    L = LINES[line],
+    q = { rake: 0.5, edge: 1.1, inner: 14, bevel: 0, span: 0.2, heavy: 0, rim: 'bare', crisp: 0.3, style: 'sweep', ...S, ...s };
+  if (W.off) Object.assign(q, { off: +((q.off || 0) + W.off).toFixed(2), poise: q.poise ?? 0.6 });
+  return {
+    name,
+    rarity,
+    shape,
+    line,
+    weight,
+    s: { ...q, spread: +(W.spread * L.spread).toFixed(3), sink: W.sink || 0, load: +((W.load || 1) * L.load).toFixed(3) },
+  };
+};
 export const BLADES = {
-  talon: B('Talon', 1, { lobes: 3, R: 24.6, depth: 2.6, rake: 0.62, edge: 1.5, bevel: 8, span: 0.74, wild: 0.25, seed: 3 }),
-  rampart: B('Rampart', 1, { lobes: 6, R: 23.8, depth: 0.8, rake: -0.35, inner: 14, bevel: -4 }),
-  halo: B('Halo', 1, { lobes: 9, R: 25, depth: 0.45, rake: -0.6, inner: 16.5, span: 0.5 }),
-  undertow: B('Undertow', 1, { lobes: 4, R: 24.2, depth: 0.6, rake: -0.5, rim: 'rubber', span: 0.72, left: 1 }),
-  ripsaw: B('Ripsaw', 1, {
-    lobes: 8,
-    R: 24.2,
-    depth: 1.6,
-    rake: 0.9,
-    edge: 1.3,
-    inner: 14,
-    bevel: 5,
-    span: 0.5,
-    style: 'saw',
-    wild: 0.3,
-    seed: 2,
-  }),
-  lotus: B('Lotus', 1, { lobes: 5, R: 24.4, depth: 1.4, rake: -0.15, bevel: 3, style: 'petal' }),
-  twinhorn: B('Twinhorn', 2, { lobes: 2, R: 25, depth: 3.2, rake: 0.35, edge: 1.4, inner: 14.5, bevel: 12, span: 0.8 }),
-  scythe: B('Scythe', 2, { lobes: 4, R: 25, depth: 2.4, rake: 0.7, edge: 1.6, inner: 14.5, bevel: 4, span: 0.5, style: 'scythe' }),
-  thorn: B('Thorn', 2, { lobes: 7, R: 24.6, depth: 2, rake: 0.4, edge: 2, inner: 14, span: 0.4, style: 'spike', wild: 0.4, seed: 4 }),
-  gearwheel: B('Gearwheel', 2, { lobes: 10, R: 24.4, depth: 1.3, edge: 1.3, inner: 14.5, span: 0.5, style: 'gear' }),
-  tempest: B('Tempest', 2, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.2,
-    rake: 0.5,
-    edge: 1.5,
-    inner: 15,
-    bevel: 10,
-    span: 0.6,
-    style: 'wing',
-    wild: 0.3,
-    seed: 5,
-  }),
-  shatterglass: B('Shardline', 3, {
-    lobes: 6,
-    R: 25,
-    depth: 2.3,
-    rake: 0.3,
-    edge: 1.8,
-    inner: 14,
-    span: 0.5,
-    style: 'shard',
-    seed: 17,
-    wild: 0.5,
-  }),
-  crescent: B('Crescent', 3, {
-    lobes: 4,
-    R: 25.4,
-    depth: 2.5,
-    rake: 0.55,
-    edge: 1.7,
-    inner: 14,
-    bevel: -8,
-    span: 0.5,
-    style: 'cusp',
-    wild: 0.35,
-    seed: 12,
-  }),
-  warhead: B('Warhead', 3, {
-    lobes: 3,
-    R: 25,
-    depth: 2.7,
-    rake: 0.3,
-    edge: 1.6,
-    inner: 14,
-    bevel: -6,
-    span: 0.6,
-    heavy: 0.3,
-    style: 'arrow',
-  }),
-  bulwark: B('Bulwark', 1, { lobes: 8, R: 24, depth: 0.9, inner: 14, span: 0.6, style: 'bump' }),
-  anvilhead: B('Anvilhead', 1, { lobes: 4, R: 24.2, depth: 1.3, rake: -0.2, inner: 14, span: 0.8 }),
-  razorwind: B('Razorwind', 1, {
-    lobes: 5,
-    R: 24.6,
-    depth: 1.7,
-    rake: 0.75,
-    edge: 1.6,
-    inner: 14.5,
-    bevel: 4,
-    span: 0.45,
-    style: 'hook',
-    wild: 0.35,
-    seed: 6,
-  }),
-  swallow: B('Swallow', 1, {
-    lobes: 3,
-    R: 24.8,
-    depth: 1.8,
-    rake: 0.6,
-    edge: 1.4,
-    inner: 15,
-    span: 0.5,
-    style: 'wing',
-    wild: 0.3,
-    seed: 9,
-  }),
-  ironclad: B('Ironclad', 2, { lobes: 12, R: 24.4, depth: 0.6, inner: 14, span: 0.6, style: 'wave' }),
-  mammoth: B('Mammoth', 2, { lobes: 6, R: 25, depth: 2, edge: 1.3, inner: 14, bevel: 6, span: 0.7, style: 'duo' }),
-  stiletto: B('Stiletto', 2, { lobes: 6, R: 24.8, depth: 1.9, rake: 0.5, edge: 2.1, inner: 14.5, span: 0.3, style: 'twin' }),
-  comet: B('Comet', 2, {
-    lobes: 4,
-    R: 25,
-    depth: 2,
-    rake: 0.6,
-    edge: 1.5,
-    inner: 14.5,
-    bevel: 5,
-    span: 0.5,
-    style: 'flame',
-    wild: 0.35,
-    seed: 7,
-  }),
-  siege: B('Siege Engine', 3, { lobes: 5, R: 25.2, depth: 2.2, edge: 1.4, inner: 14, bevel: 8, span: 0.75, style: 'arrow' }),
-  vector: B('Vector', 3, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.5,
-    rake: 0.75,
-    edge: 1.8,
-    inner: 14.5,
-    bevel: 5,
-    span: 0.5,
-    style: 'scythe',
-    wild: 0.3,
-    seed: 15,
-  }),
-  // ---- the rough lot: no two teeth alike, all of them balanced ----
-  scrapjaw: B('Scrapjaw', 1, { lobes: 5, R: 24.8, depth: 2.6, inner: 13.5, bevel: 4, style: 'cleaver', wild: 0.5, seed: 3 }),
-  brokencrown: B('Broken Crown', 1, { lobes: 4, R: 24.8, depth: 2.6, inner: 13, bevel: -4, style: 'jag', wild: 0.55, seed: 11 }),
-  briar: B('Briar', 1, { lobes: 6, R: 24.8, depth: 2.2, inner: 13.5, bevel: 3, style: 'barb', wild: 0.4, seed: 5 }),
-  shiv: B('Shiv', 1, { lobes: 3, R: 24.8, depth: 2.5, inner: 13.5, bevel: 5, style: 'jag', wild: 0.4, seed: 23 }),
-  chainfang: B('Chainfang', 2, { lobes: 12, R: 24.8, depth: 1.9, inner: 13.5, bevel: 4, style: 'rip', wild: 0.3, seed: 8 }),
-  voltedge: B('Voltedge', 2, { lobes: 5, R: 25.2, depth: 2.5, inner: 13.5, bevel: 6, style: 'bolt', wild: 0.4, seed: 14 }),
-  stag: B('Stagbreaker', 2, { lobes: 4, R: 25.2, depth: 2.9, inner: 13, bevel: 6, style: 'antler', wild: 0.45, seed: 9 }),
-  grinder: B('Bonegrinder', 2, { lobes: 8, R: 25, depth: 2.1, inner: 13, bevel: 7, style: 'rip', wild: 0.5, seed: 31 }),
-  raptor: B('Raptor', 3, { lobes: 3, R: 25.4, depth: 2.8, inner: 13.5, bevel: 8, style: 'rake3', wild: 0.3, seed: 6 }),
-  faultline: B('Faultline', 3, { lobes: 6, R: 25.4, depth: 2.8, inner: 13, bevel: 4, style: 'jag', wild: 0.7, seed: 42 }),
-  executioner: B('Executioner', 3, { lobes: 3, R: 25.4, depth: 3.0, inner: 13, bevel: 9, style: 'cleaver', wild: 0.45, seed: 19 }),
-  hailstorm: B('Hailstorm', 3, { lobes: 7, R: 25.4, depth: 2.5, inner: 13.5, bevel: 5, style: 'barb', wild: 0.7, seed: 27 }),
-  // ---- plain geometry: stars, slabs, stairs, scoops ----
-  hexbolt: B('Hexbolt', 1, { lobes: 6, R: 24.4, depth: 1.7, inner: 13.5, bevel: -3, span: 0, style: 'poly' }),
-  millwheel: B('Millwheel', 1, { lobes: 8, R: 24.6, depth: 1.8, inner: 14, bevel: 3, style: 'scoop' }),
-  ziggurat: B('Ziggurat', 1, { lobes: 4, R: 24.6, depth: 2.3, inner: 13.5, bevel: -5, style: 'stair' }),
-  starfall: B('Starfall', 1, { lobes: 5, R: 25, depth: 3, edge: 1.6, inner: 13.5, bevel: 5, style: 'star' }),
-  ironbloom: B('Ironbloom', 1, { lobes: 3, R: 24.8, depth: 2.8, inner: 13.5, bevel: 4, style: 'petal' }),
-  nightwing: B('Nightwing', 2, { lobes: 4, R: 25, depth: 2.7, edge: 1.6, inner: 13.5, bevel: 5, style: 'bat' }),
-  monolith: B('Monolith', 2, { lobes: 4, R: 25, depth: 3, inner: 13, bevel: -6, style: 'poly' }),
-  moonsaw: B('Moonsaw', 2, { lobes: 10, R: 24.8, depth: 1.8, edge: 1.7, inner: 14, bevel: 4, style: 'star', left: 1 }),
-  leviathan: B('Leviathan', 2, { lobes: 5, R: 25.2, depth: 2.6, inner: 13.5, bevel: 6, style: 'scoop' }),
-  kaleido: B('Kaleido', 3, { lobes: 8, R: 25.2, depth: 2.3, edge: 1.8, inner: 13.5, bevel: 5, style: 'star', vary: 0.5 }),
-  pagoda: B('Pagoda', 3, { lobes: 3, R: 25.4, depth: 3, inner: 13, bevel: 7, style: 'stair' }),
-  bloodmoon: B('Bloodmoon', 3, { lobes: 3, R: 25.4, depth: 3, edge: 1.8, inner: 13, bevel: 7, style: 'bat', left: 1 }),
+  // tri
+  talon: B('Talon', 1, 'tri', 'unique', 'rim', { bevel: 8 }),
+  raptor: B('Raptor', 3, 'tri', 'custom', 'hub', { R: 25, depth: 2.6, bevel: 8 }),
+  shiv: B('Shiv', 1, 'tri', 'basic', 'low', { depth: 2.1, span: 0.26, bevel: 5 }),
+  bloodmoon: B('Bloodmoon', 3, 'tri', 'basic', 'rim', { left: 1, R: 25.2, depth: 2.6, bevel: 7 }),
   // only: never drawn at random. You take it off the dragon.
-  skyrend: B('Skyrend', 3, {
-    lobes: 3,
-    R: 25.4,
-    depth: 2.6,
-    rake: 0.6,
-    edge: 1.8,
-    inner: 14.5,
-    bevel: 7,
-    span: 0.55,
-    style: 'drake',
-    only: 1,
-  }),
+  skyrend: B('Skyrend', 3, 'tri', 'unique', 'side', { only: 1, R: 25.2, depth: 2.5, bevel: 7 }),
+  pagoda: B('Pagoda', 3, 'tri', 'unique', 'high', { span: 0.4, depth: 2, bevel: 7 }),
+  vector: B('Vector', 3, 'tri', 'custom', 'rim', { rake: 0.7, span: 0.1, bevel: 5 }),
+  // cant
+  voltedge: B('Voltedge', 2, 'cant', 'basic', 'even', { bevel: 6 }),
+  scythe: B('Scythe', 2, 'cant', 'unique', 'rim', { rake: 0.7, off: 0.7, bevel: 4 }),
+  comet: B('Comet', 2, 'cant', 'unique', 'low', { depth: 1.9, bevel: 5 }),
+  swallow: B('Swallow', 1, 'cant', 'custom', 'hub', { off: 0.45, depth: 1.8 }),
+  tempest: B('Tempest', 2, 'cant', 'custom', 'rim', { off: 0.8, R: 24.7, bevel: 10 }),
+  // nose
+  warhead: B('Warhead', 3, 'nose', 'basic', 'side', { bevel: -6 }),
+  executioner: B('Executioner', 3, 'nose', 'basic', 'low', { depth: 3.1, R: 25.2, bevel: 9 }),
+  monolith: B('Monolith', 2, 'nose', 'basic', 'hub', { span: 0.6, depth: 2.4, bevel: -6 }),
+  // twin
+  twinhorn: B('Twinhorn', 2, 'twin', 'basic', 'rim', { depth: 3.1, bevel: 12 }),
+  crescent: B('Crescent', 3, 'twin', 'unique', 'low', { depth: 2.6, span: 0.24, bevel: -8 }),
+  nightwing: B('Nightwing', 2, 'twin', 'custom', 'rim', { rake: 0.65, bevel: 5 }),
+  stag: B('Stagbreaker', 2, 'twin', 'custom', 'side', { depth: 2.9, bevel: 6 }),
+  // six
+  chainfang: B('Chainfang', 2, 'six', 'basic', 'even', { lobes: 7, depth: 1.4, bevel: 4 }),
+  grinder: B('Bonegrinder', 2, 'six', 'basic', 'low', { lobes: 5, depth: 1.7, bevel: 7 }),
+  hailstorm: B('Hailstorm', 3, 'six', 'basic', 'rim', { depth: 1.7, R: 24.8, bevel: 5 }),
+  ripsaw: B('Ripsaw', 1, 'six', 'basic', 'hub', { lobes: 8, depth: 1.3, bevel: 5 }),
+  stiletto: B('Stiletto', 2, 'six', 'unique', 'hub', { lobes: 5, depth: 1.6 }),
+  razorwind: B('Razorwind', 1, 'six', 'unique', 'rim', { lobes: 7, rake: 0.7, bevel: 4 }),
+  // oval
+  leviathan: B('Leviathan', 2, 'oval', 'unique', 'low', { bevel: 6 }),
+  ironbloom: B('Ironbloom', 1, 'oval', 'basic', 'even', { depth: 2.1, bevel: 4 }),
+  lotus: B('Lotus', 1, 'oval', 'custom', 'rim', { depth: 1.7, bevel: 3 }),
+  starfall: B('Starfall', 1, 'oval', 'custom', 'high', { depth: 2.6, bevel: 5 }),
+  // duo
+  scrapjaw: B('Scrapjaw', 1, 'duo', 'basic', 'hub', { bevel: 4 }),
+  brokencrown: B('Broken Crown', 1, 'duo', 'unique', 'low', { lobes: 4, depth: 2.2, bevel: -4 }),
+  shatterglass: B('Shardline', 3, 'duo', 'unique', 'rim', { depth: 1.8 }),
+  faultline: B('Faultline', 3, 'duo', 'unique', 'side', { lobes: 4, vary: 0.5, R: 25, bevel: 4 }),
+  briar: B('Briar', 1, 'duo', 'basic', 'rim', { vary: 0.75, bevel: 3 }),
+  kaleido: B('Kaleido', 3, 'duo', 'custom', 'rim', { lobes: 8, depth: 1.8, bevel: 5 }),
+  thorn: B('Thorn', 2, 'duo', 'custom', 'even', { lobes: 4, vary: 0.7 }),
+  // cam
+  undertow: B('Undertow', 1, 'cam', 'basic', 'rim', { left: 1, rim: 'rubber' }),
+  bulwark: B('Bulwark', 1, 'cam', 'basic', 'hub', { off: 0.7 }),
+  hexbolt: B('Hexbolt', 1, 'cam', 'unique', 'low', { off: 0.9, lobes: 6, bevel: -3 }),
+  ironclad: B('Ironclad', 2, 'cam', 'custom', 'rim', { off: 0.6 }),
+  // shield
+  rampart: B('Rampart', 1, 'shield', 'basic', 'even', { bevel: -4 }),
+  anvilhead: B('Anvilhead', 1, 'shield', 'unique', 'low', { depth: 1.2 }),
+  siege: B('Siege Engine', 3, 'shield', 'unique', 'rim', { lobes: 5, depth: 1.4, span: 0.6, bevel: 8 }),
+  ziggurat: B('Ziggurat', 1, 'shield', 'unique', 'high', { span: 0.62, bevel: -5 }),
+  mammoth: B('Mammoth', 2, 'shield', 'unique', 'hub', { lobes: 3, depth: 1.3, bevel: 6 }),
+  // ring
+  halo: B('Halo', 1, 'ring', 'basic', 'rim'),
+  millwheel: B('Millwheel', 1, 'ring', 'custom', 'rim', { lobes: 12, bevel: 3 }),
+  gearwheel: B('Gearwheel', 2, 'ring', 'custom', 'low', { lobes: 7, depth: 0.6 }),
+  moonsaw: B('Moonsaw', 2, 'ring', 'custom', 'hub', { left: 1, lobes: 8, depth: 0.7, bevel: 4 }),
 };
+export const isCustom = (id) => BLADES[id]?.line === 'custom';
+for (const id in BLADES) if (isCustom(id)) CUSTOM.add(id);
 
-// ---- the jagged blades round the edge, 3 to 5 to a top: [how many, how deep the notches cut as a share of the radius, shape (wings.js)] ----
-// Attack cuts deep, defence is a wall with bites out of it, stamina stays close to round. Looks only, like the bodies below.
-const WING = {
-  talon: [3, 0.37, 'claw'],
-  rampart: [4, 0.23, 'ram'],
-  halo: [5, 0.2, 'fin'],
-  undertow: [4, 0.26, 'scythe'],
-  ripsaw: [5, 0.31, 'flame'],
-  lotus: [5, 0.28, 'feather'],
-  twinhorn: [4, 0.36, 'stag'],
-  scythe: [4, 0.37, 'scythe'],
-  thorn: [5, 0.32, 'sword'],
-  gearwheel: [5, 0.23, 'ram'],
-  tempest: [3, 0.36, 'feather'],
-  shatterglass: [4, 0.34, 'sword'],
-  crescent: [4, 0.36, 'scythe'],
-  warhead: [3, 0.34, 'axe'],
-  bulwark: [5, 0.21, 'axe'],
-  anvilhead: [4, 0.25, 'axe'],
-  razorwind: [5, 0.33, 'scythe'],
-  swallow: [3, 0.34, 'scythe'],
-  ironclad: [5, 0.21, 'fin'],
-  mammoth: [3, 0.3, 'stag'],
-  stiletto: [5, 0.32, 'claw'],
-  comet: [4, 0.36, 'flame'],
-  siege: [5, 0.28, 'ram'],
-  vector: [3, 0.37, 'sword'],
-  scrapjaw: [4, 0.32, 'claw'],
-  brokencrown: [4, 0.33, 'stag'],
-  briar: [5, 0.33, 'claw'],
-  shiv: [3, 0.36, 'flame'],
-  chainfang: [5, 0.31, 'drake'],
-  voltedge: [5, 0.34, 'flame'],
-  stag: [4, 0.38, 'stag'],
-  grinder: [4, 0.28, 'claw'],
-  raptor: [3, 0.38, 'claw'],
-  faultline: [3, 0.36, 'stag'],
-  executioner: [3, 0.36, 'axe'],
-  hailstorm: [5, 0.34, 'sword'],
-  hexbolt: [3, 0.26, 'ram'],
-  millwheel: [4, 0.26, 'fin'],
-  ziggurat: [4, 0.26, 'ram'],
-  starfall: [5, 0.34, 'sword'],
-  ironbloom: [3, 0.31, 'feather'],
-  nightwing: [4, 0.36, 'drake'],
-  monolith: [4, 0.26, 'axe'],
-  moonsaw: [5, 0.33, 'claw'],
-  leviathan: [4, 0.33, 'drake'],
-  kaleido: [4, 0.34, 'feather'],
-  pagoda: [3, 0.32, 'ram'],
-  bloodmoon: [3, 0.38, 'drake'],
-  skyrend: [3, 0.38, 'drake'],
-};
+// ---- the creature worked into each blade's plates (plates.js, MOTIF): the fighters', and from shrimp on, some who are still to come ----
+const CARVED = {};
+for (const [m, L] of [
+  ['claw', 'talon grinder'],
+  ['falcon', 'raptor tempest'],
+  ['hornet', 'shiv voltedge hailstorm'],
+  ['moth', 'bloodmoon crescent moonsaw'],
+  ['dragon', 'skyrend pagoda comet'],
+  ['feather', 'vector swallow nightwing razorwind'],
+  ['flame', 'scythe ripsaw'],
+  ['boar', 'warhead executioner'],
+  ['jackal', 'monolith'],
+  ['bull', 'twinhorn stag'],
+  ['sting', 'chainfang stiletto'],
+  ['snake', 'leviathan undertow'],
+  ['petal', 'ironbloom lotus thorn'],
+  ['crown', 'starfall brokencrown'],
+  ['badger', 'scrapjaw faultline'],
+  ['glyph', 'shatterglass ziggurat'],
+  ['thorn', 'briar'],
+  ['fox', 'kaleido halo'],
+  ['knight', 'bulwark ironclad rampart'],
+  ['beetle', 'hexbolt mammoth'],
+  ['gill', 'anvilhead gearwheel'],
+  ['shrimp', 'siege millwheel'],
+])
+  for (const k of L.split(' ')) CARVED[k] = m;
 
 // ---- what each blade is drawn like. Looks only: the simulator keeps the real shape, so none of this changes a battle.
 // body: a cross-section from body.js. How high it stands is its build, below.
@@ -595,8 +523,7 @@ const OPEN = {
 };
 for (const k of Object.keys(LOOKS)) {
   LOOKS[k].reach = OPEN[k] ? 0.93 : 0.985;
-  const [n, deep, kind] = WING[k];
-  LOOKS[k].wings = { n, deep, kind };
+  LOOKS[k].wings = { n: BLADES[k].s.lobes, weight: BLADES[k].weight, line: BLADES[k].line, motif: CARVED[k] };
 }
 // The design of that plastic goes with the character, whatever blade it is on (cover.js)
 export const COVERS = {
