@@ -79,6 +79,8 @@ const PAY = {
   anchor: { d: 0.07, v: 0.9, after: 0 },
   ghost: { d: 0.1, v: 0.8, after: 2.5 },
 };
+// newtons on an ordinary ratchet that knock one of its three pins loose
+const KNOCK = 150;
 export class Gimmicks {
   constructor(sim, cfg) {
     this.sim = sim;
@@ -438,14 +440,21 @@ export class Gimmicks {
     return true;
   }
   // the three pins that hold a top together: n more slip, or one clicks home. A blow can loosen the last one but never take it: that is what the Burst Strike is for
-  pin(b, n) {
+  pin(b, n, why) {
     const s = this.sim,
       was = b.clicks;
     b.clicks = clamp(b.clicks + n, 0, Math.max(2, b.clicks));
     b.lockPhi = b.clicks / 3;
     b.slip = 0;
-    if (b.clicks > was) s.events.push({ type: 'click', t: s.t, a: b.id, n: b.clicks });
+    if (b.clicks > was) s.events.push({ type: 'click', t: s.t, a: b.id, n: b.clicks, why });
     else if (b.clicks < was) this.say(b, 'relock', { n: b.clicks });
+  }
+  // a solid knock on the ratchet itself, under the blade, works the lock loose: how hard it has to be goes by how well that ratchet holds. With two pins gone, the third takes the top apart
+  knocked(b, peak, s) {
+    if (!s.burstsOn || s.t < 1.5 || s.t - (b.ratT ?? -9) < 0.6 || peak < KNOCK * (b.def.lock / 0.06)) return;
+    b.ratT = s.t;
+    if (b.clicks < 2) this.pin(b, 1, 'ratchet');
+    else s.burst(b);
   }
   effects(s, dt) {
     // the Magnet Man's top never stops pulling
@@ -867,6 +876,8 @@ export class Gimmicks {
         p = this.pre[i],
         o = s.bodies[i ? 0 : 1];
       if (!q || !b.active || !b.alive || q.split) continue;
+      if (e.part?.[e.a === b.id ? 0 : 1] === 'core') this.knocked(b, e.peak, s);
+      if (!b.alive) continue;
       if (e.peak > 180) {
         q.hits++;
         q.knock = s.t;

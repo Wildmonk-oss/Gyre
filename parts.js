@@ -209,6 +209,13 @@ function sector(R, ri, t, rho) {            // extruded ring between ri and R(th
   }
   const k = rho * t; return { m: m * k, Iz: Iz * k, cx: cx * k, cy: cy * k, dI: 0.5 * dm.hypot(sxx, sxy) * k, psi: 0.5 * dm.atan2(sxy, sxx) };
 }
+// Gyromancer: a ratchet as it is drawn (body.js, drawBase), a round block with as many blunt teeth standing out of its side as its name says. A smooth one has nothing to catch
+export const RATCHET = 10.8;
+function ratchet(n) {
+  const R = new Float64Array(N), ro = Math.min(RATCHET * 1.17, RATCHET + 2.4), w = n ? Math.min(0.34, 1.05 / n) : 0, e = Math.min(0.09, w * 0.4);
+  for (let i = 0; i < N; i++) { let k = 0; if (n) { const p = TAU / n; let a = (i / N * TAU) % p; if (a > p / 2) a -= p; k = Math.max(0, Math.min(1, (w - Math.abs(a)) / e)); } R[i] = (RATCHET + (ro - RATCHET) * k * k * (3 - 2 * k)) * MM; }
+  return R;
+}
 function finish(R) {                        // slope tables for contact normals
   const cn = new Float64Array(N), sn = new Float64Array(N), cs = new Float64Array(N), si = new Float64Array(N);
   let max = 0, min = 1, d = TAU / N;
@@ -257,7 +264,7 @@ export function build(spec) {
   const It = tr2(bladeM, bladeIz, t, zM) + tr2(cm, coreIz, ct, zC) + tr2(tm, tipIz, zR, zT) + (Q ? tr2(Q.m, Q.Iz, Q.h, Q.z) : 0);
   const c = finish(R), top = zB + t;
   const lowerM = cm + tm, lowerIz = coreIz + tipIz, lz = (cm * zC + tm * zT) / lowerM;
-  const cc = finish(polygon(core.sides, 7.4, 9.6));
+  const cc = finish(core.teeth == null ? polygon(core.sides, 7.4, 9.6) : ratchet(core.teeth));
   const tipRings = tip.rings.map(([rd, rf, z]) => ({ rd: rd * MM, rf: rf * MM, z: (z + rf) * MM, mu: tip.mu * (tip.hand ? spec.spin * tip.hand > 0 ? .8 : 1.2 : 1), E: tip.E, tip: true, free: !!tip.free }));
   // form drag: a lobed disc behaves like a rough rotor. Cm adds to the smooth-disc skin friction.
   // 0.045 covers skin friction on the rim edge (2 pi t/R Cf, about 0.03) and surface roughness.

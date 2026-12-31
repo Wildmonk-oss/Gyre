@@ -453,7 +453,7 @@ function lateSay(e) {
     if (e.n < 3)
       call(
         last ? (mine ? 'Your last pin' : 'Last pin') : mine ? 'You lose a pin' : 'Pin loose',
-        last && !mine ? 'Land a heavy to burst them' : '',
+        last && !mine ? 'Land a heavy to burst them' : e.why ? 'Hit on the ratchet' : '',
         last ? 1300 : 700,
         true,
       );
