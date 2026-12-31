@@ -148,3 +148,6 @@ body.stasis #abs.live{display:none}#pad.live button{transition:none}#pad.live .f
 @media(max-aspect-ratio:1/1){.bits .seg .p3,.bits .seg .p3w,.bits .seg .p3w svg{width:54px;height:54px}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){.bits .seg button{flex-direction:row;gap:8px;text-align:left}.bits .seg .p3,.bits .seg .p3w,.bits .seg .p3w svg{width:40px;height:40px}}
 .bits .seg .p3{transform:scale(1.55);margin:2px 0}
+/* a Balance top's boost: the button it is for */
+#keys .up{color:#fff;text-shadow:0 0 10px var(--bc),0 0 4px var(--bc)}#keys .up kbd,body.kit #keys .up kbd{border-color:var(--bc);box-shadow:0 0 12px var(--bc);color:#fff}#pad button.up,body.kit #pad button.up{outline:5px solid var(--bc);outline-offset:3px;opacity:1}
+#keys :is(.l,.h),#pad :is([data-k=l],[data-k=h]){--bc:#ff8a1a}#keys .d,#pad [data-k=d]{--bc:#25eaff}#keys .g,#pad [data-k=g]{--bc:#ae5cff}

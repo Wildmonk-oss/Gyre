@@ -763,6 +763,7 @@ export const assistOf = (o) => (CUSTOM.has(o.blade) ? o.assist : null);
 // ---- what the top's own numbers make of its fighter ----
 // Attack: every blow does more, but swings cost more spin, and some of that is gone even when they land. Stamina: dashes come round sooner and swings are cheaper.
 // Defence: takes less from every hit, and the guard holds longer, gives less away and grows back faster, at a little speed. A top that is short of one is that much worse at it.
+// Balance: nothing by itself, but the nearer the three are to each other the more it gets for changing what it does.
 const TYPICAL = [
     [82, 35],
     [62, 32],
@@ -782,6 +783,7 @@ export function makeOf(total) {
     guard: r2(1 + 0.4 * d), // how well a block holds, and how fast it grows back
     chip: r2(Math.max(0.03, 0.12 * (1 - 0.6 * d))), // what gets through one
     spd: r2(1 - 0.05 * d + 0.03 * k),
+    flow: r2(Math.max(0, Math.min(1, (1.25 - (Math.max(a, d, s) - Math.min(a, d, s))) / 0.75))), // how even the three are, 0 to 1: Balance (FLOW in fight.js)
   };
 }
 

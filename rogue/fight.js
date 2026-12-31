@@ -29,6 +29,9 @@ export const BODY = 3.2,
 const SAME = 3;
 // a press is kept this long, and goes off the moment it can
 export const KEEP = 15;
+// Balance: each thing done sets up a different one. Block and the next swing is harder, land one and the next dash is ready, dash and the guard is stronger.
+// One at a time, for about a second (len, frames). How much of it a top gets is o.make.flow
+export const FLOW = { len: 60, swing: 0.2, dash: 0.9, guard: 0.6 };
 // ---- the shield ----
 // Smash rules: it shrinks while you hold it and with every blow it takes, grows back while it is down, and leaves whoever breaks theirs reeling. Shares of a full one, in per cent, a frame
 export const SHIELD = { drain: 0.33, grow: 0.25, broken: 84 };
@@ -116,6 +119,9 @@ class F {
       walled2: 0,
       held: 0,
       rep: 0,
+      boost: null,
+      boostT: 0,
+      lit: 1,
     });
     const T = (this.T = new Set(o.tech)),
       C = (this.C = new Set(o.charm)),
@@ -558,7 +564,20 @@ export class Fight {
     if (q.inv > 0) return 'free';
     if (q.st === 'h' && (this.arm(q, 'l1') || q.G.has('mail'))) return 'armor';
     if (q.st === 'sp' && q.spk === 'cinderhorn') return 'armor';
-    return null;
+    if (q.lit > 1 && (q.st[0] === 'l' || q.st === 'h')) return 'swing';
+    return q.boost || null;
+  }
+  flow(q, k) {
+    const n = this.live && q.st !== 'ko' ? q.o.make?.flow || 0 : 0;
+    if (!n) return;
+    if (q.boost !== k) this.emit('flow', { i: q.i, to: k, x: q.x });
+    q.boost = k;
+    q.boostT = FLOW.len;
+    if (k === 'dash' && q.dcd > 0) q.dcd = Math.round(q.dcd * (1 - FLOW.dash * n));
+  }
+  // what the boost they have now is worth to this, 0 if it is for something else
+  worth(q, k) {
+    return q.boost === k ? FLOW[k] * (q.o.make?.flow || 0) : 0;
   }
   shatter(o, x, v = 0) {
     this.emit('crush', { i: o.i, x });
@@ -577,7 +596,11 @@ export class Fight {
     q.air = 0;
     q.swung = false;
     q.held = 0;
-    if (st[0] === 'l' || st === 'h') this.sig('begin', q, st);
+    if (st[0] === 'l' || st === 'h') {
+      q.lit = 1 + this.worth(q, 'swing');
+      if (q.lit > 1) q.boost = null;
+      this.sig('begin', q, st);
+    }
   }
   act(q, o, I) {
     if (q.st === 'guard' || q.st === 'dash') q.rep = 0;
@@ -753,6 +776,7 @@ export class Fight {
       q.buf = null;
       this.go(q, 'dash');
       this.emit('dash', { i: q.i });
+      this.flow(q, 'guard');
       return;
     }
     if (q.buf === 'h') {
@@ -766,7 +790,7 @@ export class Fight {
     if (I.g) {
       if (q.st !== 'guard') this.go(q, 'guard');
       if (this.P) {
-        q.guard -= (SHIELD.drain * (q.fs === 'guardian' ? 0.5 : 1)) / (q.o.make?.guard || 1);
+        q.guard -= (SHIELD.drain * (q.fs === 'guardian' ? 0.5 : 1)) / ((q.o.make?.guard || 1) * (1 + this.worth(q, 'guard')));
         if (q.guard <= 0) return this.shatter(q, q.x);
       }
       q.x += I.mv * 0.03;
@@ -1222,6 +1246,7 @@ export class Fight {
     if (o.st === 'guard' && o.gOn < o.parry && !M.unblock && !(M.sp && !B)) {
       this.emit('parry', { i: o.i, x });
       this.sig('block', o, q, true);
+      this.flow(o, 'swing');
       o.meter = Math.min(100, o.meter + 30);
       if (!M.sp) {
         this.go(q, 'stun', 'parry');
@@ -1236,6 +1261,7 @@ export class Fight {
     let d = M.dmg * q.o.pow * (this.live ? 0.95 : 1);
     const light = name[0] === 'l',
       hv = name === 'h';
+    if (light || hv) d *= q.lit || 1;
     if (light && q.T.has('flurry')) d *= 1.3;
     if (hv && q.T.has('sledge')) d *= 1.25;
     if (hv && q.o.style === 'brute') d *= 1.45;
@@ -1273,8 +1299,9 @@ export class Fight {
         ((M.gd * (o.wall || 1) * (name === 'sp' ? 1 - o.brace : 1)) / o.o.grd) *
         (hv && q.G.has('flip') && q.o.flip === 'smash' ? 1.5 : 1) *
         (hv && o.o.style === 'wall' ? 2 : 1);
+      g /= 1 + this.worth(o, 'guard');
       o.guard -= g;
-      const chip = o.G.has('jaw') ? 0 : d * (o.o.make?.chip ?? 0.12);
+      const chip = o.G.has('jaw') ? 0 : d * (o.o.make?.chip ?? 0.12) * (1 - this.worth(o, 'guard'));
       this.hurt(q, o, chip);
       q.meter = Math.min(100, q.meter + M.m * 0.4 * this.mk(q));
       o.meter = Math.min(100, o.meter + 5 * this.mk(o));
@@ -1283,6 +1310,7 @@ export class Fight {
       } else {
         this.emit('block', { i: o.i, x, big: M.big });
         this.sig('block', o, q, false);
+        this.flow(o, 'swing');
         this.go(o, 'blocked');
         o.lock = M.bs;
         o.v = q.dir * M.kb * 0.5;
@@ -1338,6 +1366,7 @@ export class Fight {
             : 3;
     if (o.st === 'ko') return true;
     this.sig('land', q, o, name, d);
+    if (!M.echo) this.flow(q, 'dash');
     if (this.over) return true;
     if (!armor) {
       this.go(o, 'hurt');
@@ -1368,6 +1397,7 @@ export class Fight {
       q.shut = false;
       q.daze = 0;
       q.dcd = 0;
+      q.boost = null;
     }
   }
   spare(o, d) {
@@ -1431,6 +1461,8 @@ export class Fight {
     if (q.hang && o.st !== 'sp') q.hang = 0;
     if (q.cd > 0) q.cd--;
     if (q.dcd > 0) q.dcd--;
+    // it waits while they cannot use it
+    if (q.boost && !['blocked', 'dash', 'hurt', 'stun'].includes(q.st) && --q.boostT <= 0) q.boost = null;
     if (q.comboT > 0 && --q.comboT === 0) q.combo = 0;
     if (q.slow > 0) q.slow--;
     if (q.open > 0) q.open--;
@@ -1519,6 +1551,18 @@ export class Brain {
       I.l = 1;
       this.wait = 2;
       return I;
+    }
+    // a boost is there to be used
+    if (q.boost && !threat && !q.busy && r() < 0.25 + 0.5 * L) {
+      if (q.boost === 'swing' && d < 9.5) {
+        I[r() < 0.5 ? 'h' : 'l'] = 1;
+        return I;
+      }
+      if (q.boost === 'dash' && d < 11 && q.dcd <= 0 && r() < 0.35) {
+        I.d = 1;
+        I.mv = r() < 0.5 ? to : -to;
+        return I;
+      }
     }
     if (threat && r() < (0.1 + 0.62 * L) * (this.style === 'brute' ? 0.7 : this.style === 'wall' ? 1.3 : 1)) {
       if ((o.st === 'h' && r() < 0.3 + 0.4 * L) || (o.st === 'sp' && r() < 0.6)) {

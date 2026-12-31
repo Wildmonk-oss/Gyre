@@ -35,7 +35,16 @@ const ZUP = new V3(0, 0, 1),
   QZ = new THREE.Quaternion(),
   QT = new THREE.Quaternion();
 // what each colour means is in hue()
-const TONE = { free: [1, 1, 1], parry: [0.15, 1, 0.35], armor: [0.12, 0.5, 1], caught: [1, 0.1, 0.06] };
+const TONE = {
+  free: [1, 1, 1],
+  parry: [0.15, 1, 0.35],
+  armor: [0.12, 0.5, 1],
+  caught: [1, 0.1, 0.06],
+  // the three boosts of a Balance top (FLOW in fight.js); the last number is how strongly it shows
+  swing: [1, 0.48, 0.05, 0.75],
+  dash: [0.1, 0.95, 1, 0.75],
+  guard: [0.68, 0.32, 1, 0.75],
+};
 export class FightView {
   constructor(stage) {
     this.stage = stage;
@@ -1330,7 +1339,7 @@ export class FightView {
       T.x = c[0];
       T.y = c[1];
       T.z = c[2];
-      T.w = caught > 0 ? Math.min(1, caught * 5) : 1;
+      T.w = caught > 0 ? Math.min(1, caught * 5) : (c[3] ?? 1);
     } else T.w = Math.max(0, T.w - dt * 7);
   }
   // the shield: a bubble in its owner's colour, as big as what is left of it

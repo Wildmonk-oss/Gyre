@@ -4,7 +4,7 @@ import { BUILT, MADE, madeOf, LINES, SHAPES, WEIGHTS, GIMMICKS, AVATARS, CORES, 
 import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
 import { assemble, OWN_GAIN } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
-import { TOLL } from './fight.js';
+import { FLOW, TOLL } from './fight.js';
 import { MOVE_LIST } from './moves.js';
 import { KITS } from './kits.js';
 
@@ -29,7 +29,11 @@ export const STATS = {
 // what the top's Attack, Defence and Stamina do to whoever rides it, in words
 export const makeText = (m) => {
   const L = [],
-    off = (k) => Math.abs(k - 1) >= 0.04;
+    off = (k) => Math.abs(k - 1) >= 0.04,
+    mix =
+      m.flow >= 0.1
+        ? ` Balanced (${Math.round(m.flow * 100)}%): block and your next swing hits ${Math.round(m.flow * FLOW.swing * 100)}% harder; land a hit and your next dash comes back sooner; dash and your guard is ${Math.round(m.flow * FLOW.guard * 100)}% stronger. Each lasts about a second.`
+        : '';
   if (off(m.pow)) L.push(`you hit ${pct(m.pow)} ${m.pow > 1 ? 'harder' : 'softer'}`);
   if (off(m.swing))
     L.push(
@@ -39,7 +43,7 @@ export const makeText = (m) => {
   if (off(m.tough)) L.push(`you take ${pct(1 / m.tough)} ${m.tough > 1 ? 'less' : 'more'} from hits`);
   if (off(m.guard)) L.push(`your guard is ${pct(m.guard)} ${m.guard > 1 ? 'stronger' : 'weaker'}`);
   const s = L.join('; ');
-  return s ? s[0].toUpperCase() + s.slice(1) + '.' : 'An even top: it does not change how you fight.';
+  return s ? s[0].toUpperCase() + s.slice(1) + '.' + mix : mix.trim() || 'It does not change how you fight.';
 };
 const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'],
   seen = new Map();
