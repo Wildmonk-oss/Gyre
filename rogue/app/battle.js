@@ -19,7 +19,7 @@ import { $, REDUCED, arena, call, esc, game, hud, save, sfx, sound, stage, ui, w
 import { aim, film, newMatch, prep, pull, stance, traced } from './prep.js';
 import { battleHud, hudBattle, used } from './spinhud.js';
 import { cheer, clearGoo, dome, energy, events, pan, rings, shout } from './events.js';
-import { LEAVE, LIVE_PACE, feet, liveFight, liveRate, liveSet } from './stasis.js';
+import { LEAVE, LIVE_PACE, feet, liveFight, liveRate, liveSet, sight } from './stasis.js';
 import { clearSlabs } from './blows.js';
 import { replay, replayTick } from './replay.js';
 import { landed, liveCam, liveDraw } from './fightview.js';
@@ -420,6 +420,7 @@ export function battleTick(dt) {
     game.bt.far ? farFight(dt) : liveFight(dt);
     if (game.bt.mir && !game.bt.far) netSnap();
   }
+  if (game.bt.f && !hid && !air && !game.bt.sta) sight(dt);
   const want = air
     ? 0
     : game.bt.far && !hid

@@ -23,6 +23,11 @@ for (const [name, size] of Object.entries({ computer: DESK, phone: PHONE })) {
     !!froze && !!end,
     await page.evaluate(() => [__gb.mode, __gb.bt?.pl?.t]),
   );
+  const pace = await page.evaluate(async () => {
+    const { slowTo, SEE, LEAST } = await import('/rogue/app/stasis.js');
+    return [slowTo(0), slowTo(SEE / 2), slowTo(SEE * 2) * 2, slowTo(99) === LEAST];
+  });
+  ok(`${name}: a top thrown fast is slowed to where you can see it, and no other is`, pace.join() === '1,1,1,true', pace);
   ok(`${name}: without a complaint`, !page.errors.length, page.errors);
   await page.context().close();
 }
