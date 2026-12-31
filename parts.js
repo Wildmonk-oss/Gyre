@@ -178,6 +178,7 @@ export function contour(b, spin) {
     else if (st === 'swell') f = dm.pow(0.5 - 0.5 * dm.cos(TAU * dm.pow(u, 1 + 0.35 * b.rake)), 0.38);       // broad and blunt: no corner anywhere
     else if (st === 'sweep') { const L = Math.max(0.05, 1.5 * b.depth / arc), e = 1 - sp0 - L, q = u < e ? u / e : u < 1 - L ? 1 : (1 - u) / L; f = u < e ? dm.pow(q * q * (3 - 2 * q), 0.75) : q * q * (3 - 2 * q); }   // long plates wrapped round, one after another: a slow rise, a stretch on the full circle, a blunt nose
     else if (st === 'petal') f = Math.sqrt(dm.sin(Math.PI * u));
+    if (b.half && k >= Math.ceil(n / 2)) f = 1;      // half: spikes on one side, the other left round
     r = b.R - b.depth * (1 - f * (W ? W.h[k] : tall(k)));
     // small secondary teeth along the crown: each rises gently, then drops off a sharp corner on its leading side
     if (steps > 0 && f > 0.98) { const v = clip((u - a) / sp, 0, 0.9999) * (steps + 1), q = v - Math.floor(v); r -= cut * (1 - q); }

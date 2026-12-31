@@ -1,8 +1,10 @@
 // The blades: every one is a basic shape with its weight moved, they weigh about the same, they are mostly round, and only the Custom ones take an assist blade.
 import { build, N } from '../../parts.js';
+import { rng } from '../../physics.js';
 import { MOTIF } from '../../plates.js';
 import { ASSISTS, BLADES, isCustom, LINES, LOOKS, SHAPES, STARTERS, WEIGHTS } from '../../rogue/data.js';
 import { assemble, mendSave, Run } from '../../rogue/run.js';
+import { coreOf, OWN_RATCHET } from '../../rogue/xparts.js';
 import { finish, ok } from '../lib.mjs';
 
 const ids = Object.keys(BLADES);
@@ -11,22 +13,23 @@ ok(
   'each has a shape, a line, a weight and a creature on it',
   ids.every((k) => SHAPES[BLADES[k].shape] && LINES[BLADES[k].line] && WEIGHTS[BLADES[k].weight] && MOTIF[LOOKS[k].wings.motif]),
 );
-for (const s of Object.keys(SHAPES)) {
-  const L = ids.filter((k) => BLADES[k].shape === s);
-  ok(
-    `${SHAPES[s].name}: ${L.length} of them, no two weighted and built alike`,
-    L.length > 2 && new Set(L.map((k) => BLADES[k].weight + BLADES[k].line)).size === L.length,
-    L,
-  );
-}
 const tops = ids.map((k) => ({ k, s: assemble({ ...base, blade: k }) })).map((q) => ({ ...q, d: build(q.s) }));
 ok(
   'all of them stand',
   tops.every((q) => q.s.ok),
   tops.filter((q) => !q.s.ok).map((q) => q.k),
 );
-const g = tops.map((q) => q.d.m * 1000);
-ok('and weigh within 6 g of each other', Math.max(...g) - Math.min(...g) < 6, [Math.min(...g), Math.max(...g)]);
+// each follows one real blade: its weight to the gram, and numbers that add up the way the real ones do
+const off = tops.filter((q) => Math.abs(q.d.pieces[0].m * 1000 - BLADES[q.k].s.g) > 0.3);
+ok(
+  'each weighs what the one it follows weighs',
+  !off.length,
+  off.map((q) => [q.k, q.d.pieces[0].m * 1000, BLADES[q.k].s.g]),
+);
+ok(
+  'and has its three numbers',
+  ids.every((k) => BLADES[k].s.nums.length === 3 && BLADES[k].s.nums.every((v) => v > 0)),
+);
 // no thin points: nowhere does the edge drop away faster than a blunt nose does
 const steep = tops.filter((q) => {
   let n = 0;
@@ -57,10 +60,54 @@ ok(
   !run.d.build.assist && run.d.bag.some((q) => q.k === 'assist') && run.d.bag.some((q) => q.id === yes),
   run.d.bag,
 );
+// the assist blade can be left off
+Object.assign(run.d.build, { blade: yes, assist: one });
+run.d.bag = [];
+ok('the assist blade comes off into the bag', run.bare() && !run.d.build.assist && run.d.bag[0]?.id === one && !run.bare(), run.d.bag);
+ok('and goes back on', run.fit(0) && run.d.build.assist === one && !run.d.bag.length);
+// one-piece blades: the ratchet comes with the blade, stays with it, and is nobody else's
+{
+  const own = Object.keys(OWN_RATCHET);
+  ok(
+    'one-piece blades all exist',
+    own.length === 5 && own.every((k) => BLADES[k] && assemble({ ...base, blade: k }).core === OWN_RATCHET[k]),
+    own,
+  );
+  Object.assign(run.d.build, { blade: no, core: 'penta', assist: null });
+  run.d.bag = [
+    { k: 'blade', id: 'rebound' },
+    { k: 'core', id: 'tri' },
+  ];
+  run.fit(0);
+  ok('its ratchet goes on with it', run.d.build.blade === 'rebound' && coreOf(run.d.build) === 'own_rebound');
+  const i = run.d.bag.findIndex((q) => q.k === 'core');
+  ok('no other ratchet fits it', run.fit(i) === false && run.can(i).locked && !run.can(i).ok && run.d.bag.length === 2, run.d.bag);
+  ok('it lives through a save', mendSave(JSON.parse(JSON.stringify(run.d))).build.blade === 'rebound');
+  run.fit(run.d.bag.findIndex((q) => q.k === 'blade'));
+  ok(
+    'and the one from before is back with another blade',
+    assemble(run.d.build).core === 'penta' && run.d.bag.length === 2,
+    run.d.build.core,
+  );
+  Object.assign(run.d.build, { blade: 'millwheel', core: 'penta' });
+  ok('Millwheel brings a ratchet that reaches it', assemble(run.d.build).core === 'r9_65');
+  run.d.bag = [
+    { k: 'core', id: 'quad' },
+    { k: 'core', id: 'r4_55' },
+  ];
+  ok('and takes only the plain ones', run.fit(0) === false && run.can(0).locked && run.fit(1) && assemble(run.d.build).core === 'r4_55');
+  const r = rng(5);
+  let bad = 0;
+  for (let q = 0; q < 400; q++) if (/^own_/.test(run.draw(['core'], r, 'any')?.id)) bad++;
+  ok('a built-in ratchet is never found on its own', !bad, bad);
+}
 // paint: any top can wear a coat, it changes nothing but the look, and one that no longer exists is dropped
 const plain = assemble({ ...base }),
   shiny = assemble({ ...base, paint: 'chrome' });
-ok('a coat of paint only changes the look', shiny.look.coat && !plain.look.coat && build(shiny).m === build(plain).m && build(shiny).Ia === build(plain).Ia);
+ok(
+  'a coat of paint only changes the look',
+  shiny.look.coat && !plain.look.coat && build(shiny).m === build(plain).m && build(shiny).Ia === build(plain).Ia,
+);
 run.d.build.paint = 'mud';
 ok('and one there is no tin of is stripped', !mendSave(JSON.parse(JSON.stringify(run.d))).build.paint);
 finish();

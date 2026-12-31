@@ -594,6 +594,35 @@ for (const [n, h, nums, m, hold, rarity, id = `r${n}_${h}`] of RAT) {
   RATCHETS[id] = rarity;
 }
 
+// One-piece blades come with their ratchet: nothing else goes on them, and theirs goes on nothing else. blade: [teeth, height, numbers, grams, hold]
+// They hardly ever come apart (Twinfall is meant to), and there is one choice less to make.
+export const OWN_RATCHET = {};
+for (const [blade, n, h, nums, m, hold] of [
+  ['rebound', 3, 60, [0, 0, 0], 6.4, 'best'],
+  ['millstone', 3, 70, [0, 0, 0], 6.6, 'best'],
+  ['nightgate', 6, 60, [0, 0, 0], 6.8, 'best'],
+  ['piledriver', 4, 70, [0, 0, 0], 6.6, 'best'],
+  ['twinfall', 7, 60, [0, 0, 0], 6.4, 'fair'],
+]) {
+  const id = (OWN_RATCHET[blade] = 'own_' + blade);
+  CORES[id] = {
+    name: 'Built in',
+    sides: n,
+    h: h / 10,
+    m,
+    lock: HOLD[hold] * (hold === 'best' ? 1.25 : 1),
+    nums,
+    hold,
+    teeth: n,
+    rarity: 0,
+    own: blade,
+  };
+}
+// the ratchet a top really has. The one that was on it before a one-piece blade stays with it (o.core), and is back when the blade goes
+export const coreOf = (o) => OWN_RATCHET[o.blade] || (SIMPLE.blade === o.blade && !SIMPLE.has(o.core) ? SIMPLE.stock : o.core);
+// Millwheel sits so high that only the plain ratchets reach it: the 55, 65 and 85 ones, which come apart easily. It has one of its own to start with
+export const SIMPLE = { blade: 'millwheel', stock: 'r9_65', has: (id) => /_(55|65|85)$|^high$/.test(id) };
+
 // ---- assist blades ---- a second, lower blade under the main one. d: how it is drawn: [teeth, how far they reach, shape, height]
 const a = (name, type, nums, m, rarity, d, f, note, x = {}) => ({ name, type, nums, m, rarity, d, f, note, ...x });
 export const ASSISTS = {
@@ -728,33 +757,8 @@ export const ASSISTS = {
 
 for (const q of Object.values(ASSISTS)) q.rarity = Math.max(2, q.rarity); // none of them is common: an assist blade is a find
 
-// ---- blade tricks ---- things real blades do, given to blades here whose shape suits them
-export const TRICKS = {
-  spring: { name: 'Spring wings', note: 'The wings swing out while it is fast.', f: { early: 0.14 } },
-  single: { name: 'One true edge', note: 'All its weight is behind one point.', f: { first: 0.3 } },
-  barrage: { name: 'Barrage', note: 'Many small edges, one after another.', f: { chain: 0.05 } },
-  flywheel: { name: 'Flywheel rim', note: 'Nearly all the metal is at the edge.', f: { sip: 0.006 }, spin: 1.05 },
-  drink: { name: 'Spin thief', note: 'Its rim takes some of what a blow was worth.', f: { guard: 0.008 } },
-  wall: { name: 'Round wall', note: 'Little to catch on.', f: { wall: 0.78, held: 0.94 } },
-  last: { name: 'Last stand', note: 'Hits harder as it dies.', f: { late: 0.2 } },
-};
-const WHO = {
-  spring: 'swallow tempest nightwing raptor',
-  single: 'warhead executioner monolith',
-  barrage: 'ripsaw gearwheel chainfang grinder hailstorm moonsaw',
-  flywheel: 'twinhorn halo millwheel ironclad kaleido',
-  drink: 'undertow bloodmoon',
-  wall: 'rampart bulwark',
-  last: 'thorn briar stag voltedge',
-};
-export const TRICK_OF = {};
-for (const [k, L] of Object.entries(WHO)) for (const id of L.split(' ')) TRICK_OF[id] = k;
-// a blade's own three numbers, read off its shape the way the real ones run: deep cuts attack, round rims last, broad and blunt ones hold (ward: how much of a blade’s staying power is for taking hits)
-export const bladeNums = (s) => {
-  const A = Math.round(Math.min(78, 10 + 17 * s.depth + 8 * Math.max(0, s.rake || 0) + (s.rim === 'rubber' ? 8 : 0))),
-    S = Math.round(Math.max(10, 66 - 18 * s.depth + ((s.R || 24.5) - 24) * 7 + ((s.spread || 1) - 0.95) * 90 - (s.ward || 0)));
-  return [A, Math.max(8, 105 - A - S), S];
-};
+// a blade's own three numbers: Attack, Defence, Stamina
+export const bladeNums = (s) => s.nums;
 
 // the blades that take an assist blade (data.js fills this in). On any other, one does nothing
 export const CUSTOM = new Set();
@@ -765,9 +769,9 @@ export const assistOf = (o) => (CUSTOM.has(o.blade) ? o.assist : null);
 // Defence: takes less from every hit, and the guard holds longer, gives less away and grows back faster, at a little speed. A top that is short of one is that much worse at it.
 // Balance: nothing by itself, but the nearer the three are to each other the more it gets for changing what it does.
 const TYPICAL = [
-    [82, 35],
-    [62, 32],
-    [66, 33],
+    [76, 35],
+    [70, 33],
+    [62, 33],
     [20, 20],
   ],
   r2 = (v) => Math.round(v * 100) / 100;
@@ -790,14 +794,13 @@ export function makeOf(total) {
 // ---- everything a build adds up to ---- handed on inside the spec, so the physics, the fight and the words all read the same thing
 export function kit(o, blade) {
   const A = ASSISTS[assistOf(o)],
-    T = TRICKS[TRICK_OF[o.blade]],
     t = TIPS[o.tip],
-    c = CORES[o.core],
-    S = (c?.nums?.[2] ?? 7) - 7;
+    c = CORES[coreOf(o)],
+    S = (c?.own ? 7 : (c?.nums?.[2] ?? 7)) - 7;
   const h = c?.h ?? 7;
   return {
-    rule: fold(A?.f, T?.f, h === 7 ? null : { held: r3(1 + (h - 7) * (h < 7 ? 0.09 : 0.06)) }),
-    spin: (A?.spin || 1) * (T?.spin || 1) * (t?.flywheel || 1) * (1 + S * 0.006),
+    rule: fold(A?.f, h === 7 ? null : { held: r3(1 + (h - 7) * (h < 7 ? 0.09 : 0.06)) }),
+    spin: (A?.spin || 1) * (t?.flywheel || 1) * (1 + S * 0.006),
     lock: (A?.lock || 1) * (t?.lock || 1),
     mass: A?.m || 0,
     total: [0, 1, 2]

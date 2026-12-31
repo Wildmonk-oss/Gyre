@@ -1,7 +1,7 @@
 // What everything does, in plain words and real numbers. Wherever a number lives in the rules it is read from there, so the text cannot drift from the game.
 import { statsOf } from '../random.js';
 import { BUILT, MADE, madeOf, LINES, SHAPES, WEIGHTS, GIMMICKS, AVATARS, CORES, BLADES, TIPS, ASSISTS, OWN } from './data.js';
-import { TRICKS, TRICK_OF, bladeNums } from './xparts.js';
+import { OWN_RATCHET, SIMPLE, bladeNums } from './xparts.js';
 import { assemble, OWN_GAIN } from './run.js';
 import { BITS, TYPES, COST } from './brawl.js';
 import { FLOW, TOLL } from './fight.js';
@@ -75,7 +75,7 @@ export const madeFor = (id) => Object.keys(OWN).find((a) => OWN[a] === id) || nu
 export const bladeText = (id) => {
   const s = BLADES[id].s,
     o = madeFor(id);
-  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}<strong class="ln" style="--l:${LINES[BLADES[id].line].band}">${LINES[BLADES[id].line].name} line</strong> ${LINES[BLADES[id].line].note} ${SHAPES[BLADES[id].shape].note} ${WEIGHTS[BLADES[id].weight].note} ${MADE[madeOf(id)]}${s.left ? ' Spins left, so your hits steal spin.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${BUILT[id] ? ` <strong>Built in: ${GIMMICKS[BUILT[id].id].name}${BUILT[id].side ? `, set to ${BUILT[id].side === 'smash' ? 'Smash' : 'Upper'}` : ''}.</strong> ${BUILT[id].side ? (BUILT[id].side === 'smash' ? 'Drives rivals down on contact.' : 'Lifts rivals on contact.') : GIMMICKS[BUILT[id].id].sim}` : ''}${TRICK_OF[id] ? ` <strong>${TRICKS[TRICK_OF[id]].name}.</strong> ${TRICKS[TRICK_OF[id]].note} ${ruleText(TRICKS[TRICK_OF[id]].f)}` : ''}`;
+  return `${o ? `<strong>Made for ${AVATARS[o].name}.</strong> With them on it: ${pct(OWN_GAIN.pow)} more power, ${OWN_GAIN.hp} more toughness and ${pct(OWN_GAIN.spin)} more spin. ` : ''}<strong class="ln" style="--l:${LINES[BLADES[id].line].band}">${LINES[BLADES[id].line].name} line</strong> ${LINES[BLADES[id].line].note} ${OWN_RATCHET[id] ? `<strong>One piece.</strong> Its ratchet is part of it (${CORES[OWN_RATCHET[id]].teeth} teeth), so you only choose a bit${CORES[OWN_RATCHET[id]].hold === 'best' ? ', and it is very hard to knock apart' : ''}. ` : ''}${SIMPLE.blade === id ? `<strong>Sits high.</strong> Only the 55, 65 and 85 ratchets reach it, and they come apart easily. It comes with a ${CORES[SIMPLE.stock].name}. ` : ''}${SHAPES[BLADES[id].shape].note} ${WEIGHTS[BLADES[id].weight].note} ${MADE[madeOf(id)]}${s.left ? ' Spins left, so your hits steal spin.' : ''}${s.rim === 'rubber' ? ' The rubber edge drags spin out of rivals that turn the other way.' : ''}${BUILT[id] ? ` <strong>Built in: ${GIMMICKS[BUILT[id].id].name}${BUILT[id].side ? `, set to ${BUILT[id].side === 'smash' ? 'Smash' : 'Upper'}` : ''}.</strong> ${BUILT[id].side ? (BUILT[id].side === 'smash' ? 'Drives rivals down on contact.' : 'Lifts rivals on contact.') : GIMMICKS[BUILT[id].id].sim}` : ''}`;
 };
 const HOLDS = {
   best: 'Hardest of all to knock apart.',
@@ -95,7 +95,9 @@ export const numsOf = (k, id) =>
   k === 'tip'
     ? TIPS[id].nums
     : k === 'core'
-      ? CORES[id].nums
+      ? CORES[id].own
+        ? null
+        : CORES[id].nums
       : k === 'assist'
         ? ASSISTS[id].nums
         : k === 'blade'

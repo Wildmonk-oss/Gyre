@@ -728,6 +728,17 @@ class Soup {
     ))
       this.p.push(...hi[a], ...hi[b], ...hi[c]);
   }
+  // a ready-made solid, put down where m says
+  add(geo, m) {
+    const g = geo.index ? geo.toNonIndexed() : geo,
+      q = g.attributes.position,
+      v = new THREE.Vector3();
+    for (let i = 0; i < q.count; i++) {
+      v.fromBufferAttribute(q, i).applyMatrix4(m);
+      this.p.push(v.x, v.y, v.z);
+    }
+    geo.dispose();
+  }
   mesh(mat, plastic) {
     if (!this.p.length) return null;
     const g = new THREE.BufferGeometry(),
@@ -753,6 +764,75 @@ class Soup {
   }
 }
 
+// the moving part of a one-piece blade, where you can see it: springs behind the plates, rollers in the gaps, the wall waiting inside the rim, the rings it rises on, the seam it splits along
+function gears(kind, { S, P, dir, face, n }) {
+  if (!kind) return;
+  const { core, top, pitch, at } = P,
+    M = new THREE.Matrix4(),
+    up = new THREE.Vector3(0, 0, 1),
+    set = (x, y, z, a) => M.makeRotationAxis(up, a).setPosition(x, y, z),
+    band = (soup, r0, r1, h, a0 = 0, a1 = TAU, m = 72) => {
+      for (let j = 0; j < m; j++) {
+        const [a, b] = [a0 + ((a1 - a0) * j) / m, a0 + ((a1 - a0) * (j + 1)) / m],
+          z = (r, t) => face(r, (((((dir * t) / pitch) % 1) + 1) % 1) * 0.6 + 0.4) + h,
+          q = (r, t, k = 0) => [r * Math.cos(t), r * Math.sin(t), z(r, t) - k];
+        soup.quad(q(r0, a), q(r1, a), q(r1, b), q(r0, b));
+        soup.quad(q(r1, a), q(r1, a, h + 0.08), q(r1, b, h + 0.08), q(r1, b));
+        soup.quad(q(r0, b), q(r0, b, h + 0.08), q(r0, a, h + 0.08), q(r0, a));
+      }
+    };
+  if (kind === 'coil')
+    for (let i = 0; i < n; i++)
+      for (const o of [-0.13, 0.13]) {
+        const a = dir * (i + 0.42) * pitch + o,
+          r0 = core + 0.12,
+          r1 = Math.min(top, at(a)) - 0.3,
+          pts = Array.from({ length: 61 }, (_, j) => {
+            const t = j / 60;
+            return new THREE.Vector3(r0 + (r1 - r0) * t, 0.13 * Math.cos(t * TAU * 4.5), 0.13 * Math.sin(t * TAU * 4.5));
+          });
+        S.acc.add(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.042, 5, false),
+          set(0, 0, face((r0 + r1) / 2, 0.55) + 0.15, a),
+        );
+        S.dark.add(new THREE.BoxGeometry(0.1, 0.36, 0.34), set(r1 * Math.cos(a), r1 * Math.sin(a), face(r1, 0.55) + 0.1, a));
+      }
+  if (kind === 'roller')
+    for (let i = 0; i < n; i++) {
+      const a = dir * (i + 0.09) * pitch,
+        r = at(a) - 0.2,
+        z = face(r, 0.2),
+        roll = (soup, w, h, d) => {
+          const g = new THREE.CylinderGeometry(w, w, h, 20);
+          g.rotateX(Math.PI / 2);
+          soup.add(g, set(r * Math.cos(a), r * Math.sin(a), z + d, a));
+        };
+      roll(S.acc, 0.2, 0.42, 0.02);
+      roll(S.dark, 0.215, 0.06, 0.02);
+      roll(S.dark, 0.08, 0.1, 0.23);
+    }
+  if (kind === 'barrier')
+    for (let i = 0; i < n; i++)
+      band(
+        S.acc,
+        at(dir * (i + 0.12) * pitch) - 0.34,
+        at(dir * (i + 0.12) * pitch) - 0.14,
+        0.13,
+        dir > 0 ? i * pitch + 0.05 : -(i + 0.5) * pitch,
+        dir > 0 ? (i + 0.5) * pitch : -i * pitch - 0.05,
+        26,
+      );
+  if (kind === 'stage') {
+    band(S.acc, core + 0.06, core + 0.24, 0.3);
+    band(S.dark, core + 0.22, core + 0.36, 0.16);
+  }
+  if (kind === 'split') {
+    const r = core + (top - core) * 0.5;
+    band(S.dark, r - 0.11, r + 0.11, 0.07);
+    band(S.acc, r - 0.05, r + 0.05, 0.12);
+  }
+}
+
 // c: { P what plan() gave, g, R, dir, zc height of the widest line, hh half the thickness at the root, tilt how far the rim rises or droops, metal, main, dark, acc materials }
 export function drawPlates(c) {
   const { P, g, R, dir, zc, hh, tilt = 0 } = c,
@@ -768,6 +848,8 @@ export function drawPlates(c) {
     r0 = core - 0.16;
   const steps = Math.max(26, Math.round(300 / n)),
     more = Math.max(10, Math.round((steps * on) / 1.6));
+  // half: the plates past the middle are one smooth sweep
+  const bald = (i) => g.half && i >= Math.ceil(n / 2);
   for (let i = 0; i < n; i++) {
     let was = null;
     const nose = at(dir * ((i + 1) * pitch - 0.02));
@@ -826,7 +908,7 @@ export function drawPlates(c) {
     }
     const long = pitch * top,
       wide = top - core,
-      mo = (MOTIF[g.motif] || []).filter((m) => Math.max(...m.p.map((q) => q[0])) * k <= long * 0.96),
+      mo = (bald(i) ? [] : MOTIF[g.motif] || []).filter((m) => Math.max(...m.p.map((q) => q[0])) * k <= long * 0.96),
       tail = Math.max(0.6, ...mo.map((m) => Math.max(...m.p.map((q) => q[0])) * k)) + 0.28,
       free = long * 0.98 - tail;
     const put2 = (soup, Q, h, ink) => {
@@ -905,6 +987,7 @@ export function drawPlates(c) {
       S[m.m].stud(Q, z, h, dir > 0);
     }
   }
+  gears(g.gear, { S, P, dir, face, n });
   // the three hooks the launcher holds it by, round the middle: metal on a Basic blade, plastic on a Unique one, and on a Custom one the bolts of its chip
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * TAU + 0.35,

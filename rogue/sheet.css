@@ -63,3 +63,5 @@ body.nokeys #keys{display:none!important}
 @media(max-aspect-ratio:1/1){.sheet header p{max-width:calc(100% - 100px)}}
 
 .ln{display:inline-block;background:var(--l);color:#0b0b14!important;font-style:normal;font-weight:700;text-decoration:none;line-height:1.15;padding:1px 7px 2px;margin-right:4px}
+/* a ratchet that is part of its blade */
+.sheet .callout.locked span>b::after,.part.locked>span>b::after{content:'';display:inline-block;width:14px;height:16px;margin-left:8px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--lock) center/contain no-repeat;mask:var(--lock) center/contain no-repeat}.sheet{--lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M2 7V5a5 5 0 0 1 10 0v2h1v9H1V7zm2 0h6V5a3 3 0 0 0-6 0z'/%3E%3C/svg%3E")}.part>i.none{display:block;width:46px;height:46px;border:2px dashed currentColor;border-radius:50%;opacity:.6}

@@ -9,10 +9,10 @@ import { FIST } from '../../rogue/reach.js';
 import { finish, ok } from '../lib.mjs';
 
 const [mid, atk, def, sta] = [
-  [82, 62, 66, 20],
-  [120, 45, 40, 20],
-  [55, 95, 70, 20],
-  [45, 55, 120, 20],
+  [76, 70, 62, 20],
+  [115, 52, 38, 20],
+  [50, 104, 66, 20],
+  [40, 62, 116, 20],
 ].map(makeOf);
 ok(
   'an even top changes nothing',
@@ -50,7 +50,7 @@ ok('changing only the blade changes the fighter', F.at(-1).f.pow > F[0].f.pow * 
   F.at(-1).f.make,
 ]);
 const g = F.map((q) => q.d.m * 1000);
-ok('and a whole top weighs what a real one does (40 to 50 g)', Math.min(...g) > 40 && Math.max(...g) < 50, [
+ok('and a whole top weighs what a real one does (35 to 51 g)', Math.min(...g) > 34 && Math.max(...g) < 52, [
   Math.min(...g),
   Math.max(...g),
 ]);

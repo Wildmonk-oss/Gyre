@@ -5,12 +5,12 @@ import { PARTS } from '../blueprint.js';
 import { styleOf } from '../styles.js';
 import { pairOf } from '../gui.js';
 import { assemble } from '../run.js';
-import { AVATARS, BLADES, BUILT, LINES, isCustom, GIMMICKS, STARTERS } from '../data.js';
+import { AVATARS, BLADES, BUILT, CORES, LINES, isCustom, GIMMICKS, STARTERS } from '../data.js';
 import { graph } from '../graph.js';
 import { TALK, asks, verdict } from '../voices.js';
 import { card as cardOf, icon, info, says } from '../icons.js';
 import { makeText, moveText } from '../plain.js';
-import { makeOf } from '../xparts.js';
+import { coreOf, makeOf, OWN_RATCHET } from '../xparts.js';
 import { MOVE_LIST, SLOTS, moveName } from '../moves.js';
 import { KITS } from '../kits.js';
 import { INSTINCT } from '../instinct.js';
@@ -127,12 +127,24 @@ export function bench() {
   for (const p of d.bag) spare[p.k] = (spare[p.k] || 0) + 1;
   if (d.avatars.length > 1) spare.avatar = d.avatars.length - 1;
   const own =
-      game.bslot === 'gimmick' ? b.gm.map((id) => ({ k: 'gimmick', id })) : b[game.bslot] ? [{ k: game.bslot, id: b[game.bslot] }] : [],
+      game.bslot === 'gimmick'
+        ? b.gm.map((id) => ({ k: 'gimmick', id }))
+        : b[game.bslot]
+          ? [{ k: game.bslot, id: game.bslot === 'core' ? coreOf(b) : b[game.bslot] }]
+          : [],
     row = (p, attr) => {
       const v = info(p, attr ? b : null);
       return `<${attr ? 'button' : 'div'} class="part" data-r="${v.rarity}" ${attr || ''}>${icon(p.k, p.id)}<span><b>${v.name}</b>${says(v)}</span></${attr ? 'button' : 'div'}>`;
     },
-    bagged = d.bag.map((p, k) => [p, k]).filter(([p]) => p.k === game.bslot);
+    bagged = d.bag.map((p, k) => [p, k]).filter(([p]) => p.k === game.bslot),
+    // a one-piece blade brings its ratchet; the one that was on before waits under it
+    lockedIn = game.bslot === 'core' && OWN_RATCHET[b.blade],
+    // the assist blade can always be left off
+    bareRow = lockedIn
+      ? `<div class="part locked">${icon('core', lockedIn)}<span><b>Built into ${BLADES[b.blade].name}</b>${says(info({ k: 'core', id: lockedIn }))}</span></div><p class="sub">This ratchet and ${BLADES[b.blade].name} are one piece, so nothing else fits here. Your ${CORES[b.core].name} is back when you change the blade.</p>`
+      : game.bslot === 'assist' && isCustom(b.blade)
+        ? `<button class="part" data-a="bare" aria-pressed="${!b.assist}"><i class="none"></i><span><b>None</b>${b.assist ? 'Take the assist blade off and keep it in your bag. Lighter, with nothing extra under your blade.' : 'No assist blade: lighter, with nothing extra under your blade.'}</span></button>`
+        : '';
   const side =
     game.part === 'fight'
       ? fights()
@@ -142,7 +154,7 @@ export function bench() {
           ? ST.rings()
           : game.bslot === 'avatar'
             ? rider()
-            : `<h3>${SLOT[game.bslot]}</h3>${c ? thinks(q, b, c.build) : ''}${game.bslot === 'gimmick' && BUILT[b.blade] ? `<h4>Built into ${BLADES[b.blade].name}</h4>${row({ k: 'gimmick', id: BUILT[b.blade].id })}${BUILT[b.blade].side ? `<p class="sub">This blade is cut for ${BUILT[b.blade].side === 'smash' ? 'Smash' : 'Upper'}, so there is nothing to pick.</p>` : ''}${own.length ? '<h4>Fitted</h4>' : ''}` : ''}${own.map((p) => row(p)).join('')}${bagged.length ? `<h4>In your bag</h4>${bagged.map(([p, k]) => row(p, `data-a="look:${k}" aria-pressed="${k === game.look}"`)).join('')}` : `<p class="sub">${game.bslot === 'assist' && !isCustom(b.blade) ? `${BLADES[b.blade].name} is a ${LINES[BLADES[b.blade].line].name} blade, and only Custom ones take an assist blade.` : `${own.length ? 'No spares' : 'Nothing fitted'} yet.`} Win, buy or find ${game.bslot === 'gimmick' ? 'gimmicks' : game.bslot === 'assist' ? 'assist blades' : 'more'} on the way.</p>`}${game.bslot === 'blade' && wear > 1 ? `<p class="sub">Worn ${wear.toFixed(0)}%. A new blade starts clean.</p>` : ''}${c ? `<div class="cmp">${graph(b, c.build)}${bars(game.run.spec, b, c)}</div><div class="end">${q.k === 'gimmick' && b.gm.length >= b.slots && b.slots > 1 ? b.gm.map((m, k) => `<button data-a="slot:${k}" aria-pressed="${k === game.slot}">Replace ${GIMMICKS[m].name}</button>`).join('') : ''}<button class="go" data-a="fit" ${c.ok ? '' : 'disabled'}>${c.ok ? `Fit ${i.name}` : c.twice ? 'Already built into your blade' : c.wrong ? 'Only fits a Custom blade' : 'Will not balance'}</button></div>` : `<h4>Your whole top</h4><p class="sub"><strong>For your fighter:</strong> ${makeText(makeOf(game.run.spec.total))}</p>${graph(b)}${bars(game.run.spec, b)}${extras(b)}`}`;
+            : `<h3>${SLOT[game.bslot]}</h3>${c ? thinks(q, b, c.build) : ''}${game.bslot === 'gimmick' && BUILT[b.blade] ? `<h4>Built into ${BLADES[b.blade].name}</h4>${row({ k: 'gimmick', id: BUILT[b.blade].id })}${BUILT[b.blade].side ? `<p class="sub">This blade is cut for ${BUILT[b.blade].side === 'smash' ? 'Smash' : 'Upper'}, so there is nothing to pick.</p>` : ''}${own.length ? '<h4>Fitted</h4>' : ''}` : ''}${lockedIn ? '' : own.map((p) => row(p)).join('')}${bareRow}${bagged.length ? `<h4>In your bag</h4>${bagged.map(([p, k]) => row(p, `data-a="look:${k}" aria-pressed="${k === game.look}"`)).join('')}` : `<p class="sub">${game.bslot === 'assist' && !isCustom(b.blade) ? `${BLADES[b.blade].name} is a ${LINES[BLADES[b.blade].line].name} blade, and only Custom ones take an assist blade.` : `${own.length ? 'No spares' : 'Nothing fitted'} yet.`} Win, buy or find ${game.bslot === 'gimmick' ? 'gimmicks' : game.bslot === 'assist' ? 'assist blades' : 'more'} on the way.</p>`}${game.bslot === 'blade' && wear > 1 ? `<p class="sub">Worn ${wear.toFixed(0)}%. A new blade starts clean.</p>` : ''}${c ? `<div class="cmp">${graph(b, c.build)}${bars(game.run.spec, b, c)}</div><div class="end">${q.k === 'gimmick' && b.gm.length >= b.slots && b.slots > 1 ? b.gm.map((m, k) => `<button data-a="slot:${k}" aria-pressed="${k === game.slot}">Replace ${GIMMICKS[m].name}</button>`).join('') : ''}<button class="go" data-a="fit" ${c.ok ? '' : 'disabled'}>${c.ok ? `Fit ${i.name}` : c.twice ? 'Already built into your blade' : c.locked ? (OWN_RATCHET[b.blade] ? 'Your blade has its own ratchet' : `Does not reach ${BLADES[b.blade].name}`) : c.wrong ? 'Only fits a Custom blade' : 'Will not balance'}</button></div>` : `<h4>Your whole top</h4><p class="sub"><strong>For your fighter:</strong> ${makeText(makeOf(game.run.spec.total))}</p>${graph(b)}${bars(game.run.spec, b)}${extras(b)}`}`;
   const y = $('.notes')?.dataset.p === game.part + game.bslot ? $('.notes').scrollTop : 0;
   ui.innerHTML = paper(
     t,
@@ -278,6 +290,14 @@ acts.equip = (id) => {
 
 acts.move = (sl, m) => {
   game.run.d.build.moves[sl] = m || null;
+  save();
+  bench();
+};
+
+acts.bare = () => {
+  if (!game.run.bare()) return;
+  sfx.tone(420, 260, 0.08, 0.16, 'square');
+  game.look = -1;
   save();
   bench();
 };

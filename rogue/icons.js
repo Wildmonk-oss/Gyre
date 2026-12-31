@@ -89,7 +89,7 @@ export function info(q, build = null) {
       ring: RINGS,
       boon: BOONS,
     }[k]?.[id],
-    rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : (R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id]));
+    rarity = k === 'avatar' ? 2 : k === 'move' && R.rarity === 0 ? 1 : (R?.rarity ?? (k === 'tip' ? TIPR[id].rarity : CORER[id] || 1));
   const name = k === 'tip' ? TIPS[id].name + ' bit' : k === 'core' ? CORES[id].name : R.name;
   let a = R?.note || '',
     b = '';
@@ -115,7 +115,7 @@ export function info(q, build = null) {
     b = R.clash;
   }
   if (k === 'blade') a = bladeText(id);
-  if (k === 'core') a = coreText(id);
+  if (k === 'core') a = coreText(id) + (CORES[id].own ? ' Its numbers are counted in the blade’s.' : '');
   if (k === 'assist') a = assistText(id);
   return {
     name,
@@ -126,7 +126,7 @@ export function info(q, build = null) {
     b,
     d: change(k, id, build),
     n:
-      tiny(k, id) +
+      (k === 'core' && CORES[id].own ? '' : tiny(k, id)) +
         (k === 'tip'
           ? (numsOf(k, id) || [])
               .slice(3)

@@ -5,7 +5,7 @@ import { scaleSpin } from '../../rogue/gimmicks.js';
 import { Run } from '../../rogue/run.js';
 import { finish, ok } from '../lib.mjs';
 
-const run = Run.start(STARTERS[2].id, 5);
+const run = Run.start(STARTERS[5].id, 5);
 const foe = run.foe({ y: 2, x: 0, type: 'fight', arena: 'xline' });
 foe.arena = 'xline';
 function drop(share) {

@@ -2,7 +2,7 @@
 import { graduate } from './lesson.js';
 import { pairOf } from '../gui.js';
 import { ACT_STORY, ENDING } from '../lore.js';
-import { stageOf } from '../run.js';
+import { gmOf, stageOf } from '../run.js';
 import { ACTS } from '../data.js';
 import { npc } from '../people.js';
 import { TALK } from '../voices.js';
@@ -39,7 +39,7 @@ function roundOver() {
   m.last = o.winner;
   m.r++;
   for (const q of game.foe.team)
-    if (o.winner === 0 && !game.foe.versus && q.build?.gm?.includes('stage') && Math.random() < 0.5)
+    if (o.winner === 0 && !game.foe.versus && q.build && gmOf(q.build).includes('stage') && Math.random() < 0.5)
       q.build.stage = stageOf(q.build) === 'low' ? 'high' : 'low';
   const w = pl.state?.[0];
   if (w && !game.foe.versus) game.run.d.worn = w;

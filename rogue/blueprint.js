@@ -1,5 +1,7 @@
 // The drawing board. Takes the real top apart into the pieces it is built from, inks them the way the fighters are inked, and draws them two ways:
 // live, as an exploded view on the workshop's sheet, and one at a time as the little pictures on cards.
+import { CORES } from '../parts.js';
+import { coreOf, OWN_RATCHET } from './xparts.js';
 import * as THREE from 'three';
 import { makeTopMesh, disposeTree } from '../render.js';
 import { Kit, lathe, ball, plate, horn } from './avatar.js';
@@ -733,7 +735,11 @@ export class Board {
     });
     for (const [k, g] of Object.entries(P.out)) {
       this.pivot.add(g);
-      if (was && (k === 'gimmick' ? String(was.gm) !== String(build.gm) : was[k] !== build[k])) this.pop[k] = 1;
+      if (
+        was &&
+        (k === 'gimmick' ? String(was.gm) !== String(build.gm) : k === 'core' ? coreOf(was) !== coreOf(build) : was[k] !== build[k])
+      )
+        this.pop[k] = 1;
     }
   }
   // top to bottom, with the gimmick under the part it sits on
@@ -1045,6 +1051,8 @@ export class Board {
   }
   // a picture for a card: at once if it has been drawn before, otherwise a stand-in that is swapped when its turn comes
   tag(k, id, base, stand) {
+    // a ratchet on its own card is drawn as itself, whatever blade you run
+    if (k === 'core') base = { ...base, blade: CORES[id]?.own || (OWN_RATCHET[base.blade] ? 'talon' : base.blade) };
     const key = [k, id, base.colors.join(), base.avatar, base.paint].join('|'),
       u = this.got.get(key);
     if (u) return `<img class="p3" alt="" src="${u}">`;
