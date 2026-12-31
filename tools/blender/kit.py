@@ -15,6 +15,9 @@ from mathutils.bvhtree import BVHTree
 
 PARTS = ['body', 'head', 'shoulders', 'arms', 'legs', 'bare:head', 'bare:shoulders', 'bare:arms', 'bare:legs']      # the order they are written in
 COL = ['main', 'dark', 'acc', 'steel', 'glow']
+# What a surface is made of, so that hair is drawn as hair and iron as iron (rogue/avatar.js gives each its own texture and its own way of taking light).
+# Set F.kind before adding pieces: one name for everything that follows, or one per colour, F.kind = dict(main='hair', dark='skin'); a piece's own g.mat goes first.
+KIND = dict(none=0, skin=1, hair=2, fur=2, metal=3, bone=4, horn=4, tusk=4, tooth=4, claw=4, cloth=5, leather=6, scale=7, shell=8, feather=9, wood=10, rope=11, gem=12, wet=13, stone=14, flesh=15)
 A = lambda *p: np.array(p, float)
 unit = lambda v: np.asarray(v, float) / max(1e-9, np.linalg.norm(v))
 def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -35,7 +38,7 @@ class Geo:
     def set(s, col=None, on=None): s.col = col or s.col; s.on = on or s.on; return s
     def ridged(s): s.horn = True; return s                                  # steel + ridged = real horn: rings and a darker root
     def tress(s, n=6): s.hair = True; s.k = np.abs((np.arange(len(s.v)) % n) / n * 2 - 1); return s                                   # dark + tress = a lock of hair: strands from root (u 0) to tip
-    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw, g.hair, g.iron, g.hard, g.seg, g.k = s.horn, s.claw, s.hair, s.iron, s.hard, s.seg, s.k; return g
+    def copy(s): g = Geo(s.v.copy(), [tuple(q) for q in s.f], s.u.copy(), s.col, s.on); g.horn, g.claw, g.hair, g.iron, g.hard, g.seg, g.k = s.horn, s.claw, s.hair, s.iron, s.hard, s.seg, s.k; g.mat = getattr(s, "mat", None); return g
     def move(s, d=(0, 0, 0), R=None, k=1): s.v = (s.v * k) @ (np.eye(3) if R is None else R).T + np.asarray(d, float); return s
     def to(s, frame): s.v = frame(s.v); return s                            # from a limb's own space into the body's
     def grow(s, k, about): s.v = (s.v - about) * k + about; return s         # bigger or smaller about a point
@@ -164,6 +167,10 @@ class Fighter:
         fr = lambda M, o: lambda P: np.atleast_2d(np.asarray(P, float)) @ M.T + o; s.up, s.fo, s.hand = fr(Mu, S), fr(Mf, s.el), fr(Mh, H); s.headf = lambda P: np.atleast_2d(np.asarray(P, float)) + s.hd
         s.bones = ['chest', 'neck', 'head'] + ([] if 'armless' in rig else [b + q for q in 'RL' for b in ('half', 'up', 'fo', 'hand')]); s.two = None      # armless: a snake. sh and rest are then only where run gear for the shoulders goes
         if 'arms2' in rig: s.two = Fighter(name, dict(rig['arms2'], head=rig['head'])); s.bones += [b + q for q in 'RL' for b in ('half2', 'up2', 'fo2', 'hand2')]      # a second pair of arms: F.two.sh, F.two.up...; regions arm2L, joints hand2L
+        if 'spine' in rig:                                                  # a waist that gives, and legs that walk (rogue/legs.js)
+            L = rig.get('legs', []); L = L if isinstance(L, list) else [L]; s.lg = [{k: A(*v) for k, v in l.items() if k != 'heel'} for l in L]; s.sp = [A(*p) if np.ndim(p) else A(0, 0, p) for p in rig['spine']]
+            s.bones += ['belly', 'hips'] + [b + (str(i) if i else '') + q for i in range(len(L)) for q in 'RL' for b in ('th', 'sh', 'ft', 'toe')]
+        if 'neck' in rig: s.nk = [A(*p) for p in rig['neck']] + [s.hd]; s.bones += [f'nk{i}' for i in range(len(rig['neck']))]
         if 'chain' in rig:
             K = rig['chain']; n = K['n']; t = unit(K['dir']); x = A(*K['up']); x = unit(x - t * x.dot(t)); y = np.cross(t, x); K['m'] = []
             for i in range(n): o = A(*K['at']) + t * K['len'] * i / (n - 1); K['m'].append([round(float(q), 5) for q in (*x, 0, *y, 0, *t, 0, *o, 1)])
@@ -172,15 +179,30 @@ class Fighter:
         if 'sword' in rig: s.bones.append('sword')                          # where the right hand grips it
         hg = []
         for h in rig.get('hang', []):                                       # an entry whose name ends in L gets a mirror image
+            if 'spine' in rig and h['on'] == 'chest' and s.along(A(*h['at'])[None])[0] < .5: h['on'] = 'hips'
             hg.append(h)
             if h['name'].endswith('L'): m = dict(h); m['name'] = SWAP(h['name']); m['on'] = SWAP(h['on']); m['at'] = [h['at'][0], -h['at'][1], h['at'][2]]; m['x'] = -h.get('x', 0); m['z'] = -h.get('z', 0); m.update({'ax': [-h['ax'][0], h['ax'][1], -h['ax'][2]]} if 'ax' in h else {}); hg.append(m)
         for h in hg: s.bones.append(h['name']); h['on'] = s.bones.index(h['on'])
         rig['hang'] = hg; s.ix = {b: i for i, b in enumerate(s.bones)}
+    def along(s, P): h, b = s.sp; d = b - h; return (P - h) @ d / (d @ d)       # up the trunk: 0 at the hips, 1 at the waist
     # which joints move a point, for the soft regions: body neck head arm[L|R] tail wing[L|R]; any joint's name for a hard part
-    def bind(s, P, region):
+    def legs(s): return [f"leg{i or ''}{q}" for i in range(len(s.lg)) for q in 'LR'] if 'spine' in s.rig else []
+    def bind(s, P, region, hard=False):
+        """hard: a stiff piece. It moves as one, with whatever its middle moves with."""
+        if hard and ('spine' in s.rig and region in ('body', 'chest') or region in s.legs() or 'neck' in s.rig and region == 'neck'): return np.repeat(s.bind(((P.min(0) + P.max(0)) / 2)[None], region), len(P), 0)
         W = np.zeros((len(P), len(s.bones))); I = s.ix; reg = region
         if ':' in reg:                                                      # shared between joints: 'chest:.4+halfL:.6'
-            for q in reg.split('+'): b, k = q.split(':'); W[:, I[b]] += float(k)
+            for q in reg.split('+'): b, k = q.split(':'); W[:, I['th' + b[3:] if b in s.legs() else b]] += float(k)
+        elif reg in ('body', 'chest') and 'spine' in s.rig:                    # the trunk: ribs, waist, hips, one into the next
+            z = s.along(P); h = step(.45, -.35, z); c = step(.65, 2.1, z); W[:, 0] = c; W[:, I['hips']] = h; W[:, I['belly']] = 1 - c - h
+        elif reg == 'neck' and 'neck' in s.rig:                                # up a long neck, joint by joint
+            n = len(s.nk) - 1; T = np.zeros(len(P)); D = np.full(len(P), 1e9)
+            for i in range(n): a, b = s.nk[i], s.nk[i + 1]; d = b - a; k = np.clip((P - a) @ d / (d @ d), -.6 if i == 0 else 0, 1.4 if i == n - 1 else 1); e = np.linalg.norm(P - a - k[:, None] * d, axis=1); m = e < D; D[m] = e[m]; T[m] = (i + k)[m]
+            J = [0] + [I[f'nk{i}'] for i in range(n)] + [I['head']]; T = np.clip(T + .5, 0, n + 1 - 1e-6); i = T.astype(int); k = T - i; r = np.arange(len(P)); J = np.array(J); np.add.at(W, (r, J[i]), 1 - k); np.add.at(W, (r, J[np.minimum(i + 1, n + 1)]), k)
+        elif reg in s.legs():
+            q = reg[3:]; Q = P * A(1, 1 if q[-1] == 'L' else -1, 1); G = s.lg[int(q[:-1] or 0)]; j = [G['hip'], G['knee'], G['ankle'], G['ball']]
+            def past(i, w): return step(-w, w, (Q - j[i]) @ unit(unit(j[i] - j[i - 1]) + unit((j[i + 1] - j[i]) if i < 3 else A(1, 0, -.2))))
+            g = min(1, np.linalg.norm(j[1] - j[0]) / 1.4); k = past(1, .42 * g); a = past(2, .22 * g) * k; o = past(3, .12 * g) * a; h = step(.45 * g, -.35 * g, (Q - j[0]) @ unit(j[1] - j[0])); W[:, I['hips']] = h * (1 - k); W[:, I['th' + q]] = (1 - h) * (1 - k); W[:, I['sh' + q]] = k * (1 - a); W[:, I['ft' + q]] = a * (1 - o); W[:, I['toe' + q]] = o
         elif reg == 'body': W[:, 0] = 1
         elif reg in ('arm2L', 'arm2R'): V = s.two.bind(P, 'arm' + reg[-1]); W[:, 0] = V[:, 0]; W[:, I['half2R']:I['half2R'] + 8] = V[:, 3:11]
         elif reg in ('armL', 'armR', 'foreL', 'foreR'):
@@ -189,6 +211,12 @@ class Fighter:
         elif reg in ('wingL', 'wingR') and 'wing' in s.rig: q = reg[-1]; Q = P * A(1, 1 if q == 'L' else -1, 1); d = s.wt - s.wh; t = step(.45, 1.35, ((Q - s.wh) @ d) / (d @ d)); W[:, I[reg]] = 1 - t; W[:, I['tip' + q]] = t
         else: W[:, I[reg]] = 1
         return W
+    def kinds(s, g=None):
+        """The two bytes that say what each colour of a piece is made of: main + 16 * acc, steel + 16 * dark."""
+        k = getattr(g, 'mat', None) or getattr(s, 'kind', None); f = lambda c: KIND[(k.get(c) or k.get('*') or 'none') if isinstance(k, dict) else (k or 'none')]; return [f('main') + 16 * f('acc'), f('steel') + 16 * f('dark')]
+    def flow_(s, u, k):
+        """Along (root to tip) and across a lock, a feather or a horn, for the grain to follow: 1 to 255, and 0 where there is none."""
+        return np.stack([1 + np.round(np.clip(u, 0, 1) * 254), 1 + np.round(np.clip(k, 0, 1) * 254)], 1)
     @contextlib.contextmanager
     def part(s, name):
         """Whatever is made inside belongs to a piece of armour that can come off: head, shoulders, arms or legs. 'bare:arms' is what shows only once that piece is off."""
@@ -220,7 +248,7 @@ class Fighter:
         C = blur(hue(v, N), E, len(v), 3)                                             # so a border between colours runs smoothly, not from point to point
         regs = sorted({g.on for g in gs}); W = np.zeros((len(v), len(s.bones)))
         for r in regs: d = dist(tree([g for g in gs if g.on == r]), v) if len(regs) > 1 else np.zeros(len(v)); W += s.bind(v, r) * (np.exp(-(d / soft) ** 2) + 1e-9)[:, None]
-        W = blur(W / W.sum(1)[:, None], E, len(v), wblur); s.out.append(dict(v=v, n=N, t=t, c=C, u=np.zeros(len(v)), k=np.clip(.5 - cv * .9, 0, 1), z=np.zeros(len(v)), w=W, soft=True)); return s
+        W = blur(W / W.sum(1)[:, None], E, len(v), wblur); s.out.append(dict(v=v, n=N, t=t, c=C, u=np.zeros(len(v)), k=np.clip(.5 - cv * .9, 0, 1), z=np.zeros(len(v)), w=W, soft=True, m=s.kinds())); return s
     def add(s, *gs, sub=0, thin=1):
         """Lay hard pieces over the skin as they are. sub: rounds of subdivision to smooth them. thin: share of the triangles to keep where the shape allows (not for horns)."""
         for g in [q for x in gs for q in (x if isinstance(x, list) else [x])]:
@@ -234,10 +262,12 @@ class Fighter:
                     if f.material_index != 1 or f.area > g.hard ** 2 * 30: big[list(f.vertices)] = True
                     n_[list(f.vertices)] += np.array(f.normal) * (f.area ** 1.5 + 1e-9) * (1 if f.material_index == 1 else 40)
                 wear = np.where(big, .5, .08); hardN = n_ / (np.linalg.norm(n_, axis=1)[:, None] + 1e-12)
-            v, N, t = arrays(ob.data); N = N if wear is None else hardN; bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=wear if wear is not None else g.k if g.k is not None and len(g.k) == len(v) else np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on), soft=False))
+            v, N, t = arrays(ob.data); N = N if wear is None else hardN; bpy.data.objects.remove(ob); u = g.u if len(g.u) == len(v) else np.interp(np.arange(len(v)), [0, len(v)], [0, 1]) * 0; C = np.zeros((len(v), 5)); C[:, COL.index(g.col)] = 1; s.out.append(dict(v=v, n=N, t=t, c=C, u=np.maximum(u, .012) if g.horn or g.hair else u * 0 + float(g.iron), k=wear if wear is not None else g.k if g.k is not None and len(g.k) == len(v) else np.full(len(v), .5), z=np.full(len(v), float(g.claw or g.hair)), w=s.bind(v, g.on, True), soft=False, m=s.kinds(g), **({'fl': s.flow_(u, g.k if g.k is not None and len(g.k) == len(v) else np.full(len(v), .5))} if (g.horn or g.hair) and len(g.u) == len(v) else {})))
         return s
     def write(s, path):
-        o = s.out = sorted(s.out, key=lambda q: PARTS.index(q.get('part', 'body'))); b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())
+        o = s.out = sorted(s.out, key=lambda q: PARTS.index(q.get('part', 'body'))); b = np.cumsum([0] + [len(q['v']) for q in o]); cat = lambda k: np.concatenate([q[k] if len(q.get(k, ())) == len(q['v']) else np.zeros(len(q['v'])) for q in o]); v, n, c, u, k, z, W = map(cat, 'vncukzw'); MT = np.vstack([np.hstack([np.tile(q.get('m', [0, 0]), (len(q['v']), 1)), q['fl'] if len(q.get('fl', ())) == len(q['v']) else np.zeros((len(q['v']), 2))]) for q in o]).astype(np.uint8); t = np.vstack([q['t'] + i for q, i in zip(o, b)]); T = BVHTree.FromPolygons(v.tolist(), t.tolist())
+        if 'stance' in s.rig and s.rig.get('legs'):                          # how far under its own middle its soles are
+            q = s.rig['stance']; lean, cz = q[0], q[3] + s.rig.get('lift', 0); s.rig['feet'] = round(float(np.sort(cz - math.sin(lean) * v[:, 0] + math.cos(lean) * v[:, 2])[20]), 3)
         g = np.arange(28) + .5; ph = np.arccos(1 - g / 28); th = math.pi * (1 + 5 ** .5) * g; H = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1); ao = np.empty(len(v)); far = 1.5      # how open each point is: rays over the half-dome above it
         at_ = np.repeat([PARTS.index(q.get('part', 'body')) for q in o], [len(q['v']) for q in o]); tp = np.repeat([PARTS.index(q.get('part', 'body')) for q in o], [len(q['t']) for q in o]); two = tp.max() > 0
         if two: s.rig['parts'] = {PARTS[k]: [int(np.argmax(tp == k)) * 3, int((tp == k).sum()) * 3] for k in np.unique(tp)}; full = BVHTree.FromPolygons(v.tolist(), t[tp < 5].tolist()); T = BVHTree.FromPolygons(v.tolist(), t[(tp == 0) | (tp > 4)].tolist())
@@ -246,6 +276,6 @@ class Fighter:
         I = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, I, 1); w /= w.sum(1)[:, None]; w8 = np.round(w * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); I[w8 == 0] = 0; q8 = lambda x: np.round(np.clip(x, 0, 1) * 255).astype(np.uint8)
         c = c / np.maximum(1, c.sum(1))[:, None]; P = (np.round(v * 512) / 512).astype('<f4'); B, V, Ac = b'', [], []
         def put(a, typ, ct, target=34962, stride=None, **o): nonlocal B; V.append(dict(buffer=0, byteOffset=len(B), byteLength=a.nbytes, target=target, **({'byteStride': stride} if stride else {}))); B += a.tobytes() + b'\0' * (-a.nbytes % 4); Ac.append(dict(bufferView=len(V) - 1, componentType=ct, count=len(a) if target == 34962 else a.size, type=typ, **o)); return len(Ac) - 1
-        nb = np.zeros((len(v), 4), np.int8); nb[:, :3] = np.round(n * 127); at = dict(POSITION=put(P, 'VEC3', 5126, min=P.min(0).tolist(), max=P.max(0).tolist()), NORMAL=put(nb, 'VEC3', 5120, stride=4, normalized=True), COLOR_0=put(q8(c[:, [0, 2, 3, 4]]), 'VEC4', 5121, normalized=True), _DET=put(q8(np.stack([ao, u, k, z], 1)), 'VEC4', 5121, normalized=True), JOINTS_0=put(I.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=put(w8.astype(np.uint8), 'VEC4', 5121, normalized=True))
+        nb = np.zeros((len(v), 4), np.int8); nb[:, :3] = np.round(n * 127); at = dict(POSITION=put(P, 'VEC3', 5126, min=P.min(0).tolist(), max=P.max(0).tolist()), NORMAL=put(nb, 'VEC3', 5120, stride=4, normalized=True), COLOR_0=put(q8(c[:, [0, 2, 3, 4]]), 'VEC4', 5121, normalized=True), _DET=put(q8(np.stack([ao, u, k, z], 1)), 'VEC4', 5121, normalized=True), _MAT=put(MT, 'VEC4', 5121), JOINTS_0=put(I.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=put(w8.astype(np.uint8), 'VEC4', 5121, normalized=True))
         big = len(v) > 65535; idx = put(t.ravel().astype('<u4' if big else '<u2'), 'SCALAR', 5125 if big else 5123, 34963); J = dict(asset=dict(version='2.0', generator='gyre tools/blender'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name='skin', mesh=0, rotation=[-math.sqrt(.5), 0, 0, math.sqrt(.5)])], meshes=[dict(name='skin', extras=dict(rig=s.rig), primitives=[dict(attributes=at, indices=idx)])], accessors=Ac, bufferViews=V, buffers=[dict(byteLength=len(B))])
         js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(gzip.compress(b'glTF' + struct.pack('<II', 2, 28 + len(js) + len(B)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(B)) + b'BIN\0' + B, 9, mtime=0)); print('  '.join(f'{k} {q[1] // 3}' for k, q in s.rig.get('parts', {}).items())); print(f'{path}: {len(t)} triangles, {len(v)} points, {len(s.bones)} joints, {(len(js) + len(B)) // 1024} KB')

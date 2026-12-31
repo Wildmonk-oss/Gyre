@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ARENA_PRESETS, makeArena } from '../physics.js';
 import { FightView } from './view.js';
 import { SONGS, songOf } from './music.js';
-import { fetchSculpt } from './avatar.js';
+import { fetchSculpt, modelOf } from './avatar.js';
 import { ACTS, AVATARS } from './data.js';
 import { regionOf } from './worldmap.js';
 import { PLACES } from './places.js';
@@ -213,7 +213,7 @@ import('three/addons/loaders/GLTFLoader.js')
           i = asked < 0 ? Math.max(0, left.indexOf(now())) : asked,
           L = left.splice(i, 1)[0];
         try {
-          await fetchSculpt(L, new URL('./models/' + L + '.glb', import.meta.url).href, m.GLTFLoader);
+          await fetchSculpt(L, new URL('./models/' + modelOf(L) + '.glb', import.meta.url).href, m.GLTFLoader);
           if ($('#who') && now() === L) acts.book();
           else if (game.mode === 'menu' && !game.cur && onStage && game.view.men.some((m) => m.look === L && !m.rig)) {
             game.shown = '';

@@ -27,12 +27,15 @@ def lock(C, N, w, th=.13, col='dark', on='body', n=8, shape=(.62, 1, .92, .6, .0
     """A clump of hair along C: thick at the root, to a point."""
     m = len(C); W = np.interp(np.linspace(0, 1, m), np.linspace(0, 1, len(shape)), shape) * w; return loft(C, [(th * (.35 + .65 * x / w), x) for x in W], n, m, N[0], 'lens', cap=0, col=col, on=on).tress()
 
+# hip, knee, hock, fetlock, hoof
+LEG = [A(.0, .82, -2.10), A(1.10, 1.48, -3.05), A(.20, 1.66, -4.45), A(.92, 1.74, -5.50), A(1.12, 1.76, -5.72)]
 def band_(p, d, r): return lathe([(r - .10, -.07), (r + .02, -.06), (r + .05, 0), (r + .02, .06), (r - .10, .07)], p, d, 18, col='acc', on='legL')
 
 def build():
-    F = Fighter('bull', dict(feet=1.15, aside=7.6, wide=1.17, stoop=.72, whirl=.6, panel=1.32, hr=.98, face=[[.3, 0, .1, 1.0], [1.6, 0, -.75, .85]], u=2.9, f=3.0, sh=[.15, 2.7, 1.15], rest=[1.9, 4.7, -3.7], head=[2.35, .95], r0=1.1, r1=.92, r2=1.0, tor=dict(w=2.3, d=1.7, h=3),
+    F = Fighter('bull', dict(feet=.12, aside=7.6, wide=1.17, stoop=.72, whirl=.6, panel=1.32, hr=.98, face=[[.3, 0, .1, 1.0], [1.6, 0, -.75, .85]], u=2.9, f=3.0, sh=[.15, 2.7, 1.15], rest=[1.9, 4.7, -3.7], head=[2.35, .95], r0=1.1, r1=.92, r2=1.0, tor=dict(w=2.3, d=1.7, h=3),
         hang=[dict(name='jaw', on='head', at=[2.6, 0, .15], jaw=.42), dict(name='flapF', on='chest', at=[.75, 0, -2.0], y=.07, drag=.5), dict(name='flapB', on='chest', at=[-.75, 0, -2.0], y=.07, drag=.5, ph=1.2),
-            dict(name='legL', on='chest', at=[-.05, .8, -2.2], x=.03, y=.05, drag=.3, rate=2.1), dict(name='medal', on='chest', at=[2.15, 0, -1.0], y=.10, x=.05, drag=.6), dict(name='whip', on='chest', at=[-.7, 0, -1.8], z=.22, y=.08, drag=.7, rate=1.7)],
+            dict(name='medal', on='chest', at=[2.15, 0, -1.0], y=.10, x=.05, drag=.6), dict(name='whip', on='chest', at=[-.7, 0, -1.8], z=.22, y=.08, drag=.7, rate=1.7)],
+        spine=[-1.75, -.55], legs=dict(zip(('hip', 'knee', 'ankle', 'ball'), [p.tolist() for p in LEG])),
         gear=dict(head=dict(t=[-.1, 1.0, .1], b=[.95, .75], c=1.35, r=1), sh=1.80)))
     hd = lambda *P: F.headf(P); up, fo, ha = F.up, F.fo, F.hand; X = (1, 0, 0); big = lambda gs: [g.grow(1.2, F.hd) for g in gs]
     # trunk: a barrel hung from the hump, narrowing to the belt
@@ -78,7 +81,7 @@ def build():
     F.add(pair(big([horn(hd((1.52, .46, -1.32), (1.72, .72, -1.18), (1.84, .82, -.86), (1.82, .76, -.52)), .15, 10, 10, col='steel', on='jaw')] + [horn(hd((1.86, y, -1.30), (1.96, y, -1.14), (1.96, y, -.98)), .08, 6, 4, col='steel', on='jaw') for y in (.10, .28)])))
     # horns with a banded root, ears behind and under them, small hot eyes set deep, ring through the nose
     HP = ((-.12, .7, .56), (-.22, 1.34, .66), (-.10, 1.84, 1.12), (.30, 2.02, 1.80), (.86, 1.82, 2.42)); F.add(pair(big([horn(hd(*HP), .47, 14, 20, sharp=2.4)])))
-    hp = spline(H(*HP), 26); hr = lambda i: .47 * 1.2 * (1 - (i / 25) ** 2.4); F.add(pair([lathe([(hr(3) + .02, -.13), (hr(3) + .10, -.11), (hr(3) + .13, .0), (hr(4) + .08, .12), (hr(4) - .02, .15)], hp[4], hp[5] - hp[3], 18, col='acc', on='head'), loft(hp[20:], [hr(i) + .02 for i in range(20, 25)] + [.02], 10, 9, cap=.2, col='glow', on='head')]))
+    hp = spline(H(*HP), 26); hr = lambda i: .47 * 1.2 * (1 - (i / 25) ** 2.4); F.add(pair([lathe([(hr(3) + .02, -.13), (hr(3) + .10, -.11), (hr(3) + .13, .0), (hr(4) + .08, .12), (hr(4) - .02, .15)], hp[4], hp[5] - hp[3], 18, col='acc', on='head')]))
     F.add(pair(big([loft(hd((.0, .75, .12), (.02, 1.25, .06), (-.08, 1.75, -.2), (-.2, 2.1, -.6)), [(.16, .22), (.15, .40), (.12, .34), (.03, .05)], 12, 12, up=X, sec='lens', on='head'), loft(hd((.12, .95, .06), (.13, 1.35, -.02), (.04, 1.75, -.25), (-.08, 1.98, -.5)), [(.07, .10), (.08, .24), (.07, .18), (.02, .03)], 10, 9, up=X, sec='lens', col='dark', on='head')])))
     F.add(pair(ball(E - en * .06, (.30, .13, .17), np.array([et, eb, en]).T, 'glow', 'head', 14)))
     F.add(pair(loft([E - et * .66 + eb * .30 - en * .16, E - et * .28 + eb * .27 + en * .06, E + et * .14 + eb * .19 + en * .10, E + et * .54 + eb * .05 - en * .04], [(.12, .20), (.15, .26), (.14, .24), (.05, .08)], 12, 10, up=eb, sec='lens', col='dark', on='head')))      # the brow: a hard dark bar over the eye
@@ -94,11 +97,11 @@ def build():
     # mane: a crest of stiff locks along the top of the neck and over the hump, standing up off the skin and swept back
     rng = np.random.default_rng(4); crest = spline([(2.55, 0, 2.4), (1.6, 0, 3.1), (.5, 0, 3.9), (-.6, 0, 4.4), (-1.7, 0, 3.9), (-2.4, 0, 2.8), (-2.5, 0, 1.6)], 14)
     for k in range(13, -1, -1):
-        n = (3, 4)[k % 2] if 0 < k < 12 else 2; T = unit(crest[min(13, k + 1)] - crest[max(0, k - 1)])
+        n = (5, 6)[k % 2] if 0 < k < 12 else 3; T = unit(crest[min(13, k + 1)] - crest[max(0, k - 1)])
         for i in range(n):
-            f = 0 if n < 2 else i / (n - 1) * 2 - 1; f += rng.uniform(-.12, .12); q, N = S.near(S.out(crest[k] - A(0, 0, 0) + unit(A(.0, 0, 1.5) - crest[k]) * 1.9, unit(crest[k] - A(0, 0, 1.5)) + A(0, f * .62, 0), 4)); L = (2.35 - .7 * abs(f)) * rng.uniform(.62, 1.25) * (.72 if k < 1 or k > 11 else 1); d0 = unit(N * (1.0 - .3 * abs(f)) + T * .45 + A(0, f * .35 + rng.uniform(-.15, .15), 0)); d1 = unit(T * 1.0 + N * rng.uniform(.0, .75) + A(0, f * .3 + rng.uniform(-.3, .3), 0))
+            f = 0 if n < 2 else i / (n - 1) * 2 - 1; f += rng.uniform(-.12, .12); q, N = S.near(S.out(crest[k] - A(0, 0, 0) + unit(A(.0, 0, 1.5) - crest[k]) * 1.9, unit(crest[k] - A(0, 0, 1.5)) + A(0, f * .62, 0), 4)); L = (1.35 - .35 * abs(f)) * rng.uniform(.7, 1.2) * (.72 if k < 1 or k > 11 else 1); d0 = unit(N * (1.0 - .3 * abs(f)) + T * .45 + A(0, f * .35 + rng.uniform(-.15, .15), 0)); d1 = unit(T * 1.0 + N * rng.uniform(.0, .75) + A(0, f * .3 + rng.uniform(-.3, .3), 0))
             C = [q - N * .10]; [C.append(C[-1] + unit(d0 * (1 - j / 6) + d1 * (j / 6)) * L / 7) for j in range(7)]
-            F.add(lock(np.array(C), [unit(np.cross(T, np.cross(N, T)) + A(0, f, 0))], (.44 * rng.uniform(.85, 1.2)), .24, shape=(.55, 1, .8, .42, .03), on='neck' if k < 4 else 'body', n=6))
+            F.add(lock(np.array(C), [unit(np.cross(T, np.cross(N, T)) + A(0, f, 0))], (.34 * rng.uniform(.85, 1.2)), .20, shape=(.55, 1, .8, .42, .03), on='neck' if k < 4 else 'body', n=6))
     fr = H((.12, 0, .98))[0]
     for y, l in ((-.42, .8), (.42, .8), (-.2, 1.05), (.2, 1.05), (0, 1.25)): F.add(lock(spline([fr + A(-.35, y, -.15), fr + A(-.25, y * 1.1, .30), fr + A(-.75, y * 1.3, .30 + l * .30), fr + A(-1.35 - l * .25, y * 1.4, .30 + l * .35)], 7), [A(0, 0, 1)], .30, .18, on='head', n=6))      # the forelock, behind the plate
     # pauldron: every plate is cut from a ball about the shoulder joint, each a size smaller than the one it slides under, so however the arm turns they pass
@@ -159,9 +162,9 @@ def build():
         g = shell(f, 9, 6, .1, .045, 'acc', col, on); return forged(g) if iron else g
     F.add(flap(0, .40, 1.35, 'flapF', 'dark'), flap(math.pi, .50, 1.35, 'flapB', 'dark')); F.add([rivet(at(q, -1.83, .02), (math.cos(q), math.sin(q), 0), .075) for q in np.linspace(.45, 2 * math.pi - .45, 13)])
     # legs: short, thick at the haunch and nothing much below it; hock behind, cannon bone straight, fetlock tufted, a cloven hoof
-    hip, kn, hk, ft, ho = A(.0, .74, -2.15), A(.95, 1.32, -2.85), A(.20, 1.50, -3.95), A(.75, 1.58, -4.90), A(.93, 1.60, -5.10)
-    leg = [loft([hip, (hip + kn) / 2 + A(-.05, .05, .02), kn], [(.76, .70), (.80, .74), .52], on='legL'), loft([hip + A(-.35, .05, -.1), A(-.02, 1.12, -2.85), kn + A(-.3, 0, -.15)], [.52, .52, .36], on='legL'), loft([kn, (kn + hk) / 2 + A(-.10, .02, .02), hk], [.50, .47, .30], on='legL'), loft([hk, (hk + ft) / 2, ft], [.31, .27, .33], on='legL')]
-    F.flesh(leg, vox=.06, smooth=4, tris=1500, paint=lambda P, N: [burn(step(-3.6, -4.6, P[:, 2]))]); F.flesh([g.flip() for g in leg], vox=.06, smooth=4, tris=1500, paint=lambda P, N: [burn(step(-3.6, -4.6, P[:, 2]))])
+    hip, kn, hk, ft, ho = LEG
+    leg = [loft([hip, (hip + kn) / 2 + A(-.05, .05, .02), kn], [(.88, .80), (.94, .86), .62], on='legL'), loft([hip + A(-.35, .05, -.1), A(-.02, 1.12, -2.85), kn + A(-.3, 0, -.15)], [.62, .62, .42], on='legL'), loft([kn, kn * .62 + hk * .38 + A(-.16, .02, .02), hk], [.60, .60, .34], on='legL'), loft([hk, (hk + ft) / 2, ft], [.36, .31, .37], on='legL')]
+    F.flesh(leg, vox=.06, smooth=4, tris=3600, long=.34, paint=lambda P, N: [burn(step(-3.6, -4.6, P[:, 2]))]); F.flesh([g.flip() for g in leg], vox=.06, smooth=4, tris=3600, long=.34, paint=lambda P, N: [burn(step(-3.6, -4.6, P[:, 2]))])
     toe = [loft([ft + A(-.02, s * .13, -.02), ho + A(.05, s * .17, -.05), ho + A(.20, s * .19, -.36)], [(.27, .17), (.37, .22), (.50, .27)], 14, 8, up=X, cap=.12, col='dark', on='legL') for s in (1, -1)]
     F.add(pair(forged(toe) + [band_(ft + A(-.02, 0, .10), ho - ft, .30)]))
     for a in np.linspace(0, 2 * math.pi, 10)[:-1]: d = A(math.cos(a), math.sin(a), 0); F.add(pair(lock(spline([ft + d * .22 + A(0, 0, .22), ft + d * .40 + A(0, 0, .0), ft + d * .50 + A(-.04, 0, -.38)], 6), [d], .15, .10, on='legL', n=6)))

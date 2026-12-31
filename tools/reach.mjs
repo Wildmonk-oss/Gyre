@@ -42,7 +42,7 @@ const table = await page.evaluate(async () => {
         a.root.updateMatrixWorld(true);
         let x = 0;
         a.root.traverse((o) => {
-          if (!o.isSkinnedMesh || !o.visible || o.material === a.k.ink) return;
+          if (!o.isSkinnedMesh || !o.visible || o.material === a.k.ink || o.material === a.k.line) return;
           const n = o.geometry.attributes.position.count;
           for (let k = 0; k < n; k += Math.max(1, Math.floor(n / 3000))) {
             o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld);

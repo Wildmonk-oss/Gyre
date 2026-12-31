@@ -66,7 +66,7 @@ export class Host {
         o.frustumCulled = false;
       } else if (o.isMesh) o.visible = false;
     });
-    const ink = skins.find((o) => o.material === a.k.ink);
+    const ink = skins.find((o) => o.material === a.k.line);
     for (const o of skins) if (o !== ink) o.material = mat;
     const old = r.getRenderTarget(),
       col = r.getClearColor(new THREE.Color()).clone(),

@@ -120,6 +120,8 @@ Two can play on one screen with two controllers, a controller and the keyboard, 
 | `rogue/dome.js`, `rogue/places.js`, `rogue/arenashow.js` | the glass dome, the painted places, and the arenas' moving parts |
 | `rogue/anim.js`, `rogue/fx.js` | each avatar's attack animations, and its element: fire, water, petals, lightning |
 | `rogue/avatar.js`, `rogue/view.js` | avatars, poses, fight stage and effects |
+| `rogue/legs.js` | hips, knees and feet: how a fighter stands, steps and shifts its weight |
+| `tools/fighters.html` | a stage to watch any fighter move on, at `/tools/fighters.html` on the local server |
 | `rogue/models/`, `tools/blender/` | the sculpted avatars, and the Blender scripts that make them ([how to](tools/blender/README.md)) |
 | `rogue/gear.js` | what each part puts on the avatar, and the armour that grows through a run |
 | `rogue/game.js` | starts everything and runs the loop |

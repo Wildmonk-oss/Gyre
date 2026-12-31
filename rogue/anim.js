@@ -1,15 +1,23 @@
 // How each avatar throws its moves. Per move: the wind-up, the strike, and what the whole body does on the way:
 //   turn (full turns), hop (height), dip (forward pitch at the strike), tail (the scorpion's sting comes down), lash (the long bodies whip through; over 1 it gets there sooner and stays), bite (the jaws gape on the way in and shut on contact)
 // Pose: lean, twist, chest x, chest z, right hand xyz, left hand xyz, head pitch. x is forward, z is up.
+import { LOOK, OWN } from './own.js';
 const P = (lean, twist, cx, cz, r, l, head = 0) => [lean, twist, cx, cz, ...r, ...l, head];
 export const ANIM = {
   cinderhorn: {
-    // hooks thrown from the hip, a gore, both fists into the floor
-    l1: [P(0.1, -0.8, -0.3, 5.9, [-1.6, -3.6, 5.6], [3, 1.4, 7.2]), P(0.42, 1.15, 1.4, 5.8, [5.8, 1.6, 6.9], [0.2, 2.4, 6.2])],
-    l2: [P(0.2, 0.85, 0.2, 5.9, [2.4, -1.4, 7], [-1.4, 3.6, 5.6]), P(0.44, -1.1, 1.5, 5.8, [0.2, -2.4, 6.2], [5.9, -1.5, 7.1])],
+    // it stands on its knuckles with its chest out over its hands, so it hooks from the shoulder with the other fist still planted, gores up out of a crouch,
+    // and puts both fists into the floor
+    l1: [
+      P(0.36, -0.3, -0.8, 6.9, [0.4, -4.3, 5.0], [2.9, 3.7, 2.95], -0.1),
+      P(0.5, 0.55, -0.1, 6.7, [5.2, -1.2, 5.6], [2.3, 3.8, 3.1], -0.05),
+    ],
+    l2: [
+      P(0.45, 0.4, -0.5, 6.8, [3.2, -3.4, 3.4], [0.6, 4.2, 5.2], -0.1),
+      P(0.5, -0.5, 0.0, 6.7, [2.3, -3.9, 3.0], [5.4, 1.2, 5.8], -0.05),
+    ],
     l3: [
-      P(1.0, 0, 0.2, 4.4, [-1.4, -3, 4.2], [-1.4, 3, 4.2], 0.3),
-      P(0.25, 0, 2.5, 6.6, [-1.8, -3.8, 6.4], [-1.8, 3.8, 6.4], -0.75),
+      P(0.68, 0, -1.1, 6.1, [1.3, -3.9, 2.6], [1.7, 3.9, 2.7], 0.5),
+      P(0.16, 0.1, 2.3, 7.3, [5.0, -3.6, 3.9], [5.3, 3.5, 4.1], -0.55),
       { dip: -0.15 },
     ],
     h: [
@@ -151,7 +159,8 @@ export const ANIM = {
 };
 // where the body is in a move: the pose to head for, how fast, and u, 0 to 1 through the strike
 export function animOf(f, mv) {
-  const A = ANIM[f.o.avatar]?.[f.show ? 'l' + ((f.show % 3) + 1) : mv.pose];
+  const k = f.show ? 'l' + ((f.show % 3) + 1) : mv.pose,
+    A = OWN[LOOK[f.o.avatar]]?.attacks?.[k] || ANIM[f.o.avatar]?.[k];
   if (!A || (mv.pose !== 'l1' && mv.pose !== 'l2' && mv.pose !== 'l3' && mv.pose !== 'h')) return null;
   const hit = mv.s + mv.a,
     hang = hit + mv.r * 0.4 + (f.con === 0 ? 12 : f.con === 1 ? 7 : 0),

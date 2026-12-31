@@ -2,6 +2,8 @@
 // Each one is a chest, a head, two-bone arms solved by reach, and a whirl of air where legs would be: they stand on their tops.
 import * as THREE from 'three';
 import { animOf } from './anim.js';
+import { OWN } from './own.js';
+import { lower, paws, stand, track } from './legs.js';
 const V3 = THREE.Vector3,
   a3 = new V3(),
   TAU = Math.PI * 2,
@@ -48,19 +50,43 @@ vec3 hide(float k,vec2 q,float cell){                             // q: surface 
 vec3 bump(vec3 n,float h){ vec3 sx=dFdx(vP), sy=dFdy(vP), r1=cross(sy,n), r2=cross(n,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); vec3 o=abs(det)*n-g; float m=dot(o,o); return m>1e-20?o*inversesqrt(m):n; }`;
 // One light, many materials. ro: how rough (0 a mirror, 1 chalk). met: how much of it is bare metal. coat: a layer of clear lacquer or wet over it. fuzz: hair that catches light at the edge.
 export const LIGHT = `
+#ifndef vL_
+#define vL_ vP
+#endif
 const vec3 KEY=vec3(-.3466,-.5777,.7390);
 // the hall as a polished thing sees it: dark floor, a bright band at the horizon, a big lamp above and a strip light to the side
 vec3 hall(vec3 r,float ro){ float w=.04+ro*.55, h=r.z; vec3 c=mix(vec3(.10,.08,.17),vec3(.40,.42,.56),smoothstep(-w,.25+w,h)); c+=vec3(.62,.60,.70)*smoothstep(.05-w,.12+w*.4,h)*(1.-smoothstep(.30-w*.3,.42+w,h)); float a=dot(normalize(r.xy+vec2(1e-4)),vec2(.88,-.47)); c+=vec3(.85,.88,1.)*smoothstep(.90-w*.5,.95+w*.12,a)*smoothstep(-.35,.1,h)*(1.-ro*.75); c+=vec3(1.5,1.42,1.3)*smoothstep(.955-w*.65,.985+w*.02,dot(r,KEY))*(1.-ro*.7); return c; }
-// drawn, not lit: three flat tones with a hard edge between them, violet in the shade, a few strokes of the pen where one turns into the next, and a cold light from behind
+// painted like the design sheet: soft washes from light to shade, a warm shadow that keeps the colour, a little shine only where something is truly polished
+float SSS=0.,ANI=0.,ASH=0.;                                       // set before mat(): light through skin, the long highlight that runs across hair, and how far each strand shifts it
 vec3 mat(vec3 base,vec3 n0,vec3 n,vec3 v,float ro,float met,float coat,float fuzz){
- float d=dot(n,KEY), w=max(fwidth(d)*.8,.006), nv=clamp(dot(n0,v),0.,1.), up=n.z*.5+.5, l=dot(base,vec3(.3,.6,.1));
- vec3 sh=mix(base*vec3(.46,.33,.60),vec3(.060,.028,.13),.22), dp=mix(sh*vec3(.52,.44,.66),vec3(.035,.015,.085),.3), hi=min(base*1.22+.035,vec3(1.)), c=mix(sh,base,smoothstep(-w,w,d-.10));
- c=mix(dp,c,smoothstep(-w,w,d+.52)); c=mix(c,hi,smoothstep(-w,w,d-.80)*(1.-fuzz*.6));
- float e=(d+.10)/.20, q=abs(fract(dot(vP,vec3(1.9,1.3,2.6))*1.7)-.5)*2., a=max(fwidth(q),.02); if(e>0.&&e<1.) c=mix(c,sh,smoothstep(a,-a,q-(1.-e)*.55)*.9*step(.02,l));
- vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=dot(n,hv), s=max(fwidth(nh),.002);
- if(met>.3){ float b=smoothstep(-.03,.03,r.z-.18)-smoothstep(-.03,.03,r.z-.42), g=smoothstep(-.02,.02,r.z-.86); c=mix(c,min(base*1.5+.10,vec3(1.1)),b*.85*met); c=mix(c,vec3(1.)*(.35+.65*l)+base*.5,g*met); c=mix(c,dp,(1.-smoothstep(-.05,.02,r.z+.45))*.6*met); }
- if(coat>.3||met>.3) c=mix(c,vec3(1.),smoothstep(-s,s,nh-.972)*.85);
- float f=(1.-nv)*(.35+.65*smoothstep(-.2,.5,dot(n0,vec3(.80,.35,.45)))), o=max(fwidth(f),.01); c=mix(c,mix(rim*1.7,vec3(.20,.75,.80),.55),smoothstep(-o,o,f-.66)*.8); return c; }
+#ifdef OW
+ // the finish: clean forms that look alive rather than moulded. Shadow leans cool and saturated, the turn from light to shade glows a little warm (light through skin, hair, cloth),
+ // warm light comes back up off the floor, gloss is soft and takes the colour of what it lies on, and only metal and lacquer shine hard
+ { float d=dot(n,KEY), nv=clamp(dot(n0,v),0.,1.), l=dot(base,vec3(.3,.6,.1)); vec3 b=clamp(mix(vec3(l),base,1.06)*.95,0.,1.);
+  float hard=max(coat*.55,met), lit=smoothstep(.30,.66,d*.5+.5);
+  vec3 sh=mix(vec3(l),b,1.25)*vec3(.40,.33,.56)+vec3(.012,.010,.030); sh=mix(sh,sh*vec3(1.18,.98,.90)+b*.04,SSS*.6); vec3 c=mix(sh,b,lit);
+  c+=b*vec3(.30,.10,.03)*(1.-abs(lit*2.-1.))*(1.-met)*.55*(1.+1.6*SSS);                                    // the warm band where light turns to shade
+  c=mix(c,min(b*1.12+.02,vec3(1.)),smoothstep(.72,1.,d)*(1.-fuzz*.6)*(ANI>0.?.3:1.));
+  c*=mix(vec3(.70,.66,.88),vec3(1.05,1.03,1.),smoothstep(-.6,.8,n.z));
+  c+=b*vec3(.16,.10,.06)*smoothstep(.1,-.8,n.z)*(1.-lit*.6);                                   // floor light from below
+  vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=max(dot(n,hv),0.), g=max(hard,(1.-ro)*.6);
+  float sp=(pow(nh,mix(10.,120.,g*g))*mix(.10,.95,g*g)+pow(nh,4.)*.05)*(1.-fuzz)*(1.-ANI*.85);
+  if(ANI>0.){ vec3 T=vec3(0.,0.,1.)-n*n.z; T=normalize(T+vec3(1e-4)); float th=clamp(dot(T,hv)+ASH,-1.,1.), si=sqrt(1.-th*th), on=smoothstep(-.15,.45,d); c+=(mix(b*1.7+.08,vec3(1.,.97,.9),.35)*pow(si,40.)*.30+(b*1.2+.02)*pow(si,10.)*.22)*ANI*on; }   // hair: a band of light across the strands, broken by each one
+  c+=mix(b,b*vec3(1.,.42,.28),.4)*SSS*pow(1.-nv,2.2)*.26*(1.-lit*.7);                                    // skin: light comes back out red at the edge of the shade
+  c+=mix(mix(b*1.5+.06,vec3(.92,.95,1.),hard),min(b*1.3+.2,vec3(1.)),met)*sp;
+  if(met>.3) c=mix(c,hall(r,ro)*(b*1.5+.08),.42*met);
+  c+=hall(r,ro*.6)*(.02+.26*pow(1.-nv,3.))*hard*(1.-met);                                      // the room, only in what is lacquered
+  float fr=pow(1.-nv,3.0)*(.30+.70*smoothstep(-.35,.55,n0.z)); c+=mix(b,vec3(.72,.84,1.),ANI>0.?.12:.45)*fr*mix(.85,.5,fuzz)*(ANI>0.?.30:1.);
+  c+=b*vec3(1.,.9,.7)*fuzz*pow(1.-nv,1.6)*.22*lit; return c; }                                 // fur and cloth catch light softly round their edge
+#endif
+ float d=dot(n,KEY), nv=clamp(dot(n0,v),0.,1.), l=dot(base,vec3(.3,.6,.1));
+ vec3 b=mix(vec3(l),base,.86)*.90, sh=b*vec3(.40,.29,.38)+vec3(.010,.006,.018), dp=sh*vec3(.50,.42,.60), hi=min(b*1.16+.022,vec3(1.));
+ float brush=(n2(vec2(dot(vL_,vec3(2.1,1.3,.4)),dot(vL_,vec3(-.5,.9,2.4))))-.5)*.16;                              // the edge of a wash is never quite straight
+ float e=d+brush; vec3 c=mix(sh,b,smoothstep(-.06,.20,e)*.86+.14*smoothstep(-.5,.6,e)); c=mix(dp,c,smoothstep(-.78,-.28,e)); c=mix(c,hi,smoothstep(.55,.95,e)*(1.-fuzz*.5));
+ vec3 r=reflect(-v,n), hv=normalize(KEY+v); float nh=dot(n,hv);
+ if(met>.3){ float g=smoothstep(.15,.42,r.z)*(1.-smoothstep(.42,.75,r.z)); c=mix(c,min(b*1.45+.05,vec3(1.)),g*.55*met); c=mix(c,dp,(1.-smoothstep(-.6,-.1,r.z))*.45*met); }
+ float gl=max(coat*.38,met*.42); if(gl>.05) c=mix(c,min(b*1.3+.32,vec3(1.)),smoothstep(.955,.992,nh)*gl);
+ float f=(1.-nv)*(.35+.65*smoothstep(-.2,.5,dot(n0,vec3(.80,.35,.45)))); c=mix(c,mix(b*1.35,rim*1.2+vec3(.10,.13,.16),.45),smoothstep(.50,.86,f)*.42); return c; }
 vec3 lit(vec3 base,vec3 n0,vec3 n,vec3 v,float gloss,float metal){ return mat(base,n0,n,v,metal>.5?.26:mix(.78,.30,gloss),metal,metal>.5?0.:gloss*.4,0.); }`;
 const FS = `precision highp float; varying vec3 vN,vP,vL,vD; uniform vec3 base,rim; uniform float metal,flash,glow,ghost,skin; uniform vec3 eye; uniform vec4 tone;
 ${DETAIL} ${LIGHT}
@@ -74,32 +100,73 @@ void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); if(!gl_FrontFacing) n0=
 // A sculpted fighter (tools/blender): one skin over all the joints, painted by the same five colours, with the light that reaches each fold worked out beforehand.
 const VM = `#include <common>
 #include <skinning_pars_vertex>
-attribute vec4 color,_det; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; void main(){ vL=position; vR=normal; vC=color; vD=_det; vec3 P=position,N=normal;
+attribute vec4 color,_det,_mat; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD,vM; void main(){ vL=position; vR=normal; vC=color; vD=_det; vM=_mat; vec3 P=position,N=normal;
 #ifdef USE_SKINNING
  mat4 sm=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w); sm=bindMatrixInverse*sm*bindMatrix; P=(sm*vec4(P,1.)).xyz; N=mat3(sm)*N;
 #endif
  vec4 w=modelMatrix*vec4(P,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*N); gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FM = `precision highp float; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin; uniform vec4 tone;
+const FM = `#define vL_ vL
+precision highp float; varying vec3 vN,vP,vL,vR; varying vec4 vC,vD,vM; uniform vec3 cM,cD,cA,cS,rim,eye; uniform float flash,ghost,skin; uniform vec4 tone;
 ${DETAIL} ${LIGHT}
 // the hide laid on from three sides at rest, so it runs unbroken over every joint; w says whether it runs down the body or along it
 vec3 wrap(float K,vec3 p,vec3 n,float w){ vec3 a=pow(abs(n),vec3(5.)); a/=a.x+a.y+a.z; vec3 o=vec3(0.); float s=0.; for(int i=0;i<3;i++){ float m=i==0?a.x:i==1?a.y:a.z; if(m>.12){ o+=hide(K,i==0?p.yz:i==1?(w>.5?p.zx:p.xz):p.yx,3.)*m; s+=m; } } return o/s; }
 void main(){ vec3 n0=normalize(vN), v=normalize(eye-vP); vec4 k=vC; float dk=clamp(1.-k.x-k.y-k.z-k.w,0.,1.), top=max(max(max(k.x,k.y),max(k.z,k.w)),dk); vec3 rn=abs(normalize(vR)); vec2 q=rn.x>max(rn.y,rn.z)?vL.yz:rn.y>rn.z?vL.xz:vL.yx;
  vec3 t, B; float g=0., ao=vD.x, ed=(.5-vD.z)*2., ro=.6, met=0., coat=0., fuzz=0., K=skin, nv=clamp(dot(n0,v),0.,1.); vec3 R=normalize(vR), hd=vec3(0.,1.,.3); bool gl=k.w>=top, st=!gl&&k.z>=top, ac=!gl&&!st&&k.y>=top, mn=!gl&&!st&&!ac&&k.x>=top; if(mn||K==5.&&!gl&&!st&&vD.w<.5||ac&&K==7.) hd=wrap(K,vL,R,mn?vD.w:0.); float px=max(length(dFdx(vL)),length(dFdy(vL))), near=1.-smoothstep(.02,.07,px);
  if(k.w>=top){ B=cA; t=vec3(0.,1.,.3); g=2.6; }
- else if(k.z>=top){ B=cS; if(vD.y>.004){ B=mix(vec3(dot(B,vec3(.3,.6,.1)))*vec3(1.10,1.0,.86),B,.30); if(vD.w>.5){ t=vec3(0.,1.,.9); B*=mix(.34,1.22,smoothstep(.0,.62,vD.y)); ro=.22; coat=.5; } else { float u=vD.y, w=u*u*.35+u*.65, e=abs(fract(w*15.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*15.)); float s=n2(vec2(q.x*14.,u*9.)); t=vec3(smoothstep(.0,.3,e)*.03*f*(1.-u)+s*.012*near,1.-.30*(1.-smoothstep(.02,.20,e))*f*(1.-u*.8)-.16*s*(1.-u),.7); B=mix(B*.42,min(B*1.25+.06,vec3(1.)),smoothstep(.0,.9,u)); ro=mix(.62,.30,u); } } else { float s=mix(.5,n2(vec2(q.x*3.,q.y*46.)),1.-smoothstep(.004,.014,px)); t=vec3(s*.002*near,.92+.14*s,.8); met=1.; ro=.24+.14*n2(q*3.); } }
+ else if(k.z>=top){ B=cS; if(vD.y>.004){ B=mix(vec3(dot(B,vec3(.3,.6,.1)))*vec3(1.10,1.0,.86),B,.30); if(vD.w>.5){ t=vec3(0.,1.,.9); B*=mix(.34,1.22,smoothstep(.0,.62,vD.y)); ro=.22; coat=.5; } else { float u=vD.y, w=u*u*.35+u*.65, e=abs(fract(w*15.)-.5), f=1.-smoothstep(.10,.35,fwidth(w*15.)); float s=n2(vec2(q.x*14.,u*9.)); t=vec3(smoothstep(.0,.3,e)*.03*f*(1.-u)+s*.012*near,1.-.30*(1.-smoothstep(.02,.20,e))*f*(1.-u*.8)-.16*s*(1.-u),.4); B=mix(vec3(.30,.19,.10),vec3(.66,.52,.32),smoothstep(.02,.55,u)); B=mix(B,vec3(.13,.09,.08),smoothstep(.74,.97,u)); ro=.6; } } else { float s=mix(.5,n2(vec2(q.x*3.,q.y*46.)),1.-smoothstep(.004,.014,px)); t=vec3(s*.002*near,.92+.14*s,.8); met=1.; ro=.24+.14*n2(q*3.); } }
  else if(k.y>=top){ B=cA; if(K==1.||K==4.){ float s=n2(q*5.); met=1.; ro=.20+.16*s; t=vec3(0.,.90+.16*s,1.); B=min(B*1.12+.03,vec3(1.)); } else if(K==3.){ t=vec3(0.,1.,.9); ro=.28; coat=.8; } else if(K==5.||K==7.){ t=hd; ro=.8; fuzz=.5; } else { float s=n2(vec2(q.x*3.,q.y*22.)); t=vec3(s*.012*near,.90+.18*s,.6); ro=K==8.?.32:K==2.25?.58:.42; coat=K>5.5?.7:K==2.25?0.:.15; } }
  else if(k.x>=top){ B=cM; t=hd; B=mix(B,B*vec3(1.12,1.02,.86)+.02,smoothstep(.2,.9,n0.x)*.35);
   if(K==1.){ float bu=smoothstep(.04,.46,dk); B=mix(B,cD*1.05+B*.035,bu); ro=.85; fuzz=.55-.35*bu; } else if(K==2.){ ro=.34; coat=.25; } else if(K==2.25){ ro=.62; } else if(K==3.){ B*=mix(vec3(1.),.62+.62*cos(6.2832*(nv*.9+vec3(.02,.30,.62))),.30); met=.35; ro=.30; coat=1.; } else if(K==4.){ met=.55; ro=.30; coat=.55; } else if(K==5.){ ro=.62; fuzz=.35; } else if(K==6.){ ro=.36; coat=.9; } else if(K==8.){ ro=.38; coat=.85; } else { ro=.9; fuzz=.8; } }
  else { B=cD;
-  if(vD.w>.5){ ed=0.; float s=n2(vec2(vD.z*17.,vD.y*2.5)), w=n2(vec2(vD.z*6.+3.,vD.y*1.4)); t=vec3((s*.5+w*.5)*.05*near,.55+.75*mix(.5,s*.5+w*.5,near)+.35*vD.y,.2); ro=.50; fuzz=.30; }
+  if(vD.w>.5){ ed=0.; float s=n2(vec2(vD.z*17.,vD.y*2.5)), w=n2(vec2(vD.z*6.+3.,vD.y*1.4)); t=vec3((s*.5+w*.5)*.05*near,.55+.75*mix(.5,s*.5+w*.5,near)+.35*vD.y,.2); if(K==1.) B*=vec3(.62,.55,.52); ro=.50; fuzz=.30; }
   else if(K==4.||vD.y>.5){ float s=n2(q*1.3); t=vec3(0.,.94+.12*s,.8); met=.75; ro=.30+.12*s; B=B*1.35+.03; }
   else if(K==3.){ t=vec3(0.,1.,.9); ro=.32; coat=.7; }
   else if(K==5.){ t=hd; ro=.55; fuzz=.2; }
-  else { float s=n2(q*2.2), w=n2(q*9.), h=n2(q*24.); t=vec3((h*.004+w*.009)*near,.80+.20*s-.10*(1.-w)*near-.08*(1.-h)*near,.45); ro=.46+.16*s; coat=K==6.?.6:0.; } }
+  else { float s=n2(q*2.2), w=n2(q*9.), h=n2(q*24.); t=vec3((h*.004+w*.009)*near,.80+.20*s-.10*(1.-w)*near-.08*(1.-h)*near,.45); ro=.46+.16*s; coat=K==6.?.6:0.; if(K==1.) B=mix(B,vec3(.16,.075,.038)*(.8+.5*s),.62); } }
+ 
+#ifdef OW
+ // what it is made of (tools/blender/kit.py KIND): each kind has its own grain and its own way of taking the light, so hair reads as hair, hide as hide, iron as iron
+ { float a=floor(vM.x+.5), b=floor(vM.y+.5), M=gl?0.:st?mod(b,16.):ac?floor(a/16.):mn?mod(a,16.):floor(b/16.);
+  if(M>.5){ t=vec3(0.,1.,.5); met=0.; coat=0.; fuzz=0.; ro=.6; bool fl=vM.z>.5; float fu=(vM.z-1.)/254., fa=(vM.w-1.)/254.;
+   #define FADE(F) (1.-smoothstep(.22,.55,px*(F)))
+   if(M==1.||M==13.||M==15.){ float s=n2(q*1.3), f=n2(q*5.+3.), p=n2(q*24.); B*=.93+.12*s; B=mix(B,mix(vec3(dot(B,vec3(.3,.6,.1))),B,1.25)*.86,.26*smoothstep(.48,.82,f)*FADE(5.)); B*=1.-(M==13.?.035:.10)*smoothstep(.55,.9,p)*FADE(24.); ro=.56; SSS=1.; if(M==13.){ coat=.75; ro=.28; } if(M==15.){ coat=.6; ro=.3; B*=vec3(1.1,.8,.8); } }
+   else if(M==2.){ ed=0.; float al=fl?fu:vL.z*.30, ax=fl?fa:q.x*.55, s1=n2(vec2(ax*(fl?7.:13.),al*1.5)), s2=n2(vec2(ax*(fl?22.:40.)+7.,al*3.1)), s=mix(s1,s1*.55+s2*.45,FADE(fl?5.:40.)); B*=mix(.66,1.10,s); if(fl) B*=mix(.74,1.06,smoothstep(.0,.85,fu)); ro=.92; fuzz=.55; ANI=.22; ASH=(s-.5)*.7; }
+   else if(M==3.){ float s=n2(vec2(q.x*3.,q.y*44.)), k2=n2(vec2(q.x*52.,q.y*3.)); B*=.95+.08*s*FADE(44.)+.01; B+=.018*smoothstep(.78,.92,k2)*FADE(52.); met=1.; ro=.18+.14*n2(q*2.4); }
+   else if(M==4.){ if(fl){ float e=abs(fract(fu*13.)-.5), g=n2(vec2(fa*26.,fu*3.)); B*=1.-.24*(1.-smoothstep(.03,.22,e))*(1.-fu*.75)*FADE(.6); B*=mix(.58,1.10,smoothstep(.0,.5,fu))*(.94+.10*g); ed=0.; } else { float g=n2(vec2(q.x*24.,q.y*2.4)); B*=.90+.16*g*FADE(24.); } ro=.38; coat=.32; SSS=.35; }
+   else if(M==5.){ float w=sin(q.x*64.)*sin(q.y*64.), s=n2(q*2.6); B*=.95+.05*w*FADE(10.)+.10*(s-.5); ro=.95; fuzz=.75; }
+   else if(M==6.){ float c1=n2(q*10.), d1=n2(q*2.6); B*=.80+.24*d1; B*=1.-.16*smoothstep(.52,.74,c1)*FADE(10.); ro=.46; coat=.22; }
+   else if(M==7.){ float s=n2(q*4.); B*=.90+.16*s; if(fl) B*=mix(.62,1.10,smoothstep(.0,.7,fu)); ro=.36; coat=.5; }
+   else if(M==8.){ B*=mix(vec3(1.),.72+.5*cos(6.2832*(nv*.8+vec3(.0,.33,.67))),.12); ro=.2; coat=1.; }
+   else if(M==9.){ ed=0.; if(fl){ float x=abs(fa-.5)*2., bz=abs(fract((fu*1.-x*.22)*26.)-.5); B*=1.-.18*smoothstep(.30,.48,bz)*FADE(1.2); B=mix(B*1.25+.04,B,smoothstep(.0,.10,x)); B*=mix(.74,1.08,smoothstep(.0,.6,fu)); } else B*=.9+.18*n2(vec2(q.x*9.,q.y*2.)); ro=.6; fuzz=.25; ANI=.35; }
+   else if(M==10.){ float g=n2(vec2(q.x*20.,q.y*1.5)), r=n2(vec2(q.x*5.,q.y*.6)); B*=.74+.30*mix(r,g,.5*FADE(20.)+.2); ro=.78; }
+   else if(M==11.){ float dg=abs(fract((q.x+q.y)*7.)-.5)*2.; B*=.74+.34*smoothstep(.0,.6,dg)*FADE(7.)+.1; ro=.92; fuzz=.5; }
+   else if(M==12.){ B*=1.12; ro=.08; coat=1.; met=.2; }
+   else { float s=n2(q*3.), p=n2(q*14.); B*=.84+.2*s+.08*(p-.5)*FADE(14.); ro=.88; }
+  } }
+#endif
  vec3 n=n0; if(met>.0&&ed>.0){ B=mix(B,mix(vec3(.74,.75,.80),B,.45),smoothstep(.2,.7,ed)*.6); }
+
+#ifdef OW
+ vec3 c=mat(B*mix(1.,t.y,.22),n0,n,v,ro,met,coat,fuzz); // the drawn pattern of hide, scale and feather only whispers: here the detail is modelled
+#else
  vec3 c=mat(B*mix(1.,t.y,.5),n0,n,v,ro,met,coat,fuzz);
- { float a=max(fwidth(ao),.02); c*=mix(vec3(.50,.40,.68),vec3(1.),smoothstep(-a,a,ao-.34)); } c*=1.-.75*smoothstep(.30,.42,-ed); c+=B*g;
+#endif
+
+
+#ifdef OW
+ c*=mix(vec3(.26,.21,.36),vec3(1.),smoothstep(.12,.74,ao)); c*=1.-.62*smoothstep(.12,.50,-ed); c+=min(B*1.2+.10,vec3(1.))*.16*smoothstep(.12,.55,ed)*max(coat,met); c+=B*g;
+#else
+ { c*=mix(vec3(.46,.38,.50),vec3(1.),smoothstep(.10,.62,ao)); } c*=1.-.42*smoothstep(.20,.55,-ed); c+=B*g;
+#endif
+
  c=mix(c,tone.rgb*(.35+1.5*pow(1.-clamp(dot(n0,v),0.,1.),1.4)+.5*dot(c,vec3(.3,.6,.1))),tone.a*.62); c=mix(c,vec3(3.2,3.,2.7),flash); if(ghost>0.){ float z=fract(sin(dot(floor(gl_FragCoord.xy/2.),vec2(12.99,78.23)))*43758.5); if(z<ghost) discard; } gl_FragColor=vec4(c,1.); }`;
+// STYLE.ow: the cleaner, glossier finish with no drawn outline and springier movement, and the chunkier models made for it (rogue/models/<look>_ow.glb).
+// false gives the painted finish with its ink line and the models it was made for. Set before a fighter is made
+export const STYLE = { ow: true };
+// the looks whose chunkier model is in the game so far; the others still wear the model they had
+export const OW_LOOKS = ['bull', 'scorpion', 'mantis', 'beetle', 'warlord', 'moth'];
+export const modelOf = (look) => look + (STYLE.ow && OW_LOOKS.includes(look) ? '_ow' : '');
+const Z3 = [0, 0, 0];
 export const SCULPT = {}; // look -> its meshes by limb, once fetched; until then (or if it never comes) the built fighter stands in
 // the models are stored gzipped, which makes them well under half the size to fetch
 const unzip = async (b) =>
@@ -146,7 +213,14 @@ const dressed = (geo, rig, on) => {
 };
 const OV = `#include <common>
 #include <skinning_pars_vertex>
-uniform float w; void main(){ vec3 P=position,N=normal;
+uniform float w;
+#ifdef TINT
+attribute vec4 color; varying vec4 vC;
+#endif
+void main(){ vec3 P=position,N=normal;
+#ifdef TINT
+ vC=color;
+#endif
 #ifdef USE_SKINNING
  mat4 sm=skinWeight.x*getBoneMatrix(skinIndex.x)+skinWeight.y*getBoneMatrix(skinIndex.y)+skinWeight.z*getBoneMatrix(skinIndex.z)+skinWeight.w*getBoneMatrix(skinIndex.w); sm=bindMatrixInverse*sm*bindMatrix; P=(sm*vec4(P,1.)).xyz; N=mat3(sm)*N;
 #endif
@@ -173,7 +247,7 @@ export class Kit {
           skin: this.skin,
         },
         vertexShader: VS,
-        fragmentShader: FS,
+        fragmentShader: (STYLE.ow ? '#define OW\n' : '') + FS,
         side: o.two ? THREE.DoubleSide : THREE.FrontSide,
       });
     this.make = m;
@@ -196,6 +270,23 @@ export class Kit {
     });
     this.C = colors;
   }
+  // the line round a sculpted fighter: thin, and a dark shade of whatever it goes round
+  get line() {
+    return (this.line_ ||= new THREE.ShaderMaterial({
+      defines: { TINT: 1 },
+      uniforms: {
+        w: { value: 0.052 },
+        tone: this.tone,
+        cM: this.main.uniforms.base,
+        cA: this.acc.uniforms.base,
+        cS: this.steel.uniforms.base,
+      },
+      vertexShader: OV,
+      fragmentShader:
+        'varying vec4 vC; uniform vec4 tone; uniform vec3 cM,cA,cS; void main(){ vec3 c=(cM*vC.x+cA*(vC.y+vC.w)+cS*vC.z)*.10+vec3(.010,.008,.016); gl_FragColor=vec4(mix(c,tone.rgb*1.5,tone.a),1.); }',
+      side: THREE.BackSide,
+    }));
+  }
   get clay() {
     return (this.clay_ ||= new THREE.ShaderMaterial({
       uniforms: {
@@ -211,7 +302,7 @@ export class Kit {
         skin: this.skin,
       },
       vertexShader: VM,
-      fragmentShader: FM,
+      fragmentShader: (STYLE.ow ? '#define OW\n' : '') + FM,
     }));
   }
 }
@@ -447,7 +538,7 @@ const REST = {
   beetle: P(0.2, 0.2, -0.2, 6.6, [2.0, -4.3, 3.0], [3.1, 4.3, 3.3], -0.1),
   knight: P(0.05, 0.16, 0.0, 7.15, [1.5, -3.55, 4.9], [3.0, 3.0, 5.7], -0.04),
   raptor: P(0.1, 0.2, 0.0, 6.4, [0.8, -3.7, 5.6], [1.5, 3.6, 5.9], -0.06),
-  bull: P(0.42, 0.22, -0.5, 6.9, [1.7, -4.0, 3.6], [2.9, 3.9, 3.75], -0.16),
+  bull: P(0.42, 0.22, -0.5, 6.9, [1.7, -4.0, 2.75], [2.9, 3.9, 2.95], -0.16),
 }; // who stands their own way
 const KEY = {
   l1: [
@@ -566,6 +657,7 @@ const e1 = new THREE.Euler(),
   a4 = new V3(),
   a5 = new V3(),
   q2 = new THREE.Quaternion(),
+  a5q = new THREE.Quaternion(),
   clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   soft = (v, m) => m * Math.tanh(v / m);
 // Every part of the pose rides a spring of its own, so nothing starts, moves and stops together: the hips and chest go first, the shoulders turn after them, the hands
@@ -603,6 +695,23 @@ function spring(o, i, to, w, z, dt) {
   o.v[i] = v;
 }
 // where a tail or a snake's body goes, from the waist out: control points in body space. t the clock, p the pose, h how hard it is lashing (0 to 1)
+// the way out of the trunk: points on a smooth bend from the end of it, the way it is pointing now, to `to`, which it reaches heading `by`. side: how far it swings to
+// the left first. A body that goes down and then sideways rolls its belly under on the way; one that goes straight down and forward would end up on its back
+const lead = (A, to, by, side = 0, n = 3) => {
+  const K = A.rig.chain,
+    a = new V3(...K.at).applyMatrix4(A.low ? A.low.hm : A.chest.matrix),
+    u = new V3(...K.dir).normalize().applyQuaternion(A.low ? A.low.hips.quaternion : A.chest.quaternion);
+  a.addScaledVector(u, 0.8);
+  const L = Math.hypot(to[0] - a.x, to[1] - a.y, to[2] - a.z);
+  return Array.from({ length: n }, (_, i) => {
+    const s = (i + 1) / (n + 1),
+      c = [1 - 3 * s * s + 2 * s ** 3, s - 2 * s * s + s ** 3, 3 * s * s - 2 * s ** 3, s ** 3 - s * s];
+    return [0, 1, 2].map(
+      (k) =>
+        a.getComponent(k) * c[0] + (u.getComponent(k) * Math.min(L, 3) + (k === 1 ? side : 0)) * c[1] + to[k] * c[2] + by[k] * L * c[3],
+    );
+  });
+};
 const SPINE = {
   // down off the waist into a coil and a half that floats clear of the top, so the blade under it is always seen; tail tip up at the back.
   // Lashing, the tail runs out straight behind; the body's own turn brings it round, the tip late on the way in and past on the way out
@@ -625,18 +734,35 @@ const SPINE = {
     );
     return o;
   },
-  // three coils on the floor, each wider than the one above, and the tip of the tail free behind. Lashing, the loose end comes round
+  // Tidecoil: down and forward out of the trunk, then round and round, each turn wider and lower than the one above, and the tip of the tail free behind. A slow
+  // swell runs round it, as breath does. Lashing, the loose end comes round
   pile: (t, p, h, f, A) => {
-    const o = [[p[2] * 0.4 - 0.7, 0.1, 4.9]];
-    for (let i = 0; i < 17; i++) {
-      const u = i / 16,
-        a = Math.PI * 0.8 + u * 13.0 - Math.sin(t * 1.0) * 0.05,
-        r = 1.5 + 2.1 * u ** 0.9;
-      o.push([Math.cos(a) * r - 0.4, Math.sin(a) * r, 4.1 - 2.9 * u ** 0.92 + Math.sin(t * 1.9 - i * 0.6) * 0.05]);
-    }
+    // lashing (h), the pile comes undone from the tail end: all but the first loop under her opens out into one long sweep along the floor, and the turn of her body carries it round
+    const late = 2.6 * h * Math.cos((A?.an?.u ?? 0.5) * Math.PI),
+      ring = (i) => {
+        const u = i / 18,
+          k = h * clamp((u - 0.08) / 0.22, 0, 1),
+          a0 = 0.45 + u * 15.05 - Math.sin(t * 1.0) * 0.05,
+          a1 = 0.45 + 15.05 * 0.2 + (u - 0.2) * 1.9 - late * 0.45 * u,
+          a = a0 + (a1 - a0) * k,
+          r0 = (1.75 + 1.85 * u ** 0.9) * (1 + Math.sin(t * 1.9 - i * 0.6) * 0.012),
+          r1 = 2.2 + 13 * Math.max(0, u - 0.2) ** 0.9,
+          r = r0 + (r1 - r0) * k,
+          z0 = 4.3 - 3.1 * u ** 0.92 + Math.sin(t * 1.9 - i * 0.6) * 0.05,
+          z1 = 0.75 + 2.6 * Math.max(0, 0.42 - u) ** 1.3 + 1.6 * Math.max(0, u - 0.8) + Math.sin(u * 9 - t * 9) * 0.25 * u;
+        return [Math.cos(a) * r - 0.4 + Math.max(0, p[2]) * 0.5 * Math.max(0, 1 - i / 5), Math.sin(a) * r, z0 + (z1 - z0) * k];
+      },
+      o = [];
+    for (let i = 0; i < 19; i++) o.push(ring(i));
+    o.unshift(...lead(A, o[0], [-0.43, 0.9, -0.1], 1.2, 2));
     const w = Math.sin(t * 1.7) * 0.3,
-      late = 2.6 * h * Math.cos((A?.an?.u ?? 0.5) * Math.PI);
-    o.push([-4.9 - h * 1.6, -1.6 + w + late * 0.5, 1.5 + h * 1.4], [-6.0 - h * 2.0, -2.9 + w * 1.6 + late, 2.7 + h * 1.2]);
+      e = o[o.length - 1],
+      d = o[o.length - 2],
+      mix = (x, y) => x + (y - x) * h;
+    o.push(
+      [mix(-4.9, e[0] + (e[0] - d[0]) * 0.8), mix(-1.6 + w, e[1] + (e[1] - d[1]) * 0.8), mix(1.5, e[2] + 0.5)],
+      [mix(-6.0, e[0] + (e[0] - d[0]) * 1.6), mix(-2.9 + w * 1.6, e[1] + (e[1] - d[1]) * 1.6), mix(2.7, e[2] + 1.3)],
+    );
     return o;
   },
   // a heavy tail behind, swaying, that comes round when it is swung
@@ -660,47 +786,77 @@ const SPINE = {
   // over the shoulder and aimed; the last point goes where the sting goes
   sting: (t, p, h, f, A) => {
     const T = A.tt || [2.8, 11.6],
-      b = A.rig.chain.back || 0;
+      b = A.rig.chain.back || 0,
+      out = A.limp || 0,
+      // knocked out, the tail lets go: it comes down behind and lies along the floor
+      down = [
+        [-4.6 - b, 0.3, 3.6],
+        [-7.4 - b, 0.9, 1.7],
+        [-10.0 - b, 1.5, 1.0],
+        [-12.4 - b, 1.9, 0.8],
+        [-14.4 - b, 2.1, 0.7],
+      ],
+      up = [
+        ...(b ? [] : [[p[2] - 2.6, 0.1, 3.9]]),
+        [-4.9 - b, 0.1 + Math.sin(t * 1.4) * 0.15, 6.0 + b * 0.2],
+        [-5.2 - b * 0.9, Math.sin(t * 1.4) * 0.3, 9.0],
+        [-3.4 - b * 0.5 + (T[0] - 2.8) * 0.18, Math.sin(t * 1.4) * 0.3, 11.9 + (T[1] - 11.6) * 0.25],
+        [T[0] * 0.5 - 1.2, Math.sin(t * 1.4) * 0.15, 12.7 + (T[1] - 11.6) * 0.55],
+        [T[0], 0, T[1]],
+      ],
+      n = up.length - 5; // the last five points are the tail proper
+    return out < 0.001 ? up : up.map((v, i) => (i < n ? v : v.map((q, j) => q + (down[i - n][j] - q) * out)));
+  },
+  // Zephyrax: one long ribbon. Forward under its own chin, round at the front, back along the near side over the hind legs, round behind, and the tail out low.
+  // A slow wave runs down all of it, and the first stretch goes where the chest goes
+  sky: (t, p, h, f, A) => {
+    const d = p[2] + 1.9,
+      e = Math.min(0, p[3] + (A.rig.lift || 0) - 8.2),
+      w = (i, k) => Math.sin(t * 1.5 - i * 0.7) * k,
+      g = [2.2 + d * 0.7, 1.55, 4.75 + e * 0.5 + w(1, 0.1)];
     return [
-      ...(b ? [] : [[p[2] - 2.6, 0.1, 3.9]]),
-      [-4.9 - b, 0.1 + Math.sin(t * 1.4) * 0.15, 6.0 + b * 0.2],
-      [-5.2 - b * 0.9, Math.sin(t * 1.4) * 0.3, 9.0],
-      [-3.4 - b * 0.5 + (T[0] - 2.8) * 0.18, Math.sin(t * 1.4) * 0.3, 11.9 + (T[1] - 11.6) * 0.25],
-      [T[0] * 0.5 - 1.2, Math.sin(t * 1.4) * 0.15, 12.7 + (T[1] - 11.6) * 0.55],
-      [T[0], 0, T[1]],
+      ...lead(A, g, [1, -0.25, 0], 5),
+      g,
+      [4.0 + d * 0.5, 0.6 + w(2, 0.15), 4.55 + e * 0.35 + w(2, 0.14)],
+      [4.9 + d * 0.35 + w(3, 0.12), -0.8, 3.2 + e * 0.2 + w(3, 0.12)],
+      [3.9 + d * 0.2 + w(4, 0.12), -1.95, 2.7 + w(4, 0.12)],
+      [1.7 + d * 0.1, -2.2 + w(5, 0.15), 2.5 + w(5, 0.16)],
+      [-0.8, -2.05 + w(6, 0.18), 3.15 + w(6, 0.18)],
+      [-3.1, -1.7 + w(7, 0.2), 3.05 + w(7, 0.18)],
+      [-4.7 + w(8, 0.15), -0.5, 4.2 + w(8, 0.2)],
+      [-4.6 + w(9, 0.15), 1.0, 5.0 + w(9, 0.2)],
+      [-2.9, 1.95 + w(10, 0.2), 5.0 + w(10, 0.22)],
+      [-0.8, 2.0 + w(11, 0.2), 3.3 + w(11, 0.2)],
+      [1.0 + w(12, 0.15), 1.7, 2.35 + w(12, 0.15)],
+      [1.3 + w(13, 0.15), 0.75, 1.5 + w(13, 0.12)],
+      [-0.5 - h, 0.1 + w(14, 0.3) + h * 2, 1.05 + w(14, 0.12)],
+      [-3.0 - h * 2, 0.2 + w(15, 0.55) + h * 4, 1.3 + w(15, 0.25)],
+      [-5.0 - h * 3, 0.1 + w(16, 0.8) + h * 6, 2.5 + w(16, 0.4)],
     ];
   },
-  // Zephyrax: from the chest one and a half slow turns round the whirl, then out behind and up over its own shoulder
-  sky: (t, p, h) => {
-    const o = [[p[2] * 0.6 - 0.35, 0.35, p[3] - 2.6]],
-      w = (i, k) => Math.sin(t * 1.5 - i * 0.75) * k;
-    for (let i = 0; i < 7; i++) {
-      const a = 2.5 + i * 1.32,
-        R = 2.1 + i * 0.22;
-      o.push([Math.cos(a) * R + p[2] * 0.3 * (1 - i / 7), Math.sin(a) * R, 5.0 - i * 0.3 + w(i, 0.1)]);
-    }
-    o.push(
-      [-4.9 + h * 4, 1.0 + w(9, 0.25), 3.6],
-      [-6.0 + h * 6 + w(10, 0.25), 0.4 + w(10, 0.5), 5.6],
-      [-4.4 + h * 8 + w(11, 0.5), -0.3 + w(11, 0.7), 8.6],
-      [-5.2 + h * 10 + w(12, 0.9), w(12, 1), 11.2 + w(12, 0.3)],
-    );
-    return o;
-  },
-  // a dragon's length: down behind, one great turn, and up over its own shoulder
-  lung: (t, p, h) => {
-    const s = (i, k) => Math.sin(t * 1.4 - i * 0.8) * k;
+  // Longwei: down out of the coat and back, one wide loop behind and one in front, and the tail trailing out low under both. A slow wave runs down all of it.
+  // Lashing, the loose end is flung from side to side
+  lung: (t, p, h, f, A) => {
+    const e = Math.min(0, p[3] + (A.rig.lift || 0) - 6.5),
+      d = p[2],
+      w = (i, k) => Math.sin(t * 1.4 - i * 0.7) * k,
+      late = 3.4 * h * Math.cos((A.an?.u ?? 0.5) * Math.PI),
+      g = [-2.9 + d * 0.25, -1.75, 2.75 + e * 0.15 + w(1, 0.1)];
     return [
-      [-1.7, 0.8, 4.3],
-      [-0.9, 2.3 + s(1, 0.15), 4.05],
-      [1.4, 1.8, 3.9],
-      [1.9, -0.7, 3.9 + s(2, 0.1)],
-      [0.2, -2.4, 4.0],
-      [-2.5, -2.0, 4.4 + s(3, 0.2)],
-      [-4.4 + h * 2, -0.2 + s(4, 0.3), 5.0],
-      [-5.4 + h * 4, 1.1 + s(5, 0.4), 7.4],
-      [-4.7 + h * 7, 0.8 + s(6, 0.6), 9.9],
-      [-5.6 + h * 10, -0.4 + s(7, 0.8), 11.9 - h * 3],
+      ...lead(A, g, [-1, 0.1, 0.05], -1.5, 2),
+      g,
+      [-4.7 + d * 0.1 + w(2, 0.12), -0.8, 3.35 + w(2, 0.15)],
+      [-4.8 + w(3, 0.15), 0.8, 4.2 + w(3, 0.18)],
+      [-3.1, 1.9 + w(4, 0.15), 4.3 + e * 0.2 + w(4, 0.18)],
+      [-0.4, 2.2 + w(5, 0.18), 3.7 + e * 0.2 + w(5, 0.16)],
+      [2.3, 1.9 + w(6, 0.18), 3.35 + w(6, 0.18)],
+      [4.2 + w(7, 0.15), 0.8, 3.45 + w(7, 0.2)],
+      [4.3 + w(8, 0.15), -0.9, 3.0 + w(8, 0.18)],
+      [2.8, -1.8 + w(9, 0.15), 2.1 + w(9, 0.15)],
+      [0.7, -1.4 + w(10, 0.2) + late * 0.2, 1.4 + w(10, 0.12)],
+      [-1.4, -0.6 + w(11, 0.3) + late * 0.5, 1.15 + w(11, 0.12) + h * 0.3],
+      [-3.3, 0.0 + w(12, 0.45) + late * 0.85, 1.35 + w(12, 0.2) + h * 0.9],
+      [-5.0, 0.2 + w(13, 0.65) + late * 1.25, 2.2 + w(13, 0.3) + h * 1.8],
     ];
   },
 };
@@ -1090,6 +1246,11 @@ export class Avatar {
   flesh(geo, rig) {
     this.rig = rig;
     this.tor = rig.tor;
+    if (rig.stance) {
+      const [lean, twist, cx, cz, r, l, head] = rig.stance;
+      this.rest = P(lean, twist, cx, cz, r, l, head);
+      this.pose = [...this.rest];
+    }
     const [hx, hz] = rig.head;
     put(this.head, hx, 0, hz);
     const J = () => {
@@ -1135,6 +1296,18 @@ export class Avatar {
           bone(A.half, T(A.sh.x, A.sh.y, A.sh.z));
           for (const g of [A.up, A.fo, A.hand]) bone(g, g.matrix);
         }
+    if (rig.spine) this.low = lower(rig, J, bone);
+    this.own = OWN[this.look] || {};
+    if (this.low && this.own.fall) this.low.tuck = this.own.fall.tuck || 0; // lying knocked out, the feet may draw in toward the hips
+    if (this.low && this.own.fall) this.low.over = this.own.fall.over ?? 0.34; // thrown onto its back, the legs stay as they were under it
+    // a long neck: joints from its root up to the head
+    if (rig.neck)
+      this.nk = rig.neck.map((p) => {
+        const o = J();
+        bone(o, T(...p));
+        o.at = new V3(...p);
+        return o;
+      });
     if (rig.chain) {
       this.chain = rig.chain.m.map((m) => {
         const o = J();
@@ -1205,8 +1378,9 @@ export class Avatar {
     this.geo = geo;
     geo = dressed(geo, rig, (this.worn = new Set(rig.start || ARMOUR)));
     const m = (this.sk = new THREE.SkinnedMesh(geo, this.k.clay)),
-      e = new THREE.SkinnedMesh(geo, this.k.ink);
+      e = new THREE.SkinnedMesh(geo, this.k.line);
     this.ek = e;
+    e.visible = !STYLE.ow;
     this.body.add(m, e);
     const S = new THREE.Skeleton(B, I);
     for (const q of [m, e]) q.bind(S, one);
@@ -1240,6 +1414,15 @@ export class Avatar {
       q.copy(A.up.quaternion).multiply(A.q0);
       A.half.quaternion.copy(c.quaternion).slerp(q, 0.5);
     }
+    if (this.low) {
+      const T = this.rest;
+      this.rm ||= new THREE.Matrix4().compose(
+        new V3(T[2], 0, T[3] + (R.lift || 0)),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, T[0], T[1], 'ZYX')),
+        new V3(1, 1, 1),
+      );
+      stand(this.low, { chest: c, rest: this.rm, f, p, dt, t, ease: this.ease, air: this.hop > 0.25 || !!this.an?.x?.turn });
+    }
     if (this.fan)
       for (const { s, a, b } of this.fan) {
         const W = R.wing,
@@ -1264,20 +1447,52 @@ export class Avatar {
           h.o.quaternion.copy(h.o.q0).multiply(q);
           continue;
         }
+      } else if (h.grip) {
+        // fingers: loose at ease, shut for a blow or a guard, thrown open when hurt
+        const s = f?.st,
+          to =
+            s === 'hurt' || s === 'ko' || s === 'stun'
+              ? -0.35
+              : s === 'guard' || s === 'blocked' || wild || (s && f.M?.[s])
+                ? 1
+                : 0.12 + 0.12 * w;
+        h.j = (h.j || 0) + (to - (h.j || 0)) * (1 - Math.exp(-dt * 17));
+        q.setFromAxisAngle(a1.set(...h.ax), h.grip * h.j);
+        h.o.quaternion.copy(h.o.q0).multiply(q);
+        continue;
       } else {
         h.s ||= { p: [0, 0], v: [0, 0] };
         const g = h.drag || 0,
-          V = this.vel;
+          V = this.vel,
+          loose = STYLE.ow ? 1.7 : 1;
         spring(
           h.s,
           0,
-          g * (drag + Math.max(0, p[0]) * 0.6 + (this.hop || 0) * 0.08 + soft(V[2] * 0.035 - V[0] * 0.05 + V[3] * 0.02, 0.5)),
-          9.5,
-          0.32,
+          g * (drag + Math.max(0, p[0]) * 0.6 + (this.hop || 0) * 0.08 + soft(V[2] * 0.035 - V[0] * 0.05 + V[3] * 0.02, 0.5) * loose),
+          STYLE.ow ? 9.5 - 4.5 * Math.min(1, g * 2.2) : 9.5, // the more a thing drags, the slower and looser it swings: hair lags, swings past and settles
+          STYLE.ow ? 0.32 - 0.14 * Math.min(1, g * 2.2) : 0.32,
           dt,
         );
-        spring(h.s, 1, soft(V[1] * 0.05 * g, 0.35), 8.5, 0.32, dt);
+        spring(
+          h.s,
+          1,
+          soft(V[1] * 0.05 * g * loose, 0.5),
+          STYLE.ow ? 8.5 - 4 * Math.min(1, g * 2.2) : 8.5,
+          STYLE.ow ? 0.32 - 0.14 * Math.min(1, g * 2.2) : 0.32,
+          dt,
+        );
         e1.set((h.x || 0) * w + h.s.p[1], (h.y || 0) * w + h.s.p[0], (h.z || 0) * Math.sin(t * (h.rate || 2.2) * 0.8 + (h.ph || 0) + 1));
+        // lying knocked out, something that streams behind may be turned so it lies along the floor: own.fall.hang = { name: turn about y }
+        const lie = this.own?.fall?.hang?.[h.name];
+        if (lie && f?.st === 'ko') e1.y += lie * (this.flat || 0);
+        // and in any state a hanging part may be held turned: own.hang = { guard: { hoodL: 0.25 } } opens a hood, lifts a crest, spreads a fan (a number turns it about z, [x, y, z] about all three)
+        const set = this.own?.hang?.[f?.st]?.[h.name],
+          want = set == null ? Z3 : typeof set === 'number' ? [0, 0, set] : set;
+        h.held ||= [0, 0, 0];
+        for (let i = 0; i < 3; i++) h.held[i] += (want[i] - h.held[i]) * (1 - Math.exp(-dt * 12));
+        e1.x += h.held[0];
+        e1.y += h.held[1];
+        e1.z += h.held[2];
       }
       q.setFromEuler(e1);
       h.o.quaternion.copy(h.o.q0).multiply(q);
@@ -1285,24 +1500,52 @@ export class Avatar {
     if (!this.chain) return;
     const W = this.wp,
       K = R.chain,
-      base = (v) => v.set(...K.at).applyMatrix4(c.matrix),
+      hip = this.low ? this.low.hm : c.matrix,
+      base = (v) => v.set(...K.at).applyMatrix4(hip),
       n = this.chain.length,
       P = W.c.points;
     W.l ||= K.len / (n - 1);
-    const pts = SPINE[K.kind](t, p, lh, f, this);
+    // knocked out, whatever trails goes slack: the waves die down, a tail drops to the floor, the loops of a long body slump and spread
+    const limp = (this.limp = (this.limp || 0) + ((f?.st === 'ko' ? 1 : 0) - (this.limp || 0)) * (1 - Math.exp(-dt * 4)));
+    this.ct = (this.ct ?? t) + dt * (1 - limp);
+    const pts = SPINE[K.kind](this.ct, p, lh, f, this);
+    if (limp > 0.001 && K.kind !== 'sting')
+      pts.forEach((v, i) => {
+        const u = i / Math.max(1, pts.length - 1),
+          w = limp * clamp(u * 4, 0, 1);
+        if (K.kind === 'tail' || K.kind === 'brand') v[2] += (0.7 - v[2]) * limp * Math.min(1, u * 1.6);
+        else {
+          v[0] *= 1 + 0.12 * w;
+          v[1] *= 1 + 0.12 * w;
+          v[2] = Math.max(Math.min(v[2], 0.9), v[2] - 0.5 * w);
+        }
+      });
     while (P.length < pts.length + 2) P.push(new V3());
     P.length = pts.length + 2;
     base(P[0]);
     P[1]
       .set(...K.dir)
       .multiplyScalar(Math.min(0.8, K.len * 0.1))
-      .applyQuaternion(c.quaternion)
+      .applyQuaternion(this.low ? this.low.hips.quaternion : c.quaternion)
       .add(P[0]);
-    pts.forEach((v, i) => P[i + 2].set(...v));
+    // every stretch of it answers later than the one before, and hangs back from where the body is going
+    pts.forEach((v, i) => {
+      const u = i / Math.max(1, pts.length - 1),
+        g = P[i + 2],
+        o = K.drag ?? 1,
+        sp = this.low?.speed || 0, // no speed yet before the first step is worked out
+        far = clamp(sp * 0.05, 0, 1.8) * u * o,
+        vx = sp > 0.01 ? this.low.v.x / sp : 0;
+      a1.set(v[0] - vx * far, v[1], v[2]);
+      if (!g.live || !Number.isFinite(g.x + g.y + g.z)) {
+        g.copy(a1);
+        g.live = true;
+      } else g.lerp(a1, 1 - Math.exp(-dt * (K.kind === 'sting' ? 46 - 37 * limp : 30 - 20 * u)));
+    });
     W.c.updateArcLengths();
     const len = W.c.getLength(),
       st = len / K.len;
-    W.n.set(...K.up).applyQuaternion(c.quaternion);
+    W.n.set(...K.up).applyQuaternion(this.low ? this.low.hips.quaternion : c.quaternion);
     this.chain.forEach((g, i) => {
       const u = i / (n - 1);
       W.c.getPointAt(u, g.position);
@@ -1317,8 +1560,14 @@ export class Avatar {
       /* the sting's tail unrolls as it goes, so its back is always up and the needle hangs true */ W.n
         .addScaledVector(W.t, -W.n.dot(W.t))
         .normalize();
-      W.b.crossVectors(W.t, W.n);
-      W.m.makeBasis(W.n, W.b, W.t);
+      // the way its back faces catches up instead of jumping: a body that has to roll over does so
+      const r = (g.r ||= W.n.clone());
+      r.lerp(W.n, 1 - Math.exp(-dt * 16));
+      r.addScaledVector(W.t, -r.dot(W.t));
+      if (r.lengthSq() < 0.02) r.copy(W.n);
+      r.normalize();
+      W.b.crossVectors(W.t, r);
+      W.m.makeBasis(r, W.b, W.t);
       g.quaternion.setFromRotationMatrix(W.m);
       g.scale.set(1, 1, st);
     });
@@ -3741,13 +3990,18 @@ export class Avatar {
       const K = s === 'sp' ? SPK[f.spk || f.o.avatar] : KEY[pose],
         B = BASE[pose],
         at = B ? f.f * (B / (mv.s + mv.a + mv.r)) : f.f;
-      for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : POSE[n], n === 'idle' ? 16 : 40];
+      for (const [n, t] of K) if (at <= t) return [n === 'idle' ? this.rest : this.own?.special?.[n] || POSE[n], n === 'idle' ? 16 : 40];
     }
+    const own = this.own || {},
+      fall = own.fall;
+    if (s === 'move' && own[f.mv === f.dir ? 'walkF' : 'walkB']) return [own[f.mv === f.dir ? 'walkF' : 'walkB'], 13];
+    if (s === 'move' && this.low) return [this.stride(f.mv === f.dir), 13];
     if (s === 'move') return [f.mv === f.dir ? POSE.walkF : POSE.walkB, 13];
-    if (s === 'dash') return [f.dd === f.dir ? POSE.dashF : POSE.dashB, 26];
-    if (s === 'blocked') return [POSE.guard, 30];
+    if (s === 'dash') return [own[f.dd === f.dir ? 'dashF' : 'dashB'] || (f.dd === f.dir ? POSE.dashF : POSE.dashB), 26];
+    if (s === 'blocked') return [own.guard || POSE.guard, 30];
+    if (s === 'ko' && fall) return [(this.kt || 0) < (fall.time || 0.52) ? fall.flung || this.rest : own.ko || this.rest, 9];
     return [
-      POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest,
+      own[s === 'crush' ? 'stun' : s] || POSE[{ hurt: 'hurt', stun: 'stun', crush: 'stun', ko: 'ko', guard: 'guard' }[s]] || this.rest,
       s === 'hurt' ? 38 : s === 'ko' ? 9 : 20,
     ];
   }
@@ -3759,7 +4013,7 @@ export class Avatar {
       T =
         this.rig?.stoop && T0[0] > this.rig.stoop
           ? [this.rig.stoop, ...T0.slice(1)]
-          : this.rig?.tall && T0 !== this.rest
+          : this.rig?.tall && T0 !== this.rest && !Object.values(this.gaits || {}).includes(T0)
             ? this.raised(T0)
             : T0,
       br = Math.sin(t * 2.6),
@@ -3776,7 +4030,14 @@ export class Avatar {
     }
     for (let i = 0; i < 11; i++) {
       const [w, z] = SPRING[i];
-      spring(S, i, T[i], k * 1.75 * (live ? Math.max(1, w) : w), live ? 0.9 : z, dt);
+      spring(
+        S,
+        i,
+        T[i],
+        k * 1.75 * (live ? Math.max(1, w) : w) * (STYLE.ow ? 1.25 : 1),
+        STYLE.ow ? (live ? 0.62 : z * 0.72) : live ? 0.9 : z,
+        dt,
+      );
     }
     // at ease nobody stands still: the weight rolls from side to side, the shoulders follow it and the hands follow the shoulders, each a little later. A move takes over from it
     const V = this.vel,
@@ -3799,31 +4060,57 @@ export class Avatar {
     this.lash = (this.lash || 0) + (Math.min(1, up * (mx?.lash || 0)) - (this.lash || 0)) * (1 - Math.exp(-dt * 18));
     const spin = mx?.turn ? mx.turn * TAU * (mu * mu * (3 - 2 * mu)) : 0;
     this.body.rotation.z = spin;
-    this.body.rotation.y = (mx?.dip || 0) * up;
-    this.body.position.z = this.hop;
+    // knocked out, some are thrown: the blow lifts it off its feet, it turns over backwards in the air, lands on its back, bounces once and lies still
+    const fall = this.own?.fall,
+      kt = (this.kt = fall && f?.st === 'ko' ? (this.kt || 0) + dt : 0),
+      air = Math.min(1, kt / (fall?.time || 0.52)),
+      bump = clamp((kt - (fall?.time || 0.52)) / 0.3, 0, 1);
+    this.flat = kt ? 1 - (1 - air) ** 2.2 : (this.flat || 0) * Math.exp(-dt * 6);
+    this.body.rotation.y =
+      (mx?.dip || 0) * up - (this.flat * (fall?.turn ?? 1) + (kt ? 0.1 * Math.sin(bump * Math.PI) : 0)) * (Math.PI / 2);
+    this.body.position.z =
+      this.hop +
+      (fall?.lift || 0) * this.flat +
+      (kt ? (fall.high ?? 3.4) * Math.sin(air * Math.PI) * (1 - air * 0.35) + (fall.bounce ?? 0.7) * Math.sin(bump * Math.PI) : 0);
     this.body.scale.setScalar(this.size);
-    const c = this.chest;
+    if (STYLE.ow) {
+      // squash and stretch: long when it is going up or lunging, short and wide when it lands or is hit, and always the same amount of body
+      const to = clamp(1 + this.vel[3] * 0.016 + Math.abs(this.vel[2]) * 0.006 - (f?.st === 'hurt' ? 0.1 : 0), 0.86, 1.16);
+      this.long = (this.long ?? 1) + (to - (this.long ?? 1)) * (1 - Math.exp(-dt * 26)); // not .sq: the arena keeps its own squash under that name
+      const w = 1 / Math.sqrt(this.long);
+      this.body.scale.set(this.size * w, this.size * w, this.size * this.long);
+    }
+    // left foot ahead, right hand ahead
+    const gait = (this.low?.gait || 0) * this.ease,
+      c = this.chest;
     c.position.set(
       (f && f.D ? Math.min(p[2], f.D * (this.wear ? 0.35 : 0.32)) : p[2]) + Math.sin(t * 2.5) * 0.05 * ease,
       roll * 0.2,
-      p[3] + (this.rig?.lift || 0) + br * 0.13 - Math.abs(roll) * 0.1,
+      p[3] + (this.rig?.lift || 0) + br * 0.13 - Math.abs(roll) * 0.1 + (this.low?.bob || 0),
     );
-    c.rotation.set(roll * 0.055 + this.sway.p[1], p[0] + this.sway.p[0] + br * 0.018, p[1] + roll2 * 0.07 + this.sway.p[2], 'ZYX');
+    c.rotation.set(
+      roll * 0.055 + this.sway.p[1],
+      p[0] + this.sway.p[0] + br * 0.018,
+      p[1] + roll2 * 0.07 + this.sway.p[2] + gait * 0.13,
+      'ZYX',
+    );
     this.head.rotation.set(
       Math.sin(t * 1.3) * 0.03 - roll2 * 0.05 - this.sway.p[1] * 0.8,
       p[10] - p[0] * 0.55 - this.sway.p[0] * 0.5 + Math.sin(t * 2.6 - 0.8) * 0.03,
       soft(-p[1] * 0.75 - soft(V[1] * 0.03, 0.2), 0.85) - roll2 * 0.05,
     );
     c.updateMatrix();
+    if (this.low) track(this.low, this.body, this.root, dt);
+    if (this.nk) this.crane(t, c);
     for (const A of this.arms) {
       const o = A.side < 0 ? 4 : 7,
         lag = A.side * 0.9,
         sp = Math.hypot(V[o], V[o + 1], V[o + 2]);
       a1.copy(A.sh).applyMatrix4(c.matrix);
       a2.set(
-        p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * 0.16 * ease,
+        p[o] + A.off[0] + Math.sin(t * 1.25 - 1.1 + lag) * 0.16 * ease - A.side * gait * 1.25,
         p[o + 1] + A.off[1] + roll2 * 0.16 + A.side * Math.min(0.9, sp * 0.012) * (live ? 0.4 : 1),
-        p[o + 2] + A.off[2] + Math.sin(t * 2.6 - 0.9 + lag) * 0.17 * ease,
+        p[o + 2] + A.off[2] + Math.sin(t * 2.6 - 0.9 + lag) * 0.17 * ease + Math.max(0, -A.side * gait) * 0.55,
       );
       /* a hand in flight swings wide: an arc, not a line */ if (A.lag) {
         A.at ||= a2.clone();
@@ -3837,6 +4124,7 @@ export class Avatar {
       A.H.copy(a2);
     }
     this.part(c);
+    if (this.rig?.paws && this.low) paws(this.low, this.arms.slice(0, 2), f, dt, this.rest);
     for (const A of this.arms) {
       a1.copy(A.S);
       a4.subVectors(A.H, A.S);
@@ -3853,6 +4141,20 @@ export class Avatar {
       spring(W, 1, soft(-a4.y * 0.016, 0.13), 17, 0.42, dt);
       q.setFromEuler(e1.set(0, W.p[0], W.p[1]));
       A.hand.quaternion.multiply(q);
+      // knocked out and down, a wrist may go limp and let what the hand holds lie on the floor: own.fall.wrist = [right, left], each [x, y, z] in radians or null
+      const lw = kt && fall?.wrist?.[A.side < 0 ? 0 : 1];
+      if (lw) A.hand.quaternion.multiply(q.setFromEuler(e1.set(lw[0] * bump, lw[1] * bump, lw[2] * bump)));
+      // a hand that is walked on lies as it does when standing at ease, however the forearm leans over it
+      const paw = this.low?.paws?.[A.side < 0 ? 0 : 1];
+      if (paw && this.rm && !A.lag) {
+        if (!A.flat) {
+          const T = this.rest,
+            B = { side: A.side, u: A.u, f: A.f, up: new THREE.Group(), fo: new THREE.Group(), hand: new THREE.Group() };
+          this.solve(B, A.sh.clone().applyMatrix4(this.rm), new V3(T[o], T[o + 1], T[o + 2]));
+          A.flat = B.hand.quaternion;
+        }
+        A.hand.quaternion.slerp(A.flat, paw.k);
+      }
     }
     if (this.rig) {
       this.drift(t, dt, f, p);
@@ -3877,7 +4179,12 @@ export class Avatar {
         g.rotation.y = 0.35 + p[0] * -0.7 + Math.sin(t * 3.4 + i * 0.8) * 0.1 + (f ? Math.min(0.8, Math.abs(f.v || 0) * 1.2) : 0);
       });
     if (this.gem) this.gem.rotation.x = t * 1.5;
-    if (this.pearl) this.pearl.position.set(p[7] + 1.0, p[8] + Math.sin(t * 1.3) * 0.22, p[9] + 2.0 + Math.sin(t * 2.2) * 0.22); // it hangs over his open left hand
+    if (this.pearl)
+      this.pearl.position.set(
+        p[7] + 1.0,
+        p[8] + Math.sin(t * 1.3) * 0.22 * (1 - (this.limp || 0)),
+        p[9] + 2.0 + Math.sin(t * 2.2) * 0.22 * (1 - (this.limp || 0)),
+      ); // it hangs over his open left hand
     if (this.petals)
       this.petals.forEach((g, i) => {
         g.rotation.y = 0.5 + Math.sin(t * 2.4 + i * 0.7) * 0.09 - (i % 3) * 0.18;
@@ -4003,6 +4310,30 @@ export class Avatar {
     if (this.plume) this.plume.rotation.y = Math.sin(t * 4) * 0.06;
     this.fx?.(t);
   }
+  // a long neck: each joint takes a share of the turn of the head, and a slow wave runs up it. The head rides on the end
+  crane(t, c) {
+    const n = this.nk.length,
+      V = this.vel,
+      end = (this.nkEnd ||= new V3(this.rig.head[0], 0, this.rig.head[1])),
+      w = this.rig.sway ?? 1,
+      at = a4.copy(this.nk[0].at);
+    q2.copy(this.head.quaternion);
+    this.nk.forEach((g, i) => {
+      const k = (i + 1) / (n + 1);
+      q.identity().slerp(q2, k * 0.8);
+      e1.set(
+        Math.sin(t * 1.1 - i * 0.7) * 0.035 * w,
+        Math.sin(t * 1.6 - i * 0.8) * 0.03 * w - soft(V[2] * 0.012, 0.16) * (1 - k),
+        Math.sin(t * 0.9 - i * 0.6) * 0.04 * w - soft(V[1] * 0.02, 0.14) * (1 - k),
+      );
+      q.multiply(a5q.setFromEuler(e1));
+      g.position.copy(at).applyMatrix4(c.matrix);
+      g.quaternion.copy(c.quaternion).multiply(q);
+      a5.subVectors(i < n - 1 ? this.nk[i + 1].at : end, g.at).applyQuaternion(q);
+      at.add(a5);
+    });
+    this.head.position.copy(at);
+  }
   // hands keep out of each other, and out of the face
   part(c) {
     const [A, B] = this.arms;
@@ -4074,6 +4405,19 @@ export class Avatar {
     g.quaternion.setFromRotationMatrix(m4);
     g.position.copy(a);
     g.scale.set(1, 1, st);
+  }
+  // walking for those with real legs: their own stance, leaning into it, hands a little up. The arms swing from the legs, in update()
+  stride(on) {
+    const k = on ? 'on' : 'off',
+      S = (this.gaits ||= {});
+    if (S[k]) return S[k];
+    const r = this.rest,
+      w = on ? POSE.walkF : POSE.walkB,
+      o = r.map((v, i) => (i > 3 && i < 10 ? v * 0.72 + w[i] * 0.28 : v));
+    o[0] += on ? 0.12 : -0.14;
+    o[2] += on ? 0.3 : -0.3;
+    o[3] -= 0.12;
+    return (S[k] = o);
   }
   // long legs: every shared pose, stood that much higher so the feet stay out of the floor
   raised(T) {

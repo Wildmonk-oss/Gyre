@@ -294,7 +294,17 @@ export function dress(A, spec) {
     y = new V3(),
     nm = new THREE.Matrix3(),
     v = new V3();
+  // a body that bends: what is worn at the waist or under it goes with that part of the trunk, not with the ribs
+  const trunk = (on, at) => {
+    const L = on === A.chest && A.low;
+    if (!L) return [on, at];
+    const up = v.subVectors(L.B, L.H),
+      q = ((at[0] - L.H.x) * up.x + (at[1] - L.H.y) * up.y + (at[2] - L.H.z) * up.z) / up.lengthSq(),
+      p = q < 0.4 ? L.H : L.B;
+    return q > 1.3 ? [on, at] : [q < 0.4 ? L.hips : L.belly, [at[0] - p.x, at[1] - p.y, at[2] - p.z]];
+  };
   const put = (on, mat, g, at, dir = [0, 0, 1], s = 1, lean = X) => {
+    [on, at] = trunk(on, at);
     z.fromArray(dir).normalize();
     x.copy(lean.isVector3 ? lean : v.fromArray(lean));
     x.addScaledVector(z, -x.dot(z));
@@ -336,6 +346,7 @@ export function dress(A, spec) {
   // something that moves by itself: a group of its own on the chest or head
   const loose = (on, at, f) => {
     const g = new THREE.Group();
+    [on, at] = trunk(on, at);
     g.position.set(...at);
     on.add(g);
     moving.push((t) => f(g, t));

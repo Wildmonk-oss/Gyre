@@ -1,0 +1,307 @@
+<!doctype html>
+<!-- A stage to look at the fighters on: every one of them, live, doing what they do in a fight. Open /tools/fighters.html on the local server; #cinderhorn picks who -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fighters, moving</title>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
+</script>
+<style>
+  body { margin: 0; overflow: hidden; background: #4e4078; color: #fff; font: 600 15px/1.3 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; touch-action: none; }
+  nav { position: fixed; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #who { top: 12px; }
+  #what { bottom: 14px; }
+  button { font: inherit; color: #fff; background: #1c1433cc; border: 1px solid #8a7cc0; border-radius: 6px; padding: 8px 13px; cursor: pointer; }
+  button[aria-pressed='true'] { background: #ffc247; border-color: #ffc247; color: #1c1433; }
+  p { position: fixed; bottom: 66px; width: 100%; margin: 0; text-align: center; opacity: 0.8; }
+</style>
+<nav id="who" aria-label="Fighter"></nav>
+<p id="say">Loading</p>
+<nav id="what" aria-label="Move"></nav>
+<script type="module">
+  import * as THREE from 'three';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+  import { Avatar, fetchSculpt, SCULPT, STYLE } from '../rogue/avatar.js';
+  STYLE.ow = !new URLSearchParams(location.search).has('old'); // ?old: the painted finish and the models made for it
+  import * as D from '../rogue/data.js';
+  import { moveTable } from '../rogue/moves.js';
+  const $ = (q) => document.querySelector(q),
+    paint = {};
+  const look = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (o.avatar && o.colors) paint[o.avatar] ||= o.colors;
+    Object.values(o).forEach(look);
+  };
+  for (const k of ['STARTERS', 'OWN', 'BOSSES', 'RIVALS', 'MINIS', 'LEGEND']) look(D[k]);
+  const r = new THREE.WebGLRenderer({ antialias: true }),
+    cam = new THREE.PerspectiveCamera(24, 1, 1, 400),
+    scene = new THREE.Scene(),
+    grid = new THREE.GridHelper(240, 120, '#8a7cc0', '#6a5ca0');
+  cam.up.set(0, 0, 1);
+  grid.rotation.x = Math.PI / 2;
+  scene.add(grid);
+  document.body.prepend(r.domElement);
+  // the game keeps its light in straight numbers until the very end, so this does too
+  const film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
+    flat = new THREE.Scene(),
+    lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  flat.add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        depthTest: false,
+        uniforms: { t: { value: film.texture } },
+        vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+        fragmentShader:
+          'uniform sampler2D t; varying vec2 u; void main(){ vec3 c=clamp(texture2D(t,u).rgb,0.,1.); gl_FragColor=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.); }',
+      }),
+    ),
+  );
+  const size = () => {
+    const k = Math.min(2, devicePixelRatio);
+    r.setPixelRatio(k);
+    r.setSize(innerWidth, innerHeight);
+    film.setSize(innerWidth * k, innerHeight * k);
+    cam.aspect = innerWidth / innerHeight;
+    cam.updateProjectionMatrix();
+  };
+  addEventListener('resize', size);
+  size();
+  // what each button plays: [state, frames (0: as long as the move takes), how fast it travels, anything else]
+  const MOVES = {
+      'Stand': [['idle', 150, 0]],
+      'Walk': [['move', 170, 9, { mv: 1 }]],
+      'Back away': [['move', 120, -7, { mv: -1 }]],
+      'Light string': [['l1', 0, 2], ['l2', 0, 2], ['l3', 0, 3], ['idle', 30, 0]],
+      'Heavy': [['h', 0, 1], ['idle', 40, 0]],
+      'Dash': [['dash', 15, 32, { dd: 1 }], ['idle', 45, 0]],
+      'Shield': [['guard', 70, 0], ['idle', 25, 0]],
+      'Get hit': [['hurt', 26, -9], ['idle', 45, 0]],
+      'Knocked out': [['ko', 90, -4], ['idle', 50, 0]],
+    },
+    order = Object.keys(MOVES);
+  let man,
+    f,
+    x = 0,
+    name = 'Stand',
+    all = true,
+    step = 0,
+    turn = 0.35,
+    drag = null;
+  const hold = () => $('#what').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === (all ? 'All' : name)));
+  const begin = () => {
+    while (MOVES[name][step] && !MOVES[name][step][1] && !f.M[MOVES[name][step][0]]) step++;
+    const [st, , , more] = MOVES[name][step];
+    Object.assign(f, { st, f: 0, mv: 0 }, more);
+    $('#say').textContent = D.AVATARS[f.o.avatar].name + ': ' + name.toLowerCase() + (man.low ? '' : ' (old joints)');
+  };
+  const pick = async (id) => {
+    const A = D.AVATARS[id];
+    if (!SCULPT[A.look]) {
+      // the trial finish uses a trial model where there is one
+      const own = '../rogue/models/' + A.look + '.glb',
+        trial = '../rogue/models/' + A.look + '_ow.glb';
+      await fetchSculpt(A.look, STYLE.ow && (await fetch(trial, { method: 'HEAD' })).ok ? trial : own, GLTFLoader);
+    }
+    if (man) {
+      scene.remove(man.root);
+      man.dispose(r);
+    }
+    man = new Avatar(A.look, paint[id] || ['#c0392b', '#1b1d22', '#ffc247'], '#b8bfca', A.size);
+    man.vortex.visible = false;
+    scene.add(man.root);
+    f = { o: { avatar: id }, M: moveTable(undefined, id), dir: 1, dd: 1, mv: 0, v: 0, f: 0, st: 'idle', meter: 0 };
+    step = 0;
+    begin();
+    $('#who').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
+    window.stage = { man, f };
+  };
+  for (const id in D.AVATARS) {
+    const b = document.createElement('button');
+    b.textContent = D.AVATARS[id].name;
+    b.dataset.id = id;
+    b.onclick = () => ((location.hash = id), pick(id));
+    $('#who').append(b);
+  }
+  for (const n of ['All', ...order]) {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => {
+      all = n === 'All';
+      name = all ? order[0] : n;
+      step = 0;
+      begin();
+      hold();
+    };
+    $('#what').append(b);
+  }
+  hold();
+  addEventListener('pointerdown', (e) => e.target === r.domElement && (drag = e.clientX));
+  addEventListener('pointermove', (e) => drag != null && ((turn -= (e.clientX - drag) * 0.008), (drag = e.clientX)));
+  addEventListener('pointerup', () => (drag = null));
+  await pick(D.AVATARS[location.hash.slice(1)] ? location.hash.slice(1) : 'cinderhorn');
+  // ?film: no moving picture but a page of stills, for looking at a fighter without a person at the screen. Top row all round it, then its moves, and what a machine can check
+  const film_ = () => {
+    const id = f.o.avatar,
+      A = D.AVATARS[id],
+      one = ['light', 'ko', 'heavy', 'react'].includes(new URLSearchParams(location.search).get('film')), // one move, large
+      cols = one ? 4 : 6,
+      rows = one ? 3 : 5,
+      W = innerWidth,
+      H = innerHeight,
+      k = r.getPixelRatio(),
+      kind = new URLSearchParams(location.search).get('film'),
+      close = kind === 'close',
+      eye = new THREE.Vector3(0, -50, 9),
+      bad = [],
+      c2 = new THREE.PerspectiveCamera(24, 1, 1, 400);
+    let slip = 0,
+      deep = 9,
+      steps = 0,
+      n = 0;
+    c2.up.set(0, 0, 1);
+    document.querySelectorAll('nav').forEach((q) => q.remove());
+    r.setRenderTarget(film);
+    film.scissorTest = false;
+    film.viewport.set(0, 0, W * k, H * k);
+    r.setRenderTarget(film);
+    r.setClearColor(close ? '#4e4078' : '#241a44');
+    r.clear();
+    r.autoClear = false;
+    film.scissorTest = true;
+    const cell = (C, R, w, h, x, az, d, z) => {
+      film.viewport.set(C * w * k, (H - (R + 1) * h) * k, w * k, h * k);
+      film.scissor.copy(film.viewport);
+      r.setRenderTarget(film);
+      c2.aspect = w / h;
+      c2.position.set(x + Math.sin(az) * d, -Math.cos(az) * d, z + 4);
+      c2.lookAt(x, 0, z);
+      c2.updateProjectionMatrix();
+      m.k.eye.value.copy(c2.position);
+      r.render(scene, c2);
+    };
+    scene.remove(man.root);
+    const make = () => {
+      const m = new Avatar(A.look, paint[id] || ['#c0392b', '#1b1d22', '#ffc247'], '#b8bfca', 1);
+      m.vortex.visible = false;
+      scene.add(m.root);
+      m.root.position.z = -(m.rig?.feet || 0);
+      for (let i = 0; i < 120; i++) m.update(1 / 60, null, eye);
+      return m;
+    };
+    let m = make();
+    if (close) {
+      grid.visible = false;
+      [0.95, 0, -0.95, 2.4].forEach((az, i) => cell(i % 2, i >> 1, W / 2, H / 2, 0, az + 0.0, 40, 6.5));
+    } else {
+      const w = W / cols,
+        h = H / rows;
+      if (!one) [1.57, 0.8, 0, -0.8, -1.57, 3.14].forEach((az, i) => cell(i, 0, w, h, 0, az, 50, 6.2));
+      const act = (row, from, list) => {
+        scene.remove(m.root);
+        m = make();
+        let x = 0,
+          at = from;
+        const g = { ...f },
+          was = new Map();
+        for (const [st, len, v, shots, more] of list) {
+          if (!len && !f.M[st]) continue; // not everybody has a third light blow
+          const M = f.M[st],
+            end = len || M.s + M.a + M.r,
+            when = new Set(Array.from({ length: shots }, (_, i) => Math.round(((i + 0.6) / shots) * (end - 1))));
+          for (let i = 0; i < end; i++) {
+            x += v / 60;
+            Object.assign(g, { st, f: i, v: v / 60, mv: 0, D: 14 }, more);
+            m.root.position.x = x;
+            m.update(1 / 60, g, eye);
+            m.root.updateMatrixWorld(true);
+            n++;
+            m.sk.skeleton.bones.forEach((b, j) => b.matrixWorld.elements.every(Number.isFinite) || bad.push(st + ' joint ' + j));
+            for (const l of m.low?.legs || []) {
+              const p = new THREE.Vector3().setFromMatrixPosition(l.toe.matrixWorld),
+                q = was.get(l);
+              if (st === 'move' && l.u >= 1 && q?.u >= 1) slip = Math.max(slip, Math.hypot(p.x - q.p.x, p.y - q.p.y));
+              if (l.u < 1 && q?.u >= 1) steps++;
+              deep = Math.min(deep, p.z - l.home.z + (m.rig.feet || 0));
+              was.set(l, { p, u: l.u });
+            }
+            if (when.has(i)) {
+              grid.position.x = Math.round(x / 4) * 4;
+              cell(at % cols, row + ((at / cols) | 0), w, h, x - (kind === 'ko' ? 4 : 0), one ? 0.5 : 0.2, one ? 42 : 54, one ? 4.5 : 6);
+              at++;
+            }
+          }
+        }
+      };
+      if (kind === 'light') act(0, 0, [['idle', 30, 0, 0], ['l1', 0, 2, 4], ['l2', 0, 2, 4], ['l3', 0, 3, 4]]);
+      else if (kind === 'ko') act(0, 0, [['idle', 30, 0, 0], ['hurt', 20, -9, 2], ['ko', 100, -6, 10, 0, 1]]);
+      else if (kind === 'react')
+        act(0, 0, [
+          ['idle', 30, 0, 0],
+          ['guard', 40, 0, 2],
+          ['idle', 20, 0, 0],
+          ['hurt', 20, -9, 2],
+          ['idle', 30, 0, 0],
+          ['stun', 40, 0, 2],
+          ['idle', 20, 0, 0],
+          ['dash', 15, 32, 2, { dd: 1 }],
+          ['idle', 20, 0, 0],
+          ['dash', 15, -32, 2, { dd: -1 }],
+          ['idle', 20, 0, 0],
+          ['move', 60, 9, 2, { mv: 1 }],
+        ]);
+      else if (kind === 'heavy') act(0, 0, [['idle', 30, 0, 0], ['h', 0, 1, 12]]);
+      else {
+      act(1, 0, [['idle', 20, 0, 0], ['move', 110, 9, 6, { mv: 1 }]]);
+      act(2, 0, [['idle', 20, 0, 0], ['l1', 0, 2, 2], ['l2', 0, 2, 2], ['l3', 0, 3, 2]]);
+      act(3, 0, [['idle', 20, 0, 0], ['h', 0, 1, 6]]);
+      act(4, 0, [['idle', 20, 0, 0], ['dash', 15, 32, 1, { dd: 1 }], ['guard', 40, 0, 1], ['idle', 20, 0, 0], ['hurt', 20, -9, 1], ['idle', 40, 0, 0], ['move', 40, -7, 1, { mv: -1 }], ['idle', 20, 0, 0], ['ko', 70, -4, 2]]);
+      }
+    }
+    r.setRenderTarget(null);
+    r.render(flat, lens);
+    const told = { fighter: id, triangles: m.sk.geometry.index.count / 3, joints: m.sk.skeleton.bones.length, legs: m.low?.legs.length || 0, footSlip: +slip.toFixed(3), steps, lowestFoot: +deep.toFixed(2), broken: [...new Set(bad)].slice(0, 6), frames: n };
+    $('#say').textContent = JSON.stringify(told);
+    Object.assign($('#say').style, { bottom: 0, background: '#0008', opacity: 1, fontSize: '12px' });
+    document.title = 'done';
+  };
+  let last = performance.now(),
+    owed = 0;
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    owed = Math.min(0.1, owed + (now - last) / 1000);
+    last = now;
+    let k = Math.floor(owed * 60);
+    owed -= k / 60;
+    const d = 52 * Math.max(1, 1.1 / cam.aspect);
+    while (k-- > 0) {
+      const [st, n, v] = MOVES[name][step],
+        M = f.M[st],
+        end = n || (M ? M.s + M.a + M.r : 30);
+      f.v = v / 60;
+      x += f.v;
+      f.f++;
+      man.root.position.set(x, 0, -(man.rig?.feet || 0) * man.size);
+      man.update(1 / 60, f, cam.position);
+      if (f.f >= end) {
+        step++;
+        if (step >= MOVES[name].length) {
+          step = 0;
+          if (all) name = order[(order.indexOf(name) + 1) % order.length];
+        }
+        begin();
+      }
+    }
+    grid.position.x = Math.round(x / 4) * 4;
+    cam.position.set(x + Math.sin(turn) * d, -Math.cos(turn) * d, 10);
+    cam.lookAt(x, 0, 5.6);
+    r.setClearColor('#16102c');
+    r.setRenderTarget(film);
+    r.render(scene, cam);
+    r.setRenderTarget(null);
+    r.render(flat, lens);
+  };
+  if (new URLSearchParams(location.search).has('film')) film_();
+  else requestAnimationFrame(frame);
+</script>

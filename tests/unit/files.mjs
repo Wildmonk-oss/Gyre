@@ -23,8 +23,15 @@ for (const dir of ['.', 'rogue', 'rogue/app']) {
 }
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 for (const m of html.matchAll(/href="(rogue\/[^"]+)"/g)) if (!here(m[1])) missing.push(`index.html wants ${m[1]}`);
+// the looks that wear their chunkier model, as avatar.js lists them
+const ow = (fs.readFileSync(path.join(ROOT, 'rogue/avatar.js'), 'utf8').match(/OW_LOOKS = \[([^\]]*)\]/)?.[1] || '').match(/\w+/g) || [];
 for (const id in AVATARS) {
-  for (const f of [`rogue/faces/${id}.webp`, `rogue/cuts/${id}.webp`, `rogue/models/${AVATARS[id].look}.glb`])
+  for (const f of [
+    `rogue/faces/${id}.webp`,
+    `rogue/cuts/${id}.webp`,
+    `rogue/models/${AVATARS[id].look}.glb`,
+    ...(ow.includes(AVATARS[id].look) ? [`rogue/models/${AVATARS[id].look}_ow.glb`] : []),
+  ])
     if (!here(f)) missing.push(`${id} wants ${f}`);
 }
 // a painting for every place, and for everybody you can meet
