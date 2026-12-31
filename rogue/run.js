@@ -26,7 +26,7 @@ import {
   OWN,
 } from './data.js';
 import { COATS } from './coats.js';
-import { kit, bladeNums, BIT_TYPE, assistOf } from './xparts.js';
+import { kit, bladeNums, BIT_TYPE, assistOf, makeOf } from './xparts.js';
 export { BIT_TYPE };
 import { build, clone } from '../parts.js';
 import { playable, statsOf } from '../random.js';
@@ -107,7 +107,7 @@ export function assemble(o) {
   };
   // nudge the thickness until it can stand up
   // and the same metal in every blade, give or take what its line and its weight add (load)
-  const want = 6 * ((0.0515 * (B.s.load || 1)) / build(spec).m) ** 1.25;
+  const want = 6 * ((0.0455 * (B.s.load || 1)) / build(spec).m) ** 1.25;
   let best = null;
   for (const k of [1, 0.92, 1.08, 0.84, 1.16, 0.76, 1.26, 0.68]) {
     blade.thick = +clamp(want * k, 3, 10).toFixed(2);
@@ -131,12 +131,12 @@ export function fighter(o, spec, extra = {}) {
     spd = A.st.spd * (1.08 - 0.2 * q.weight + 0.12 * q.grip),
     hp = A.st.hp + 26 * q.weight + 16 * q.stamina - 14,
     grd = A.st.grd * (0.8 + 0.45 * q.burst);
-  {
-    const c = CORES[o.core]?.nums || [11, 10, 7],
-      a = ASSISTS[assistOf(o)]?.nums;
-    pow *= 1 + (c[0] - 11) * 0.006 + (a ? (a[0] - 10) * 0.005 : 0);
-    hp += (c[1] - 10) * 0.9 + (a ? (a[1] - 5) * 0.5 : 0);
-  }
+  // the Attack, Defence and Stamina of the whole top, blade to bit (makeOf in xparts.js)
+  const make = makeOf(spec.total);
+  pow *= make.pow;
+  spd *= make.spd;
+  hp *= make.tough;
+  grd *= make.guard;
   if (isOwn(o)) {
     pow *= OWN_GAIN.pow;
     hp += OWN_GAIN.hp;
@@ -154,6 +154,7 @@ export function fighter(o, spec, extra = {}) {
     spd,
     max: Math.round(hp * (extra.hp || 1)),
     grd,
+    make,
     tech: [...T],
     charm: [...C],
     gm: [...G],

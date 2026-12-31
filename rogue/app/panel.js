@@ -265,6 +265,9 @@ export const bars = (s, o, w, full) => {
         pow: [(f.pow - 0.7) / 0.8, Math.round(f.pow * 100), '%'],
         spd: [(f.spd - 0.7) / 0.8, Math.round(f.spd * 100), '%'],
         max: [(f.max - 70) / 90, f.max, ''],
+        grd: [(f.grd - 0.6) / 1.4, Math.round(f.grd * 100), '%'],
+        dash: [(1 / f.make.again - 0.6) / 1.2, Math.round(100 / f.make.again), '%'],
+        swing: [f.make.swing - 0.5, Math.round(f.make.swing * 100), '%'],
       };
     },
     A = row(s, o),
@@ -275,7 +278,7 @@ export const bars = (s, o, w, full) => {
       const [v, n, u] = A[k],
         z = Z?.[k],
         d = z ? z[1] - n : 0;
-      return `<div title="${what}"><span>${name}</span><i style="--v:${at(v)}%${z ? `;--w:${at(z[0])}%` : ''}"></i><b>${z ? z[1] : n}${u}${d ? `<u class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</u>` : ''}</b>${full ? `<small>${what}</small>` : ''}</div>`;
+      return `<div title="${what}"><span>${name}</span><i style="--v:${at(v)}%${z ? `;--w:${at(z[0])}%` : ''}"></i><b>${z ? z[1] : n}${u}${d ? `<u class="${d > 0 !== (k === 'swing') ? 'up' : 'dn'}">${d > 0 ? '+' : '\u2212'}${Math.abs(d)}</u>` : ''}</b>${full ? `<small>${what}</small>` : ''}</div>`;
     })
     .join('')}</div>`;
 };

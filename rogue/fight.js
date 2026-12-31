@@ -691,7 +691,7 @@ export class Fight {
           break;
         }
         const L = 13,
-          k = (q.T.has('quickstep') ? 1.35 : 1) * (this.live && q.fs === 'assassin' ? 1.25 : 1);
+          k = (q.T.has('quickstep') ? 1.35 : 1) * (this.live && q.fs === 'assassin' ? 1.25 : 1) * (q.o.make?.far || 1);
         if (q.f <= L) q.x += q.dd * 0.62 * k * slow * Math.min(1.12, q.o.spd) * (1.35 - q.f / L);
         q.inv = q.f > 1 && q.f < 11 ? 2 : 0;
         if (q.f >= (this.live ? DASH.len : 19)) this.go(q, 'idle');
@@ -748,7 +748,7 @@ export class Fight {
       }
     }
     if (q.buf === 'd' && !(q.dcd > 0)) {
-      if (this.live) q.dcd = Math.round(DASH.again * (q.fs === 'assassin' ? 0.72 : 1));
+      if (this.live) q.dcd = Math.round(DASH.again * (q.fs === 'assassin' ? 0.72 : 1) * (q.o.make?.again || 1));
       q.dd = q.bufMv || I.mv ? Math.sign(q.bufMv || I.mv) : -q.dir;
       q.buf = null;
       this.go(q, 'dash');
@@ -766,7 +766,7 @@ export class Fight {
     if (I.g) {
       if (q.st !== 'guard') this.go(q, 'guard');
       if (this.P) {
-        q.guard -= SHIELD.drain * (q.fs === 'guardian' ? 0.5 : 1);
+        q.guard -= (SHIELD.drain * (q.fs === 'guardian' ? 0.5 : 1)) / (q.o.make?.guard || 1);
         if (q.guard <= 0) return this.shatter(q, q.x);
       }
       q.x += I.mv * 0.03;
@@ -1274,7 +1274,7 @@ export class Fight {
         (hv && q.G.has('flip') && q.o.flip === 'smash' ? 1.5 : 1) *
         (hv && o.o.style === 'wall' ? 2 : 1);
       o.guard -= g;
-      const chip = o.G.has('jaw') ? 0 : d * 0.12;
+      const chip = o.G.has('jaw') ? 0 : d * (o.o.make?.chip ?? 0.12);
       this.hurt(q, o, chip);
       q.meter = Math.min(100, q.meter + M.m * 0.4 * this.mk(q));
       o.meter = Math.min(100, o.meter + 5 * this.mk(o));
@@ -1435,7 +1435,7 @@ export class Fight {
     if (q.slow > 0) q.slow--;
     if (q.open > 0) q.open--;
     if (q.st !== 'dash' && q.inv && !(this.live && q.inv > 2 && --q.inv > 2)) q.inv = 0;
-    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + SHIELD.grow);
+    if (!['guard', 'blocked', 'crush'].includes(q.st)) q.guard = Math.min(100, q.guard + SHIELD.grow * (q.o.make?.guard || 1));
     q.meter = Math.min(100, q.meter + 0.05 * this.mk(q));
     if (q.burn > 0 && q.burn-- % 20 === 0) this.hurt(o, q, 1);
     if (q.poison > 0 && q.poison-- % 22 === 0) this.hurt(o, q, 1);

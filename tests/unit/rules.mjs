@@ -68,7 +68,7 @@ ok(
   go(f, 60);
   ok('and grows back', f.p[1].guard > left);
   const g = pair(30);
-  const M = go(g, 400, {}, { g: 1 }, null);
+  const M = go(g, Math.ceil((101 / SHIELD.drain) * (g.p[1].o.make?.guard || 1)), {}, { g: 1 }, null);
   ok('held too long, it breaks', has(M, 'crush'));
   const h = pair(8);
   go(h, 20, {}, { g: 1 });

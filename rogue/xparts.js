@@ -749,16 +749,41 @@ const WHO = {
 };
 export const TRICK_OF = {};
 for (const [k, L] of Object.entries(WHO)) for (const id of L.split(' ')) TRICK_OF[id] = k;
-// a blade's own three numbers, read off its shape the way the real ones run: deep cuts attack, round rims last, broad and blunt ones hold
+// a blade's own three numbers, read off its shape the way the real ones run: deep cuts attack, round rims last, broad and blunt ones hold (ward: how much of a blade’s staying power is for taking hits)
 export const bladeNums = (s) => {
   const A = Math.round(Math.min(78, 10 + 17 * s.depth + 8 * Math.max(0, s.rake || 0) + (s.rim === 'rubber' ? 8 : 0))),
-    S = Math.round(Math.max(10, 66 - 18 * s.depth + ((s.R || 24.5) - 24) * 7 + ((s.spread || 1) - 0.95) * 90));
+    S = Math.round(Math.max(10, 66 - 18 * s.depth + ((s.R || 24.5) - 24) * 7 + ((s.spread || 1) - 0.95) * 90 - (s.ward || 0)));
   return [A, Math.max(8, 105 - A - S), S];
 };
 
 // the blades that take an assist blade (data.js fills this in). On any other, one does nothing
 export const CUSTOM = new Set();
 export const assistOf = (o) => (CUSTOM.has(o.blade) ? o.assist : null);
+
+// ---- what the top's own numbers make of its fighter ----
+// Attack: every blow does more, but swings cost more spin, and some of that is gone even when they land. Stamina: dashes come round sooner and swings are cheaper.
+// Defence: takes less from every hit, and the guard holds longer, gives less away and grows back faster, at a little speed. A top that is short of one is that much worse at it.
+const TYPICAL = [
+    [82, 35],
+    [62, 32],
+    [66, 33],
+    [20, 20],
+  ],
+  r2 = (v) => Math.round(v * 100) / 100;
+export function makeOf(total) {
+  const [a, d, s, k] = TYPICAL.map(([mid, wide], i) => Math.max(-1, Math.min(1, ((total?.[i] ?? mid) - mid) / wide)));
+  return {
+    pow: r2(1 + (a > 0 ? 0.24 : 0.14) * a), // damage
+    swing: r2(Math.min(1.5, (1 + (a > 0 ? 0.35 : 0.15) * a) * (1 - 0.2 * s))), // what a swing costs
+    tax: r2(0.2 * Math.max(0, a)), // the share of it that landing does not win back
+    again: r2(Math.max(0.5, 1 - 0.42 * s - 0.08 * k)), // how long until the next dash
+    far: r2(1 + 0.1 * k + 0.06 * s), // how far one goes
+    tough: r2(1 + 0.2 * d), // what a hit has to get through
+    guard: r2(1 + 0.4 * d), // how well a block holds, and how fast it grows back
+    chip: r2(Math.max(0.03, 0.12 * (1 - 0.6 * d))), // what gets through one
+    spd: r2(1 - 0.05 * d + 0.03 * k),
+  };
+}
 
 // ---- everything a build adds up to ---- handed on inside the spec, so the physics, the fight and the words all read the same thing
 export function kit(o, blade) {

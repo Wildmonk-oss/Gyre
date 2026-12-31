@@ -22,6 +22,24 @@ export const STATS = {
   pow: ['Power', 'Multiplies the damage of all your attacks. 100% is normal.'],
   spd: ['Speed', 'How fast your fighter moves and dashes. 100% is normal.'],
   max: ['Toughness', 'How little spin you lose when hit. At 100 a hit takes what its card says. Higher means less.'],
+  grd: ['Guard', 'How well you block: how long it holds and how fast it grows back. Comes from Defence.'],
+  dash: ['Dash rate', 'How soon you can dash again. 200% is twice as often. Comes from Stamina.'],
+  swing: ['Swing cost', 'What a swing costs you in spin. Attack makes it dearer, Stamina makes it cheaper.'],
+};
+// what the top's Attack, Defence and Stamina do to whoever rides it, in words
+export const makeText = (m) => {
+  const L = [],
+    off = (k) => Math.abs(k - 1) >= 0.04;
+  if (off(m.pow)) L.push(`you hit ${pct(m.pow)} ${m.pow > 1 ? 'harder' : 'softer'}`);
+  if (off(m.swing))
+    L.push(
+      `your swings cost ${pct(m.swing)} ${m.swing > 1 ? 'more' : 'less'} spin${m.tax >= 0.04 ? `, and ${Math.round(m.tax * 100)}% of that is gone even when you land them` : ''}`,
+    );
+  if (off(m.again)) L.push(`you can dash ${pct(1 / m.again)} ${m.again < 1 ? 'more' : 'less'} often`);
+  if (off(m.tough)) L.push(`you take ${pct(1 / m.tough)} ${m.tough > 1 ? 'less' : 'more'} from hits`);
+  if (off(m.guard)) L.push(`your guard is ${pct(m.guard)} ${m.guard > 1 ? 'stronger' : 'weaker'}`);
+  const s = L.join('; ');
+  return s ? s[0].toUpperCase() + s.slice(1) + '.' : 'An even top: it does not change how you fight.';
 };
 const FIVE = ['weight', 'stamina', 'bite', 'grip', 'burst'],
   seen = new Map();

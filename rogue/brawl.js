@@ -167,6 +167,7 @@ export class Brawl {
       const q = this.f.p[i];
       if (q.G?.has('stage') && q.o.stage === 'high') c *= 0.8;
     }
+    c *= this.f.p[i].o.make?.swing || 1;
     if (k === 'h') c *= b.heavy || 1;
     if (b.mix && (k === 'l' || k === 'h')) c *= this.last[i] === k ? 1.25 : 0.75;
     return c + (k === 'l' || k === 'h' ? b.burn || 0 : 0);
@@ -260,7 +261,7 @@ export class Brawl {
     const k = kind(n);
     if (this.miss) this.miss[i] = 0;
     if (k && this.paid[i]) {
-      this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON);
+      this.win(i, Math.max(0, this.paid[i] - (this.bit[i].burn || 0)) * WON * (1 - (this.f.p[i].o.make?.tax || 0)));
       this.paid[i] = 0;
     }
     this.rip[i] = false;

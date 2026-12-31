@@ -259,33 +259,34 @@ for (const [id, side, L] of [
 // ---- blades: ten basic shapes, each made a few times over with the weight moved about ----
 // Every one is broad plates wrapped round the edge, one after another, with blunt noses (parts.js, 'sweep'). off: the whole outline sits this many mm to one side. poise: how much of that is evened out again.
 export const SHAPES = {
-  nose: { name: 'One nose', note: 'One big point, and the rest is round.', lobes: 1, R: 25, depth: 2.8, span: 0.45, poise: 0.8 },
-  oval: { name: 'Oval', note: 'Two wide ends, no corners.', lobes: 2, R: 25, depth: 2.4, rake: 0, span: 0, style: 'swell' },
-  twin: { name: 'Twin sweep', note: 'Two huge plates.', lobes: 2, R: 25, depth: 2.9, span: 0.14 },
-  tri: { name: 'Tri sweep', note: 'Three plates.', lobes: 3, R: 24.8, depth: 2.4, span: 0.14 },
+  nose: { name: 'One nose', note: 'One big point, and the rest is round.', lobes: 1, R: 24.55, depth: 2.8, span: 0.45, poise: 0.8 },
+  oval: { name: 'Oval', ward: 10, note: 'Two wide ends, no corners.', lobes: 2, R: 24.55, depth: 2.4, rake: 0, span: 0, style: 'swell' },
+  twin: { name: 'Twin sweep', note: 'Two huge plates.', lobes: 2, R: 24.55, depth: 2.9, span: 0.14 },
+  tri: { name: 'Tri sweep', note: 'Three plates.', lobes: 3, R: 24.35, depth: 2.4, span: 0.14 },
   cant: {
     name: 'Off-center sweep',
     note: 'Three plates, set to one side, so one of them hits harder.',
     lobes: 3,
-    R: 24.5,
+    R: 24.05,
     depth: 2.1,
     off: 0.6,
     poise: 0.7,
   },
-  six: { name: 'Spiral', note: 'Many plates that hit a little all the way round.', lobes: 6, R: 24.6, depth: 1.5, span: 0.16 },
-  duo: { name: 'Big and small', note: 'Tall and short plates in turn.', lobes: 6, R: 24.8, depth: 2, vary: 0.6 },
+  six: { name: 'Spiral', note: 'Many plates that hit a little all the way round.', lobes: 6, R: 24.15, depth: 1.5, span: 0.16 },
+  duo: { name: 'Big and small', note: 'Tall and short plates in turn.', lobes: 6, R: 24.35, depth: 2, vary: 0.6 },
   cam: {
     name: 'Cam',
+    ward: 20,
     note: 'Nearly round, but off-center, so one side comes round like a push.',
     lobes: 3,
-    R: 23.9,
+    R: 23.45,
     depth: 0.4,
     span: 0.6,
     off: 0.8,
     poise: 0.92,
   },
-  shield: { name: 'Shield', note: 'Round, with a few small gaps.', lobes: 4, R: 24.3, depth: 1, span: 0.7 },
-  ring: { name: 'Ring', note: 'As round as they come.', lobes: 9, R: 24.6, depth: 0.4, span: 0.4 },
+  shield: { name: 'Shield', ward: 24, note: 'Round, with a few small gaps.', lobes: 4, R: 23.85, depth: 1, span: 0.7 },
+  ring: { name: 'Ring', note: 'As round as they come.', lobes: 9, R: 24.15, depth: 0.4, span: 0.4 },
 };
 // where the metal is. spread: how far out (1 is as the outline has it). sink: how many mm lower or higher. load: how heavy
 export const WEIGHTS = {
@@ -353,11 +354,11 @@ const B = (name, rarity, shape, line, weight, s = {}) => {
 export const BLADES = {
   // tri
   talon: B('Talon', 1, 'tri', 'unique', 'rim', { bevel: 8 }),
-  raptor: B('Raptor', 3, 'tri', 'custom', 'hub', { R: 25, depth: 2.6, bevel: 8 }),
+  raptor: B('Raptor', 3, 'tri', 'custom', 'hub', { R: 24.55, depth: 2.6, bevel: 8 }),
   shiv: B('Shiv', 1, 'tri', 'basic', 'low', { depth: 2.1, span: 0.26, bevel: 5 }),
-  bloodmoon: B('Bloodmoon', 3, 'tri', 'basic', 'rim', { left: 1, R: 25.2, depth: 2.6, bevel: 7 }),
+  bloodmoon: B('Bloodmoon', 3, 'tri', 'basic', 'rim', { left: 1, R: 24.75, depth: 2.6, bevel: 7 }),
   // only: never drawn at random. You take it off the dragon.
-  skyrend: B('Skyrend', 3, 'tri', 'unique', 'side', { only: 1, R: 25.2, depth: 2.5, bevel: 7 }),
+  skyrend: B('Skyrend', 3, 'tri', 'unique', 'side', { only: 1, R: 24.75, depth: 2.5, bevel: 7 }),
   pagoda: B('Pagoda', 3, 'tri', 'unique', 'high', { span: 0.4, depth: 2, bevel: 7 }),
   vector: B('Vector', 3, 'tri', 'custom', 'rim', { rake: 0.7, span: 0.1, bevel: 5 }),
   // cant
@@ -365,10 +366,10 @@ export const BLADES = {
   scythe: B('Scythe', 2, 'cant', 'unique', 'rim', { rake: 0.7, off: 0.7, bevel: 4 }),
   comet: B('Comet', 2, 'cant', 'unique', 'low', { depth: 1.9, bevel: 5 }),
   swallow: B('Swallow', 1, 'cant', 'custom', 'hub', { off: 0.45, depth: 1.8 }),
-  tempest: B('Tempest', 2, 'cant', 'custom', 'rim', { off: 0.8, R: 24.7, bevel: 10 }),
+  tempest: B('Tempest', 2, 'cant', 'custom', 'rim', { off: 0.8, R: 24.25, bevel: 10 }),
   // nose
   warhead: B('Warhead', 3, 'nose', 'basic', 'side', { bevel: -6 }),
-  executioner: B('Executioner', 3, 'nose', 'basic', 'low', { depth: 3.1, R: 25.2, bevel: 9 }),
+  executioner: B('Executioner', 3, 'nose', 'basic', 'low', { depth: 3.1, R: 24.75, bevel: 9 }),
   monolith: B('Monolith', 2, 'nose', 'basic', 'hub', { span: 0.6, depth: 2.4, bevel: -6 }),
   // twin
   twinhorn: B('Twinhorn', 2, 'twin', 'basic', 'rim', { depth: 3.1, bevel: 12 }),
@@ -378,7 +379,7 @@ export const BLADES = {
   // six
   chainfang: B('Chainfang', 2, 'six', 'basic', 'even', { lobes: 7, depth: 1.4, bevel: 4 }),
   grinder: B('Bonegrinder', 2, 'six', 'basic', 'low', { lobes: 5, depth: 1.7, bevel: 7 }),
-  hailstorm: B('Hailstorm', 3, 'six', 'basic', 'rim', { depth: 1.7, R: 24.8, bevel: 5 }),
+  hailstorm: B('Hailstorm', 3, 'six', 'basic', 'rim', { depth: 1.7, R: 24.35, bevel: 5 }),
   ripsaw: B('Ripsaw', 1, 'six', 'basic', 'hub', { lobes: 8, depth: 1.3, bevel: 5 }),
   stiletto: B('Stiletto', 2, 'six', 'unique', 'hub', { lobes: 5, depth: 1.6 }),
   razorwind: B('Razorwind', 1, 'six', 'unique', 'rim', { lobes: 7, rake: 0.7, bevel: 4 }),
@@ -391,7 +392,7 @@ export const BLADES = {
   scrapjaw: B('Scrapjaw', 1, 'duo', 'basic', 'hub', { bevel: 4 }),
   brokencrown: B('Broken Crown', 1, 'duo', 'unique', 'low', { lobes: 4, depth: 2.2, bevel: -4 }),
   shatterglass: B('Shardline', 3, 'duo', 'unique', 'rim', { depth: 1.8 }),
-  faultline: B('Faultline', 3, 'duo', 'unique', 'side', { lobes: 4, vary: 0.5, R: 25, bevel: 4 }),
+  faultline: B('Faultline', 3, 'duo', 'unique', 'side', { lobes: 4, vary: 0.5, R: 24.55, bevel: 4 }),
   briar: B('Briar', 1, 'duo', 'basic', 'rim', { vary: 0.75, bevel: 3 }),
   kaleido: B('Kaleido', 3, 'duo', 'custom', 'rim', { lobes: 8, depth: 1.8, bevel: 5 }),
   thorn: B('Thorn', 2, 'duo', 'custom', 'even', { lobes: 4, vary: 0.7 }),
